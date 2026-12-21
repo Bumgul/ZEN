@@ -271,6 +271,64 @@
       padding-top: max(1rem, env(safe-area-inset-top, 0px));
       padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
     }
+    /* Special Rare-Sticker Polaroid Frame Editions */
+    #polaroidPrintFrame {
+      transition: background 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+    #polaroidPrintFrame[data-frame="classic"] {
+      background: #faf9f5;
+      color: #23262b;
+      border-color: rgba(0, 0, 0, 0.10);
+    }
+    #polaroidPrintFrame[data-frame="washi_kintsugi"] {
+      background: linear-gradient(155deg, #fbf7ee 0%, #f5eedf 58%, #f8f2e4 100%);
+      color: #2f281d;
+      border-color: rgba(188, 148, 72, 0.42);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(212, 173, 92, 0.25);
+    }
+    #polaroidPrintFrame[data-frame="bamboo_celadon"] {
+      background: linear-gradient(160deg, #f3f7f2 0%, #e9f0e9 60%, #edf3ec 100%);
+      color: #223128;
+      border-color: rgba(66, 98, 79, 0.34);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(66, 98, 79, 0.18);
+    }
+    #polaroidPrintFrame[data-frame="kare_sand"] {
+      background: linear-gradient(155deg, #f6f2e9 0%, #ede6d8 60%, #f2ece0 100%);
+      color: #2d2a25;
+      border-color: rgba(122, 114, 100, 0.36);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 0 0 1px rgba(122, 114, 100, 0.16);
+    }
+    #polaroidPrintFrame[data-frame="imperial_gold"] {
+      background: linear-gradient(155deg, #1b1e25 0%, #121419 52%, #1d1a16 100%);
+      color: #f3e2b3;
+      border-color: rgba(224, 184, 96, 0.78);
+      box-shadow: 0 26px 70px rgba(0, 0, 0, 0.68), 0 0 28px rgba(224, 184, 96, 0.22), inset 0 0 0 1.5px rgba(242, 212, 134, 0.42);
+    }
+    #polaroidPrintFrame[data-frame="imperial_gold"] #polaroidPhotoWindow {
+      box-shadow: 0 0 0 1.5px rgba(232, 194, 104, 0.72), 0 0 18px rgba(232, 194, 104, 0.18);
+    }
+    #polaroidPrintFrame[data-frame="imperial_gold"] #polaroidCaptionInput {
+      color: #f5e6ba;
+    }
+    #polaroidPrintFrame[data-frame="imperial_gold"] #polaroidCaptionInput::placeholder {
+      color: rgba(224, 194, 128, 0.45);
+    }
+    #polaroidPrintFrame[data-frame="imperial_gold"] #polaroidFooterRow {
+      color: #d9be7a;
+    }
+    .frame-pill-btn {
+      transition: background 0.18s ease, border-color 0.18s ease, transform 0.15s ease, color 0.18s ease;
+    }
+    .frame-pill-btn.active {
+      background: rgba(255, 255, 255, 0.24);
+      border-color: rgba(255, 255, 255, 0.65);
+      color: #ffffff;
+    }
+    .frame-pill-btn[data-frame-opt="imperial_gold"].active {
+      background: linear-gradient(135deg, rgba(226, 184, 88, 0.34), rgba(168, 124, 42, 0.28));
+      border-color: rgba(245, 214, 132, 0.85);
+      color: #fce9b2;
+    }
   </style>
 </head>
 <body data-time="morning" class="relative w-full h-[100dvh] overflow-hidden">
@@ -649,17 +707,19 @@
       </div>
 
       <!-- Actual Digital Polaroid Print Frame -->
-      <div class="relative w-full rounded-[14px] bg-[#faf9f5] text-[#23262b] p-3.5 pb-4 shadow-[0_24px_60px_rgba(0,0,0,0.48)] border border-black/10">
+      <div id="polaroidPrintFrame" data-frame="classic" class="relative w-full rounded-[14px] bg-[#faf9f5] text-[#23262b] p-3.5 pb-4 shadow-[0_24px_60px_rgba(0,0,0,0.48)] border border-black/10">
+        <!-- Decorative SVG Overlay for Special Rare-Sticker Frame Editions -->
+        <div id="polaroidFrameArt" class="pointer-events-none absolute inset-0 rounded-[14px] overflow-hidden z-10"></div>
         <!-- Contextual Hand-Placed Stickers along the top edge -->
         <div id="polaroidStickerBar" class="pointer-events-none absolute -top-3.5 left-3 right-3 z-20 flex items-center gap-0.5 flex-wrap"></div>
         <!-- Recessed 1:1 Polaroid Photo Window -->
-        <div class="relative aspect-square w-full overflow-hidden rounded-[4px] bg-[#16181c] ring-1 ring-black/10 shadow-inner">
+        <div id="polaroidPhotoWindow" class="relative z-10 aspect-square w-full overflow-hidden rounded-[4px] bg-[#16181c] ring-1 ring-black/10 shadow-inner">
           <img id="sharePreviewImg" alt="ZEN Polaroid" class="w-full h-full object-cover" />
           <div class="pointer-events-none absolute inset-0 shadow-[inset_0_0_24px_rgba(0,0,0,0.16)]"></div>
         </div>
 
         <!-- Polaroid Bottom Chin: Editable Caption + Auto Digital Date Stamp -->
-        <div class="pt-3.5 px-1 space-y-2.5">
+        <div class="relative z-10 pt-3.5 px-1 space-y-2.5">
           <input
             id="polaroidCaptionInput"
             type="text"
@@ -668,12 +728,18 @@
             placeholder="이 정원에 한 줄을 남겨보세요..."
             class="serif-kr w-full bg-transparent text-center text-[14px] text-[#23262b] placeholder:text-[#9a9da3] border-b border-transparent focus:border-[#23262b]/25 focus:outline-none py-1 transition-colors"
           />
-          <div class="flex items-center justify-between pt-0.5 text-[#7d8189]">
-            <span id="polaroidBrandFooter" class="serif-kr text-[10px] font-semibold tracking-[0.22em] opacity-75">ZEN</span>
-            <span id="polaroidDateStamp" class="font-mono text-[10px] tracking-[0.14em] tabular-nums opacity-80">2026. 12. 21</span>
+          <div id="polaroidFooterRow" class="flex items-center justify-between pt-0.5 text-[#7d8189]">
+            <div class="flex items-center gap-1.5">
+              <span id="polaroidBrandFooter" class="serif-kr text-[10px] font-semibold tracking-[0.22em] opacity-80">ZEN</span>
+              <span id="polaroidHankoSeal" class="hidden inline-flex items-center justify-center w-[15px] h-[15px] rounded-[2px] bg-[#b53226] text-[#fce7c0] serif-kr text-[8px] font-bold leading-none shadow-sm">禅</span>
+            </div>
+            <span id="polaroidDateStamp" class="font-mono text-[10px] tracking-[0.14em] tabular-nums opacity-85">2026. 12. 21</span>
           </div>
         </div>
       </div>
+
+      <!-- Rare-Sticker Unlocked Special Polaroid Frame Picker (shown when 2+ rare stickers collected) -->
+      <div id="polaroidFramePicker" class="hidden w-full flex items-center justify-center gap-1.5 flex-wrap px-0.5"></div>
 
       <!-- Primary Save & Share Actions -->
       <div class="w-full glass-panel rounded-2xl p-2.5 space-y-2 shadow-xl border border-white/20">
@@ -721,6 +787,11 @@
             <span id="lblCopyShareLink">링크 복사</span>
           </button>
         </div>
+
+        <a id="shareDirectLinkBar" href="https://bumgul.github.io/ZEN/" target="_blank" rel="noopener noreferrer" class="w-full h-8 px-3 rounded-xl bg-current/[0.05] hover:bg-current/[0.11] flex items-center justify-between gap-2 text-[11px] font-mono opacity-80 hover:opacity-100 transition-opacity no-underline">
+          <span class="truncate">bumgul.github.io/ZEN</span>
+          <span class="shrink-0 opacity-70" aria-hidden="true">↗</span>
+        </a>
       </div>
     </div>
   </div>
@@ -5722,6 +5793,7 @@
         const iceOverlays = [];
         const baseArr = [];
         const fullArr = [];
+        const meltArr = [];
 
         const isLeafTree = (type === 'maple' || type === 'rare_golden_maple');
         const isCloudTree = (type === 'pine' || type === 'rare_sakura' || type === 'rare_xmas_tree');
@@ -5761,9 +5833,10 @@
         const b0 = new THREE.Vector3(), b1 = new THREE.Vector3(), b2 = new THREE.Vector3();
         const t0 = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
 
-        const pushTri = (aB, bB, cB, aF, bF, cF) => {
+        const pushTri = (aB, bB, cB, aF, bF, cF, meltT = 0.25) => {
           baseArr.push(aB.x, aB.y, aB.z, bB.x, bB.y, bB.z, cB.x, cB.y, cB.z);
           fullArr.push(aF.x, aF.y, aF.z, bF.x, bF.y, bF.z, cF.x, cF.y, cF.z);
+          meltArr.push(meltT, meltT, meltT);
         };
 
         group.traverse((child) => {
@@ -5892,8 +5965,12 @@
             t1.set(v1.x + pushX, v1.y + liftY, v1.z + pushZ);
             t2.set(v2.x + pushX, v2.y + liftY, v2.z + pushZ);
 
+            // Organic thaw order: outer/lower/sunlit edges melt first (lower threshold), upper crown crests linger longer
+            const radialD = Math.min(1, Math.hypot(avgX, avgZ) / 0.85);
+            const yKeep = Math.min(1, Math.max(0, (avgY - minY) / 1.1));
+            const meltT = Math.max(0.0, Math.min(0.56, (1 - radialD) * 0.20 + yKeep * 0.18 + drift * 0.22));
             // Trees & flat borders get a crisp top snow layer; stones, roofs & bridges keep subtle side skirts
-            pushTri(b0, b1, b2, t0, t1, t2);
+            pushTri(b0, b1, b2, t0, t1, t2, meltT);
             if (!isTree && !isBorder) {
               pushTri(b0, b1, b1, b0, b1, t1);
               pushTri(b0, b1, b0, b0, t1, t0);
@@ -5932,6 +6009,7 @@
           snowMesh.visible = false;
           snowMesh.userData.basePos = baseF32;
           snowMesh.userData.fullPos = fullF32;
+          snowMesh.userData.meltThresh = new Float32Array(meltArr);
           group.add(snowMesh);
         }
 
@@ -5948,19 +6026,30 @@
         const w = group && group.userData && group.userData.weather;
         if (!w) return;
 
-        // 1. Thick 3D snow blanket growing & melting smoothly on top surfaces
+        // 1. Thick 3D snow blanket growing & melting organically from edges inward
         if (w.snowMesh) {
-          if (snowCover < 0.015) {
+          if (snowCover <= 0.006) {
             w.snowMesh.visible = false;
           } else {
             w.snowMesh.visible = true;
-            const s = Math.pow(Math.min(1, snowCover), 0.82);
+            const sc = Math.min(1, snowCover);
             const posAttr = w.snowMesh.geometry.attributes.position;
             const arr = posAttr.array;
             const base = w.snowMesh.userData.basePos;
             const full = w.snowMesh.userData.fullPos;
-            for (let i = 0; i < arr.length; i++) {
-              arr[i] = base[i] + (full[i] - base[i]) * s;
+            const melt = w.snowMesh.userData.meltThresh;
+            const vCount = arr.length / 3;
+            for (let v = 0; v < vCount; v++) {
+              const t0 = melt ? melt[v] * 0.58 : 0;
+              let u = (sc - t0) / Math.max(0.22, 1 - t0);
+              if (u < 0) u = 0;
+              else if (u > 1) u = 1;
+              // Smooth cubic ease-out so snow thins naturally before disappearing
+              const s = u * u * (3 - 2 * u);
+              const i = v * 3;
+              arr[i]     = base[i]     + (full[i]     - base[i])     * s;
+              arr[i + 1] = base[i + 1] + (full[i + 1] - base[i + 1]) * s;
+              arr[i + 2] = base[i + 2] + (full[i + 2] - base[i + 2]) * s;
             }
             posAttr.needsUpdate = true;
           }
@@ -5979,7 +6068,8 @@
 
         // 3. Winter pond & tsukubai water freezing into pale glacial ice + frost/crack sheen
         if ((w.waterMaterials && w.waterMaterials.length > 0) || (w.iceOverlays && w.iceOverlays.length > 0)) {
-          const freeze = Math.max(0, Math.min(1, snowCover * 2.75));
+          const fLin = Math.max(0, Math.min(1, snowCover * 2.85));
+          const freeze = fLin * fLin * (3 - 2 * fLin);
           if (w.waterMaterials) {
             for (let i = 0; i < w.waterMaterials.length; i++) {
               const wm = w.waterMaterials[i];
@@ -5996,7 +6086,7 @@
           if (w.iceOverlays) {
             for (let i = 0; i < w.iceOverlays.length; i++) {
               const ov = w.iceOverlays[i];
-              if (freeze < 0.08) {
+              if (freeze < 0.04) {
                 ov.visible = false;
               } else {
                 ov.visible = true;
@@ -8073,7 +8163,20 @@
 
       function applySeason(seasonName, showNotice = false) {
         if (!SEASON_PROFILES[seasonName]) return;
+        const prevSeason = state.season;
         state.season = seasonName;
+        if (seasonName !== 'winter') {
+          if (state.eventActive === 'winter') {
+            state.eventActive = null;
+            state.eventTimer = 0;
+          }
+          if (prevSeason === 'winter' || (state.snowCover || 0) > 0) {
+            state.thawingFromWinter = true;
+            state._lastObjSnow = -1;
+          }
+        } else {
+          state.thawingFromWinter = false;
+        }
         const prof = SEASON_PROFILES[seasonName];
         const geoVars = seasonalGeoVariants[seasonName] || seasonalGeoVariants.spring;
         const tints = SEASON_TINTS[seasonName] || SEASON_TINTS.spring;
@@ -10115,8 +10218,20 @@
           }
         } else {
           const snowFloor = state.season === 'winter' ? 0.34 : 0;
-          if (state.snowCover > snowFloor) state.snowCover = Math.max(snowFloor, state.snowCover - dt * 0.032);
-          else if (state.snowCover < snowFloor) state.snowCover = Math.min(snowFloor, state.snowCover + dt * 0.34);
+          if (state.snowCover > snowFloor) {
+            const meltRate = state.thawingFromWinter
+              ? (0.09 + state.snowCover * 0.16)
+              : 0.055;
+            state.snowCover = Math.max(snowFloor, state.snowCover - dt * meltRate);
+            if (state.snowCover <= snowFloor + 0.004) {
+              state.snowCover = snowFloor;
+              state.thawingFromWinter = false;
+            }
+          } else if (state.snowCover < snowFloor) {
+            state.snowCover = Math.min(snowFloor, state.snowCover + dt * 0.34);
+          } else {
+            state.thawingFromWinter = false;
+          }
           if (state.wetness > 0) state.wetness = Math.max(0, state.wetness - dt * 0.065);
         }
         // Sync rain sound strictly 1:1 with visual rain animation (smooth fade-in & fade-out right as raindrops stop)
@@ -10130,8 +10245,10 @@
         if (state.rainAudioLevel > 0.04) audio.triggerRaindropAsmr(state.rainAudioLevel);
         audio.setSnowLevel(state.snowCover, state.eventActive === 'winter');
         if (
-          Math.abs(state.snowCover - (state._lastObjSnow ?? -1)) > 0.014 ||
-          Math.abs(state.wetness - (state._lastObjWet ?? -1)) > 0.014
+          Math.abs(state.snowCover - (state._lastObjSnow ?? -1)) > 0.012 ||
+          (state.snowCover === 0 && (state._lastObjSnow ?? -1) > 0) ||
+          Math.abs(state.wetness - (state._lastObjWet ?? -1)) > 0.014 ||
+          (state.wetness === 0 && (state._lastObjWet ?? -1) > 0)
         ) {
           state._lastObjSnow = state.snowCover;
           state._lastObjWet = state.wetness;
@@ -12485,66 +12602,390 @@
       }
 
       function captureSquareGardenFrame() {
-        // Render fresh 3D frame synchronously right before capturing WebGL canvas
+        // Supersample WebGL buffer temporarily so saved Polaroid photos stay crisp & sharp on every device
         const prevCurVis = toolCursor.visible;
         const prevRingVis = selectRing.visible;
+        const prevPR = typeof renderer.getPixelRatio === 'function' ? renderer.getPixelRatio() : Math.min(window.devicePixelRatio || 1, 2);
+        const cRect = glCanvas.getBoundingClientRect();
+        const cssW = Math.max(1, cRect.width || window.innerWidth || 1280);
+        const cssH = Math.max(1, cRect.height || window.innerHeight || 720);
+        let targetPR = prevPR;
+        // Aim for ~1800-2000px along the cropped square edge without exceeding GPU safe limits
+        const fRect = (showcaseCropFrame && showcaseState.active) ? showcaseCropFrame.getBoundingClientRect() : null;
+        const cropCssSide = (fRect && fRect.width > 0) ? Math.min(fRect.width, fRect.height) : Math.min(cssW, cssH);
+        const desiredPR = Math.max(prevPR, Math.min(4.0, 1920 / Math.max(120, cropCssSide)));
+        // Cap total backing-store dimension at 4096px to avoid mobile WebGL OOM
+        const maxSafePR = Math.min(4096 / cssW, 4096 / cssH);
+        targetPR = Math.max(prevPR, Math.min(desiredPR, maxSafePR));
+
         toolCursor.visible = false;
         selectRing.visible = false;
-        renderer.render(scene, camera);
 
-        const srcW = glCanvas.width || 1280;
-        const srcH = glCanvas.height || 720;
-        let sx = 0, sy = 0, sw = Math.min(srcW, srcH), sh = sw;
+        const sq = document.createElement('canvas');
+        const OUT_SQ = 1920;
+        sq.width = OUT_SQ;
+        sq.height = OUT_SQ;
+        const ctx = sq.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
 
-        if (showcaseCropFrame && showcaseState.active) {
-          const cRect = glCanvas.getBoundingClientRect();
-          const fRect = showcaseCropFrame.getBoundingClientRect();
-          if (cRect.width > 0 && cRect.height > 0 && fRect.width > 0) {
+        try {
+          if (targetPR > prevPR + 0.05) {
+            renderer.setPixelRatio(targetPR);
+            renderer.setSize(cssW, cssH, false);
+          }
+          renderer.render(scene, camera);
+
+          const srcW = glCanvas.width || Math.round(cssW * targetPR);
+          const srcH = glCanvas.height || Math.round(cssH * targetPR);
+          let sx = 0, sy = 0, sw = Math.min(srcW, srcH), sh = sw;
+
+          if (fRect && cRect.width > 0 && cRect.height > 0 && fRect.width > 0) {
             const scaleX = srcW / cRect.width;
             const scaleY = srcH / cRect.height;
             sx = Math.max(0, Math.round((fRect.left - cRect.left) * scaleX));
             sy = Math.max(0, Math.round((fRect.top - cRect.top) * scaleY));
             sw = Math.min(srcW - sx, Math.max(32, Math.round(fRect.width * scaleX)));
             sh = Math.min(srcH - sy, Math.max(32, Math.round(fRect.height * scaleY)));
+          } else {
+            sx = Math.floor((srcW - sw) / 2);
+            sy = Math.floor((srcH - sh) / 2);
           }
-        } else {
-          sx = Math.floor((srcW - sw) / 2);
-          sy = Math.floor((srcH - sh) / 2);
+          ctx.drawImage(glCanvas, sx, sy, sw, sh, 0, 0, OUT_SQ, OUT_SQ);
+        } finally {
+          if (targetPR > prevPR + 0.05) {
+            renderer.setPixelRatio(prevPR);
+            renderer.setSize(cssW, cssH, false);
+          }
+          toolCursor.visible = prevCurVis;
+          selectRing.visible = prevRingVis;
+          renderer.render(scene, camera);
         }
-
-        const sq = document.createElement('canvas');
-        sq.width = 960;
-        sq.height = 960;
-        const ctx = sq.getContext('2d');
-        ctx.drawImage(glCanvas, sx, sy, sw, sh, 0, 0, 960, 960);
-
-        toolCursor.visible = prevCurVis;
-        selectRing.visible = prevRingVis;
         return sq;
+      }
+
+      let _activePolaroidFrame = 'classic';
+      const ZEN_RARE2_FRAMES = [
+        { id: 'washi_kintsugi', label: { ko: '킨츠기 한지', en: 'Kintsugi', ja: '金継ぎ和紙', zh: '金缮和纸' } },
+        { id: 'bamboo_celadon', label: { ko: '청자 대나무', en: 'Bamboo', ja: '青磁竹林', zh: '青瓷竹影' } },
+        { id: 'kare_sand',      label: { ko: '석정 모래결', en: 'Sand Ripple', ja: '枯山水', zh: '枯山水纹' } }
+      ];
+      const ZEN_RARE3_FRAME = {
+        id: 'imperial_gold', label: { ko: '✦ 칠기 금박', en: '✦ Urushi Gold', ja: '✦ 漆器金箔', zh: '✦ 黑漆金箔' }
+      };
+
+      function getPolaroidRareCount(stickers) {
+        return (stickers || []).filter(st => st && st.rare).length;
+      }
+
+      function buildPolaroidFramePreviewSvg(frameId) {
+        if (frameId === 'washi_kintsugi') {
+          return `<svg viewBox="0 0 340 415" preserveAspectRatio="none" class="w-full h-full">
+            <rect x="6" y="6" width="328" height="403" rx="10" fill="none" stroke="rgba(196,154,74,0.34)" stroke-width="1"/>
+            <path d="M0 368 L36 352 L58 370 L88 358 L112 378" fill="none" stroke="rgba(198,154,66,0.68)" stroke-width="1.35" stroke-linecap="round"/>
+            <path d="M36 352 L44 334" fill="none" stroke="rgba(198,154,66,0.45)" stroke-width="0.95" stroke-linecap="round"/>
+            <path d="M268 0 L282 18 L306 12 L340 34" fill="none" stroke="rgba(198,154,66,0.58)" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>`;
+        }
+        if (frameId === 'bamboo_celadon') {
+          return `<svg viewBox="0 0 340 415" preserveAspectRatio="none" class="w-full h-full">
+            <rect x="7" y="7" width="326" height="401" rx="9" fill="none" stroke="rgba(54,84,66,0.28)" stroke-width="1"/>
+            <rect x="11" y="11" width="318" height="393" rx="7" fill="none" stroke="rgba(54,84,66,0.14)" stroke-width="0.8"/>
+            <g opacity="0.22" fill="#2c4a38" stroke="#2c4a38" stroke-width="1.2">
+              <path d="M312 415 Q306 376 318 338" fill="none"/>
+              <path d="M310 374 Q292 365 282 372 Q295 379 310 374 Z"/>
+              <path d="M313 356 Q326 346 336 350 Q325 359 313 356 Z"/>
+              <path d="M316 344 Q298 334 290 340 Q303 348 316 344 Z"/>
+            </g>
+          </svg>`;
+        }
+        if (frameId === 'kare_sand') {
+          return `<svg viewBox="0 0 340 415" preserveAspectRatio="none" class="w-full h-full">
+            <rect x="7" y="7" width="326" height="401" rx="9" fill="none" stroke="rgba(126,118,104,0.28)" stroke-width="1"/>
+            <g fill="none" stroke="rgba(128,118,102,0.19)" stroke-width="1.1">
+              <path d="M12 346 Q85 332 170 346 T328 346"/>
+              <path d="M12 358 Q85 344 170 358 T328 358"/>
+              <path d="M12 370 Q85 356 170 370 T328 370"/>
+              <path d="M12 382 Q85 368 170 382 T328 382"/>
+            </g>
+          </svg>`;
+        }
+        if (frameId === 'imperial_gold') {
+          return `<svg viewBox="0 0 340 415" preserveAspectRatio="none" class="w-full h-full">
+            <defs>
+              <linearGradient id="impGoldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fae8a8"/>
+                <stop offset="45%" stop-color="#c99838"/>
+                <stop offset="100%" stop-color="#f6df96"/>
+              </linearGradient>
+            </defs>
+            <rect x="6" y="6" width="328" height="403" rx="10" fill="none" stroke="url(#impGoldStroke)" stroke-width="1.35" opacity="0.88"/>
+            <rect x="11" y="11" width="318" height="393" rx="7" fill="none" stroke="url(#impGoldStroke)" stroke-width="0.65" opacity="0.48"/>
+            <!-- 4 Traditional Gold Corner Fretworks -->
+            <g fill="none" stroke="url(#impGoldStroke)" stroke-width="1.35" opacity="0.9">
+              <path d="M16 32 V16 H32 M20 26 V20 H26"/>
+              <path d="M324 32 V16 H308 M320 26 V20 H314"/>
+              <path d="M16 383 V399 H32 M20 389 V395 H26"/>
+              <path d="M324 383 V399 H308 M320 389 V395 H314"/>
+            </g>
+            <!-- Subtle Makie Gold Dust Flecks -->
+            <g fill="#f3dc92" opacity="0.45">
+              <circle cx="28" cy="348" r="1.2"/><circle cx="46" cy="366" r="0.8"/><circle cx="66" cy="356" r="1.0"/>
+              <circle cx="294" cy="350" r="1.1"/><circle cx="312" cy="364" r="1.4"/><circle cx="274" cy="374" r="0.8"/>
+              <circle cx="152" cy="396" r="0.9"/><circle cx="188" cy="394" r="1.1"/><circle cx="26" cy="14" r="0.9"/>
+              <circle cx="314" cy="14" r="1.0"/>
+            </g>
+          </svg>`;
+        }
+        return '';
+      }
+
+      function applyPolaroidFrameTheme(frameId) {
+        _activePolaroidFrame = frameId || 'classic';
+        const frameEl = document.getElementById('polaroidPrintFrame');
+        const artEl = document.getElementById('polaroidFrameArt');
+        const hankoEl = document.getElementById('polaroidHankoSeal');
+        if (frameEl) frameEl.setAttribute('data-frame', _activePolaroidFrame);
+        if (artEl) artEl.innerHTML = buildPolaroidFramePreviewSvg(_activePolaroidFrame);
+        if (hankoEl) hankoEl.classList.toggle('hidden', _activePolaroidFrame !== 'imperial_gold');
+        const picker = document.getElementById('polaroidFramePicker');
+        if (picker) {
+          picker.querySelectorAll('.frame-pill-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.frameOpt === _activePolaroidFrame);
+          });
+        }
+      }
+
+      function renderPolaroidFramePicker(rareCount) {
+        const picker = document.getElementById('polaroidFramePicker');
+        if (!picker) return;
+        if (rareCount < 2) {
+          picker.classList.add('hidden');
+          picker.innerHTML = '';
+          applyPolaroidFrameTheme('classic');
+          return;
+        }
+        const lang = state.lang || 'ko';
+        const opts = rareCount >= 3
+          ? [ZEN_RARE3_FRAME, ...ZEN_RARE2_FRAMES]
+          : [...ZEN_RARE2_FRAMES];
+        const defaultId = rareCount >= 3
+          ? 'imperial_gold'
+          : (state.gardenStyle === 'korea' ? 'bamboo_celadon' : state.gardenStyle === 'china' ? 'washi_kintsugi' : 'kare_sand');
+        picker.innerHTML = '';
+        opts.forEach(opt => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.frameOpt = opt.id;
+          btn.className = 'frame-pill-btn px-2.5 py-1 rounded-full text-[10px] font-medium border border-white/25 bg-white/10 text-white/80 hover:bg-white/20 backdrop-blur-md cursor-pointer';
+          btn.textContent = (opt.label && opt.label[lang]) || opt.label.ko;
+          btn.addEventListener('click', () => {
+            applyPolaroidFrameTheme(opt.id);
+            audio.playChime(opt.id === 'imperial_gold' ? 2 : 1, 0.38);
+          });
+          picker.appendChild(btn);
+        });
+        picker.classList.remove('hidden');
+        applyPolaroidFrameTheme(defaultId);
       }
 
       function renderPolaroidCanvas(includeInviteCta = false) {
         const photoCvs = _capturedSquareCanvas || captureSquareGardenFrame();
+        const frameId = _activePolaroidFrame || 'classic';
+        const isImperial = frameId === 'imperial_gold';
         const W = 1080;
         const H = 1320;
+        const SCALE = 2; // Crisp 2160x2640 HD Polaroid PNG export
         const pad = 64;
-        const photoSize = W - pad * 2; // 952x952 square Polaroid window
+        const photoSize = W - pad * 2; // 952x952 logical (1904x1904 real pixels)
+        const chinTop = pad + photoSize; // 1016
 
         const cvs = document.createElement('canvas');
-        cvs.width = W;
-        cvs.height = H;
+        cvs.width = W * SCALE;
+        cvs.height = H * SCALE;
         const c = cvs.getContext('2d');
+        c.scale(SCALE, SCALE);
+        c.imageSmoothingEnabled = true;
+        c.imageSmoothingQuality = 'high';
 
-        // Crisp warm-white matte digital Polaroid paper background
-        c.fillStyle = '#faf9f5';
-        c.fillRect(0, 0, W, H);
+        // 1. Frame background stock tailored to the active Polaroid edition
+        if (frameId === 'washi_kintsugi') {
+          const bg = c.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, '#fbf7ee');
+          bg.addColorStop(0.58, '#f5eedf');
+          bg.addColorStop(1, '#f8f2e4');
+          c.fillStyle = bg;
+          c.fillRect(0, 0, W, H);
+          // Delicate handmade washi fibers
+          c.save();
+          c.strokeStyle = 'rgba(176, 152, 112, 0.11)';
+          c.lineWidth = 1.2;
+          for (let i = 0; i < 36; i++) {
+            const fx = ((i * 197) % W);
+            const fy = ((i * 313) % H);
+            const ang = (i * 1.37) % Math.PI;
+            c.beginPath();
+            c.moveTo(fx, fy);
+            c.lineTo(fx + Math.cos(ang) * 28, fy + Math.sin(ang) * 28);
+            c.stroke();
+          }
+          c.restore();
+          // Gold outer hairline + Kintsugi gold veins
+          c.strokeStyle = 'rgba(196, 154, 74, 0.42)';
+          c.lineWidth = 3;
+          c.strokeRect(20, 20, W - 40, H - 40);
+          const goldVein = c.createLinearGradient(0, H - 220, 380, H);
+          goldVein.addColorStop(0, '#c29238');
+          goldVein.addColorStop(0.5, '#ebd07e');
+          goldVein.addColorStop(1, '#b8862e');
+          c.save();
+          c.strokeStyle = goldVein;
+          c.lineWidth = 4;
+          c.lineCap = 'round';
+          c.lineJoin = 'round';
+          c.beginPath();
+          c.moveTo(0, H - 150); c.lineTo(116, H - 202); c.lineTo(186, H - 144); c.lineTo(282, H - 182); c.lineTo(356, H - 118);
+          c.stroke();
+          c.lineWidth = 2.4;
+          c.beginPath();
+          c.moveTo(116, H - 202); c.lineTo(142, H - 258);
+          c.stroke();
+          c.lineWidth = 3.2;
+          c.beginPath();
+          c.moveTo(W - 230, 0); c.lineTo(W - 184, 58); c.lineTo(W - 108, 38); c.lineTo(W, 108);
+          c.stroke();
+          c.restore();
+        } else if (frameId === 'bamboo_celadon') {
+          const bg = c.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, '#f3f7f2');
+          bg.addColorStop(0.6, '#e9f0e9');
+          bg.addColorStop(1, '#edf3ec');
+          c.fillStyle = bg;
+          c.fillRect(0, 0, W, H);
+          // Double minimalist celadon-ink hairline border
+          c.strokeStyle = 'rgba(54, 84, 66, 0.30)';
+          c.lineWidth = 2.6;
+          c.strokeRect(22, 22, W - 44, H - 44);
+          c.strokeStyle = 'rgba(54, 84, 66, 0.15)';
+          c.lineWidth = 1.6;
+          c.strokeRect(34, 34, W - 68, H - 68);
+          // Delicate sumi-e bamboo leaf sprig in bottom-right chin
+          c.save();
+          c.globalAlpha = 0.20;
+          c.strokeStyle = '#2c4a38';
+          c.fillStyle = '#2c4a38';
+          c.lineWidth = 3.4;
+          c.beginPath();
+          c.moveTo(W - 88, H);
+          c.quadraticCurveTo(W - 108, H - 122, W - 68, H - 244);
+          c.stroke();
+          const drawLeaf = (lx, ly, ang, len) => {
+            c.save();
+            c.translate(lx, ly);
+            c.rotate(ang);
+            c.beginPath();
+            c.moveTo(0, 0);
+            c.quadraticCurveTo(len * 0.48, -len * 0.16, len, 0);
+            c.quadraticCurveTo(len * 0.48, len * 0.16, 0, 0);
+            c.fill();
+            c.restore();
+          };
+          drawLeaf(W - 94, H - 130, -2.75, 92);
+          drawLeaf(W - 84, H - 186, -0.45, 78);
+          drawLeaf(W - 76, H - 224, -2.65, 84);
+          c.restore();
+        } else if (frameId === 'kare_sand') {
+          const bg = c.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, '#f6f2e9');
+          bg.addColorStop(0.6, '#ede6d8');
+          bg.addColorStop(1, '#f2ece0');
+          c.fillStyle = bg;
+          c.fillRect(0, 0, W, H);
+          c.strokeStyle = 'rgba(126, 118, 104, 0.30)';
+          c.lineWidth = 2.6;
+          c.strokeRect(22, 22, W - 44, H - 44);
+          // Subtle dry-garden raked sand ripples across bottom chin
+          c.save();
+          c.strokeStyle = 'rgba(128, 118, 102, 0.18)';
+          c.lineWidth = 2.4;
+          for (let r = 0; r < 4; r++) {
+            const ry = chinTop + 86 + r * 38;
+            c.beginPath();
+            c.moveTo(36, ry);
+            c.quadraticCurveTo(W * 0.25, ry - 26, W * 0.5, ry);
+            c.quadraticCurveTo(W * 0.75, ry + 26, W - 36, ry);
+            c.stroke();
+          }
+          c.restore();
+        } else if (isImperial) {
+          // Grand Master Urushi Lacquer & Gold Leaf Edition (3+ Rare Stickers)
+          const bg = c.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, '#1c1f27');
+          bg.addColorStop(0.52, '#121419');
+          bg.addColorStop(1, '#1e1b16');
+          c.fillStyle = bg;
+          c.fillRect(0, 0, W, H);
 
-        // Subtle outer border hairline
-        c.strokeStyle = 'rgba(20, 22, 26, 0.08)';
-        c.lineWidth = 4;
-        c.strokeRect(2, 2, W - 4, H - 4);
+          // Metallic gold-leaf gradient
+          const goldGrad = c.createLinearGradient(0, 0, W, H);
+          goldGrad.addColorStop(0, '#fae8a8');
+          goldGrad.addColorStop(0.35, '#cc9c3c');
+          goldGrad.addColorStop(0.68, '#f8e39a');
+          goldGrad.addColorStop(1, '#b8862a');
 
-        // Draw 1:1 garden photo inside recessed Polaroid window
+          // Double gold-leaf outer border
+          c.strokeStyle = goldGrad;
+          c.lineWidth = 4;
+          c.strokeRect(18, 18, W - 36, H - 36);
+          c.save();
+          c.globalAlpha = 0.52;
+          c.lineWidth = 1.8;
+          c.strokeRect(32, 32, W - 64, H - 64);
+          c.restore();
+
+          // 4 Traditional East-Asian Gold Corner Fretwork Ornaments
+          c.save();
+          c.strokeStyle = goldGrad;
+          c.lineWidth = 3.6;
+          const drawCorner = (cx, cy, dx, dy) => {
+            c.beginPath();
+            c.moveTo(cx, cy + dy * 48);
+            c.lineTo(cx, cy);
+            c.lineTo(cx + dx * 48, cy);
+            c.moveTo(cx + dx * 12, cy + dy * 30);
+            c.lineTo(cx + dx * 12, cy + dy * 12);
+            c.lineTo(cx + dx * 30, cy + dy * 12);
+            c.stroke();
+          };
+          drawCorner(44, 44, 1, 1);
+          drawCorner(W - 44, 44, -1, 1);
+          drawCorner(44, H - 44, 1, -1);
+          drawCorner(W - 44, H - 44, -1, -1);
+          c.restore();
+
+          // Shimmering Makie gold dust flecks scattered delicately along the chin & margins
+          c.save();
+          for (let i = 0; i < 42; i++) {
+            const gx = ((i * 239 + 71) % (W - 96)) + 48;
+            const gy = i < 28 ? (chinTop + 26 + ((i * 89) % (H - chinTop - 68))) : (24 + ((i * 53) % 34));
+            const gr = 1.4 + (i % 4) * 0.9;
+            c.globalAlpha = 0.22 + (i % 5) * 0.11;
+            c.fillStyle = i % 2 === 0 ? '#fae7a5' : '#d7a948';
+            c.beginPath();
+            c.arc(gx, gy, gr, 0, Math.PI * 2);
+            c.fill();
+          }
+          c.restore();
+        } else {
+          // Classic crisp warm-white matte digital Polaroid paper
+          c.fillStyle = '#faf9f5';
+          c.fillRect(0, 0, W, H);
+          c.strokeStyle = 'rgba(20, 22, 26, 0.08)';
+          c.lineWidth = 4;
+          c.strokeRect(2, 2, W - 4, H - 4);
+        }
+
+        // 2. Draw 1:1 garden photo inside recessed Polaroid window
         c.save();
         c.beginPath();
         c.rect(pad, pad, photoSize, photoSize);
@@ -12562,14 +13003,31 @@
         c.fillRect(pad, pad, photoSize, photoSize);
         c.restore();
 
-        // Crisp inner frame line around the photo
-        c.strokeStyle = 'rgba(24, 26, 30, 0.14)';
-        c.lineWidth = 2;
-        c.strokeRect(pad, pad, photoSize, photoSize);
+        // Inner frame line around the photo window
+        if (isImperial) {
+          const innerGold = c.createLinearGradient(pad, pad, pad + photoSize, pad + photoSize);
+          innerGold.addColorStop(0, '#fae8a8');
+          innerGold.addColorStop(0.5, '#c89636');
+          innerGold.addColorStop(1, '#f5de93');
+          c.strokeStyle = innerGold;
+          c.lineWidth = 3.5;
+          c.strokeRect(pad - 1, pad - 1, photoSize + 2, photoSize + 2);
+        } else if (frameId === 'washi_kintsugi') {
+          c.strokeStyle = 'rgba(194, 152, 72, 0.42)';
+          c.lineWidth = 2.4;
+          c.strokeRect(pad, pad, photoSize, photoSize);
+        } else if (frameId === 'bamboo_celadon') {
+          c.strokeStyle = 'rgba(54, 84, 66, 0.28)';
+          c.lineWidth = 2.2;
+          c.strokeRect(pad, pad, photoSize, photoSize);
+        } else {
+          c.strokeStyle = 'rgba(24, 26, 30, 0.14)';
+          c.lineWidth = 2;
+          c.strokeRect(pad, pad, photoSize, photoSize);
+        }
 
-        // User's handwritten-style digital caption in the thick bottom chin
+        // 3. User's handwritten-style digital caption in the thick bottom chin
         const caption = (polaroidCaptionInput ? polaroidCaptionInput.value : '').trim();
-        const chinTop = pad + photoSize; // 1016
         if (caption) {
           let fontSize = 36;
           c.font = `500 ${fontSize}px "Noto Serif KR", Georgia, serif`;
@@ -12577,32 +13035,88 @@
             fontSize -= 2;
             c.font = `500 ${fontSize}px "Noto Serif KR", Georgia, serif`;
           }
-          c.fillStyle = '#23262b';
+          c.fillStyle = isImperial ? '#f5e6ba' : frameId === 'bamboo_celadon' ? '#223128' : '#23262b';
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           c.fillText(caption, W / 2, chinTop + 128);
         }
 
-        // Bottom-left subtle ZEN signature (+ natural invite CTA when sharing)
-        const t = getT();
-        const footerLeft = includeInviteCta
-          ? `ZEN  ·  ${t.sharePreviewCta || '정원 가꾸기 →'}`
-          : 'ZEN';
-        c.font = '600 22px "Noto Serif KR", Georgia, serif';
-        c.fillStyle = 'rgba(110, 114, 122, 0.82)';
+        const _readFont = (el, fallbackFamily, fallbackWeight) => {
+          try {
+            if (el && typeof getComputedStyle === 'function') {
+              const cs = getComputedStyle(el);
+              return {
+                family: (cs && cs.fontFamily) || fallbackFamily,
+                weight: (cs && cs.fontWeight) || fallbackWeight
+              };
+            }
+          } catch (_) {}
+          return { family: fallbackFamily, weight: fallbackWeight };
+        };
+        const _monoFallback = 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+        const _drawTracked = (text, x, y, trackPx) => {
+          if ('letterSpacing' in c) {
+            c.letterSpacing = `${trackPx}px`;
+            c.fillText(text, x, y);
+            c.letterSpacing = '0px';
+            return;
+          }
+          if (!trackPx || text.length <= 1) { c.fillText(text, x, y); return; }
+          const chars = Array.from(text);
+          const widths = chars.map(ch => c.measureText(ch).width);
+          const totalW = widths.reduce((a, b) => a + b, 0) + trackPx * (chars.length - 1);
+          let curX = c.textAlign === 'right' ? x - totalW : c.textAlign === 'center' ? x - totalW / 2 : x;
+          const prevAlign = c.textAlign;
+          c.textAlign = 'left';
+          for (let i = 0; i < chars.length; i++) {
+            c.fillText(chars[i], curX, y);
+            curX += widths[i] + trackPx;
+          }
+          c.textAlign = prevAlign;
+        };
+
+        const footerCol = isImperial
+          ? 'rgba(224, 194, 122, 0.92)'
+          : frameId === 'bamboo_celadon'
+            ? 'rgba(56, 82, 66, 0.82)'
+            : frameId === 'washi_kintsugi'
+              ? 'rgba(128, 104, 64, 0.84)'
+              : 'rgba(110, 114, 122, 0.84)';
+
+        // 4. Bottom-left clean ZEN signature (+ embossed vermilion '禅' hanko seal on 3+ rare Imperial edition)
+        const _brandF = _readFont(polaroidBrandFooter, '"Noto Serif KR", Georgia, serif', '600');
+        c.font = `${_brandF.weight} 22px ${_brandF.family}`;
+        c.fillStyle = footerCol;
         c.textAlign = 'left';
         c.textBaseline = 'bottom';
-        c.fillText(footerLeft, pad + 6, H - 46);
+        _drawTracked('ZEN', pad + 6, H - 46, 22 * 0.22);
 
-        // Bottom-right automatic small digital Polaroid date stamp
+        if (isImperial) {
+          c.save();
+          const sx = pad + 82, sy = H - 72, ss = 26;
+          c.fillStyle = '#b53226';
+          c.fillRect(sx, sy, ss, ss);
+          c.strokeStyle = 'rgba(248, 224, 166, 0.55)';
+          c.lineWidth = 1.4;
+          c.strokeRect(sx + 1, sy + 1, ss - 2, ss - 2);
+          c.fillStyle = '#fce7c0';
+          c.font = '700 15px "Noto Serif KR", Georgia, serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('禅', sx + ss / 2, sy + ss / 2 + 1);
+          c.restore();
+        }
+
+        // 5. Bottom-right automatic small digital Polaroid date stamp (clean, no URL on image)
         const dateStr = (polaroidDateStamp && polaroidDateStamp.textContent) || formatDigitalDate();
-        c.font = '500 22px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
-        c.fillStyle = 'rgba(110, 114, 122, 0.86)';
+        const _dateF = _readFont(polaroidDateStamp, _monoFallback, '400');
+        c.font = `${_dateF.weight} 22px ${_dateF.family}`;
+        c.fillStyle = footerCol;
         c.textAlign = 'right';
         c.textBaseline = 'bottom';
-        c.fillText(dateStr, W - pad - 6, H - 46);
+        _drawTracked(dateStr, W - pad - 6, H - 46, 22 * 0.14);
 
-        // Hand-placed contextual stickers along the top edge of the Polaroid
+        // 6. Hand-placed contextual stickers along the top edge of the Polaroid
         if (_capturedPolaroidStickers && _capturedPolaroidStickers.length > 0) {
           const stickerSize = 112;
           const stepX = Math.min(116, (photoSize - 40) / Math.max(1, _capturedPolaroidStickers.length));
@@ -12622,17 +13136,18 @@
         _capturedPolaroidStickers = detectPolaroidStickers();
         _capturedSquareCanvas = captureSquareGardenFrame();
         renderPolaroidStickerBarPreview(_capturedPolaroidStickers);
+        renderPolaroidFramePicker(getPolaroidRareCount(_capturedPolaroidStickers));
         const dateStr = formatDigitalDate();
         if (polaroidDateStamp) polaroidDateStamp.textContent = dateStr;
         if (sharePreviewImg && _capturedSquareCanvas) {
           sharePreviewImg.src = _capturedSquareCanvas.toDataURL('image/png');
         }
-        const t = getT();
         if (polaroidBrandFooter) {
-          polaroidBrandFooter.textContent = mode === 'share'
-            ? `ZEN · ${t.sharePreviewCta || '정원 가꾸기 →'}`
-            : 'ZEN';
+          polaroidBrandFooter.textContent = 'ZEN';
         }
+        const _shortcutDisplay = getShareUrl().replace(/^https?:\/\//, '').replace(/\/$/, '');
+        const _dBar = document.getElementById('shareDirectLinkBar');
+        if (_dBar) { _dBar.href = getShareUrl(); const _sp = _dBar.querySelector('span'); if (_sp) _sp.textContent = _shortcutDisplay; }
         if (shareSheetModal) shareSheetModal.classList.remove('hidden');
         audio.playChime(0, 0.55);
       }
@@ -12702,7 +13217,8 @@ ${url}`,
             }
             await navigator.share({
               title: shareTitle,
-              text: shareText,
+              text: `${shareText}
+${url}`,
               url: url
             });
             return;
