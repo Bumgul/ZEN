@@ -329,6 +329,35 @@
       border-color: rgba(245, 214, 132, 0.85);
       color: #fce9b2;
     }
+    #polaroidPrintFrame[data-frame="celestial_najeon"] {
+      background: linear-gradient(148deg, #0d1220 0%, #111829 42%, #181427 76%, #0c1018 100%);
+      color: #f4f1ea;
+      border-color: rgba(168, 224, 216, 0.72);
+      box-shadow:
+        0 28px 76px rgba(0, 0, 0, 0.74),
+        0 0 34px rgba(132, 220, 214, 0.24),
+        0 0 18px rgba(242, 198, 224, 0.16),
+        inset 0 0 0 1.5px rgba(246, 226, 168, 0.45);
+    }
+    #polaroidPrintFrame[data-frame="celestial_najeon"] #polaroidPhotoWindow {
+      box-shadow: 0 0 0 1.5px rgba(178, 232, 226, 0.75), 0 0 22px rgba(164, 218, 232, 0.25);
+    }
+    #polaroidPrintFrame[data-frame="celestial_najeon"] #polaroidCaptionInput {
+      color: #f6efe0;
+      text-shadow: 0 0 14px rgba(186, 236, 232, 0.26);
+    }
+    #polaroidPrintFrame[data-frame="celestial_najeon"] #polaroidCaptionInput::placeholder {
+      color: rgba(196, 224, 228, 0.48);
+    }
+    #polaroidPrintFrame[data-frame="celestial_najeon"] #polaroidFooterRow {
+      color: #d8e9e6;
+    }
+    .frame-pill-btn[data-frame-opt="celestial_najeon"].active {
+      background: linear-gradient(135deg, rgba(120, 214, 206, 0.34), rgba(222, 164, 218, 0.28), rgba(242, 208, 126, 0.30));
+      border-color: rgba(196, 242, 236, 0.90);
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(146, 226, 220, 0.35);
+    }
   </style>
 </head>
 <body data-time="morning" class="relative w-full h-[100dvh] overflow-hidden">
@@ -6322,20 +6351,33 @@
 
       // Unified accurate per-object footprint (scaled with ITEM_SCALES * natural scaleVar; individual stone circles for stepping)
       function getItemFootprint(item) {
-        const s = (ITEM_SCALES[item.type] || 1.0) * (item.scaleVar || 1.0);
-        if (item.type === 'bridge')   return { kind: 'box', hx: 1.12 * s, hz: 0.43 * s, r: 1.14 * s };
-        if (item.type === 'stepping') {
-          const layout = getSteppingLayout(item.seed || 1000);
-          return {
+        if (!item) return { kind: 'circle', r: 0.48 };
+        const sv = item.scaleVar || 1.0;
+        const seed = item.seed || 1000;
+        if (item._fp && item._fpSv === sv && item._fpSeed === seed && item._fpType === item.type) {
+          return item._fp;
+        }
+        const s = (ITEM_SCALES[item.type] || 1.0) * sv;
+        let fp;
+        if (item.type === 'bridge')   fp = { kind: 'box', hx: 1.12 * s, hz: 0.43 * s, r: 1.14 * s };
+        else if (item.type === 'stepping') {
+          const layout = getSteppingLayout(seed);
+          fp = {
             kind: 'stones',
             r: 0.98 * s,
             stones: layout.map(st => ({ x: st.x * s, z: st.z * s, r: st.r * s * 1.05 }))
           };
         }
-        if (item.type === 'rock')     return { kind: 'circle', r: 0.62 * s };
-        if (item.type === 'tsukubai') return { kind: 'circle', r: 0.78 * s };
-        if (item.type === 'lantern')  return { kind: 'circle', r: 0.50 * s };
-        return { kind: 'circle', r: 0.48 * s }; // pine, maple
+        else if (item.type === 'rock')     fp = { kind: 'circle', r: 0.62 * s };
+        else if (item.type === 'tsukubai') fp = { kind: 'circle', r: 0.78 * s };
+        else if (item.type === 'lantern')  fp = { kind: 'circle', r: 0.50 * s };
+        else if (item.type === 'rare_frog') fp = { kind: 'circle', r: 0.42 * s };
+        else fp = { kind: 'circle', r: 0.48 * s }; // pine, maple, rare trees
+        item._fp = fp;
+        item._fpSv = sv;
+        item._fpSeed = seed;
+        item._fpType = item.type;
+        return fp;
       }
 
       // Signed distance from world point (wx, wz) to item's oriented footprint (negative = inside)
@@ -6960,6 +7002,9 @@
         mesh.rotation.y = rotY;
         scene.add(mesh);
 
+        if ((state.snowCover || 0) > 0.005 || (state.wetness || 0) > 0.005) {
+          applyWeatherToObjectGroup(mesh, state.snowCover || 0, state.wetness || 0);
+        }
         const item = { id: Date.now() + Math.random(), type, x, y, z, rotY, seed, scaleVar: sv, heightVar: hv, mesh };
         state.items.push(item);
         if (y <= 0.12) displaceSandForItem(item);
@@ -7042,7 +7087,7 @@
           shareSheetTitle: '정원 공유하기',
           sharePreviewDesc: '나만의 3D 동양 정원을 완성했어요',
           sharePreviewCta: '정원 가꾸기 →',
-          shareCtaText: '나만의 3D 동양 정원을 완성했어요. 지금 나만의 정원 가꾸기 →',
+          shareCtaText: '오늘의 ZEN 정원',
           copyLinkBtn: '링크 복사',
           copiedLinkToast: '공유 링크와 초대 문구를 복사했어요',
           sheetSaveImg: '사진 저장',
@@ -7123,7 +7168,7 @@
           shareSheetTitle: 'Share Your Garden',
           sharePreviewDesc: 'I crafted my own 3D Zen Garden',
           sharePreviewCta: 'Tend Your Garden →',
-          shareCtaText: 'I crafted my own 3D Zen Garden. Come tend your own garden →',
+          shareCtaText: 'Today\'s ZEN Garden',
           copyLinkBtn: 'Copy Link',
           copiedLinkToast: 'Copied invite message & link',
           sheetSaveImg: 'Save Photo',
@@ -7204,7 +7249,7 @@
           shareSheetTitle: '庭園を共有する',
           sharePreviewDesc: '自分だけの3D禅庭園を作りました',
           sharePreviewCta: '庭園づくり →',
-          shareCtaText: '自分だけの3D禅庭園を作りました。あなたも庭園づくりを始めてみませんか →',
+          shareCtaText: '今日のZEN庭園',
           copyLinkBtn: 'リンクをコピー',
           copiedLinkToast: '共有リンクと案内文をコピーしました',
           sheetSaveImg: '写真を保存',
@@ -7285,7 +7330,7 @@
           shareSheetTitle: '分享你的庭院',
           sharePreviewDesc: '我完成了一座专属 3D 禅意庭院',
           sharePreviewCta: '打造庭院 →',
-          shareCtaText: '我完成了一座专属 3D 禅意庭院，快来打造你的庭院吧 →',
+          shareCtaText: '今日的 ZEN 庭院',
           copyLinkBtn: '复制链接',
           copiedLinkToast: '已复制分享链接与邀请语',
           sheetSaveImg: '保存图片',
@@ -7343,6 +7388,17 @@
           it.mesh = newMesh;
         });
         settleAllItemHeights();
+
+        state._lastObjSnow = -1;
+        state._lastObjWet = -1;
+        if ((state.snowCover || 0) > 0.005 || (state.wetness || 0) > 0.005) {
+          for (let i = 0; i < state.items.length; i++) {
+            applyWeatherToObjectGroup(state.items[i].mesh, state.snowCover || 0, state.wetness || 0);
+          }
+          applyWeatherToObjectGroup(borderDynamicGroup, state.snowCover || 0, state.wetness || 0);
+          state._lastObjSnow = state.snowCover || 0;
+          state._lastObjWet = state.wetness || 0;
+        }
 
         applyContinuousTime(state.timePhase);
         if (prevSelectedId) {
@@ -8165,11 +8221,11 @@
         if (!SEASON_PROFILES[seasonName]) return;
         const prevSeason = state.season;
         state.season = seasonName;
+        if (state.eventActive && state.eventActive !== seasonName) {
+          state.eventActive = null;
+          state.eventTimer = 0;
+        }
         if (seasonName !== 'winter') {
-          if (state.eventActive === 'winter') {
-            state.eventActive = null;
-            state.eventTimer = 0;
-          }
           if (prevSeason === 'winter' || (state.snowCover || 0) > 0) {
             state.thawingFromWinter = true;
             state._lastObjSnow = -1;
@@ -8377,17 +8433,29 @@
         leaving: false
       };
 
+      const _DEFAULT_OBJ_BOUNDS = { r: 0.6, h: 0.5 };
       function getObjectBounds(item) {
-        if (!item) return { r: 0.6, h: 0.5 };
-        const s = (ITEM_SCALES[item.type] || 1.0) * (item.scaleVar || 1.0);
+        if (!item) return _DEFAULT_OBJ_BOUNDS;
+        const sv = item.scaleVar || 1.0;
         const hMul = item.heightVar || 1.0;
-        if (item.type === 'pine')     return { r: 1.12 * s, h: 1.80 * s * hMul };
-        if (item.type === 'maple')    return { r: 1.08 * s, h: 1.72 * s * hMul };
-        if (item.type === 'lantern')  return { r: 0.68 * s, h: 1.60 * s };
-        if (item.type === 'bridge')   return { r: 1.28 * s, h: 0.76 * s };
-        if (item.type === 'rock')     return { r: 0.78 * s, h: 0.86 * s * hMul };
-        if (item.type === 'tsukubai') return { r: 0.88 * s, h: 0.72 * s };
-        return { r: 0.96 * s, h: 0.20 * s }; // stepping stones
+        if (item._bounds && item._bSv === sv && item._bHm === hMul && item._bType === item.type) {
+          return item._bounds;
+        }
+        const s = (ITEM_SCALES[item.type] || 1.0) * sv;
+        let b;
+        if (item.type === 'pine' || item.type === 'rare_xmas_tree') b = { r: 1.12 * s, h: 1.82 * s * hMul };
+        else if (item.type === 'maple' || item.type === 'rare_sakura' || item.type === 'rare_golden_maple') b = { r: 1.08 * s, h: 1.74 * s * hMul };
+        else if (item.type === 'lantern')   b = { r: 0.68 * s, h: 1.60 * s };
+        else if (item.type === 'bridge')    b = { r: 1.28 * s, h: 0.76 * s };
+        else if (item.type === 'rock')      b = { r: 0.78 * s, h: 0.86 * s * hMul };
+        else if (item.type === 'tsukubai')  b = { r: 0.88 * s, h: 0.72 * s };
+        else if (item.type === 'rare_frog') b = { r: 0.52 * s, h: 0.68 * s };
+        else b = { r: 0.96 * s, h: 0.20 * s }; // stepping stones
+        item._bounds = b;
+        item._bSv = sv;
+        item._bHm = hMul;
+        item._bType = item.type;
+        return b;
       }
 
       function getPerchHeight(item) {
@@ -9459,6 +9527,11 @@
       }
 
       function animate(nowMs = 0) {
+        if (document.hidden || (typeof shareSheetModal !== 'undefined' && shareSheetModal && !shareSheetModal.classList.contains('hidden'))) {
+          state.lastFrameMs = 0;
+          requestAnimationFrame(animate);
+          return;
+        }
         const dt = state.lastFrameMs ? Math.min(0.1, (nowMs - state.lastFrameMs) / 1000) : 0.016;
         state.lastFrameMs = nowMs;
 
@@ -12673,6 +12746,9 @@
       const ZEN_RARE3_FRAME = {
         id: 'imperial_gold', label: { ko: '✦ 칠기 금박', en: '✦ Urushi Gold', ja: '✦ 漆器金箔', zh: '✦ 黑漆金箔' }
       };
+      const ZEN_RARE4_FRAME = {
+        id: 'celestial_najeon', label: { ko: '✧ 나전칠기', en: '✧ Najeon Pearl', ja: '✧ 螺鈿漆器', zh: '✧ 螺钿漆器' }
+      };
 
       function getPolaroidRareCount(stickers) {
         return (stickers || []).filter(st => st && st.rare).length;
@@ -12737,6 +12813,44 @@
             </g>
           </svg>`;
         }
+        if (frameId === 'celestial_najeon') {
+          return `<svg viewBox="0 0 340 415" preserveAspectRatio="none" class="w-full h-full">
+            <defs>
+              <linearGradient id="najeonPearl" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#9cf0e6"/>
+                <stop offset="28%" stop-color="#f5c6e4"/>
+                <stop offset="55%" stop-color="#fae49e"/>
+                <stop offset="80%" stop-color="#96d6f8"/>
+                <stop offset="100%" stop-color="#b8f5dc"/>
+              </linearGradient>
+              <linearGradient id="najeonGold" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f8e4a0"/>
+                <stop offset="50%" stop-color="#a8f0e4"/>
+                <stop offset="100%" stop-color="#f4c4df"/>
+              </linearGradient>
+            </defs>
+            <!-- Triple Iridescent Mother-of-Pearl & Gold Lacquer Border -->
+            <rect x="5" y="5" width="330" height="405" rx="11" fill="none" stroke="url(#najeonPearl)" stroke-width="1.6" opacity="0.92"/>
+            <rect x="10" y="10" width="320" height="395" rx="8" fill="none" stroke="url(#najeonGold)" stroke-width="0.7" opacity="0.58"/>
+            <!-- 4-Season Mother-of-Pearl Corner Inlays -->
+            <g fill="none" stroke="url(#najeonPearl)" stroke-width="1.35" opacity="0.92">
+              <path d="M15 34 V15 H34 M19 27 V19 H27"/>
+              <path d="M325 34 V15 H306 M321 27 V19 H313"/>
+              <path d="M15 381 V400 H34 M19 388 V396 H27"/>
+              <path d="M325 381 V400 H306 M321 388 V396 H313"/>
+            </g>
+            <!-- Delicate Iridescent Cloud Scroll & Crescent Moon in Chin -->
+            <path d="M24 342 Q64 330 98 342 T170 338 T242 342 T316 336" fill="none" stroke="url(#najeonPearl)" stroke-width="0.85" opacity="0.34"/>
+            <path d="M168 389 a6 6 0 1 0 5.5 8.5 a4.6 4.6 0 1 1 -5.5 -8.5 z" fill="url(#najeonPearl)" opacity="0.72"/>
+            <!-- Shimmering Pearl & Starlight Inlay Flecks -->
+            <g opacity="0.72">
+              <circle cx="34" cy="350" r="1.4" fill="#9ef2e8"/><circle cx="52" cy="364" r="1.0" fill="#f5c6e4"/>
+              <circle cx="76" cy="354" r="1.2" fill="#fae49e"/><circle cx="288" cy="348" r="1.3" fill="#9cd8fa"/>
+              <circle cx="308" cy="364" r="1.5" fill="#b8f5dc"/><circle cx="268" cy="370" r="1.0" fill="#f5c6e4"/>
+              <circle cx="144" cy="394" r="1.1" fill="#fae49e"/><circle cx="196" cy="394" r="1.1" fill="#9ef2e8"/>
+            </g>
+          </svg>`;
+        }
         return '';
       }
 
@@ -12747,7 +12861,12 @@
         const hankoEl = document.getElementById('polaroidHankoSeal');
         if (frameEl) frameEl.setAttribute('data-frame', _activePolaroidFrame);
         if (artEl) artEl.innerHTML = buildPolaroidFramePreviewSvg(_activePolaroidFrame);
-        if (hankoEl) hankoEl.classList.toggle('hidden', _activePolaroidFrame !== 'imperial_gold');
+        if (hankoEl) {
+          const showSeal = (_activePolaroidFrame === 'imperial_gold' || _activePolaroidFrame === 'celestial_najeon');
+          hankoEl.classList.toggle('hidden', !showSeal);
+          hankoEl.textContent = _activePolaroidFrame === 'celestial_najeon' ? '極' : '禅';
+          hankoEl.style.borderRadius = _activePolaroidFrame === 'celestial_najeon' ? '9999px' : '2px';
+        }
         const picker = document.getElementById('polaroidFramePicker');
         if (picker) {
           picker.querySelectorAll('.frame-pill-btn').forEach(btn => {
@@ -12766,12 +12885,16 @@
           return;
         }
         const lang = state.lang || 'ko';
-        const opts = rareCount >= 3
-          ? [ZEN_RARE3_FRAME, ...ZEN_RARE2_FRAMES]
-          : [...ZEN_RARE2_FRAMES];
-        const defaultId = rareCount >= 3
-          ? 'imperial_gold'
-          : (state.gardenStyle === 'korea' ? 'bamboo_celadon' : state.gardenStyle === 'china' ? 'washi_kintsugi' : 'kare_sand');
+        const opts = rareCount >= 4
+          ? [ZEN_RARE4_FRAME, ZEN_RARE3_FRAME, ...ZEN_RARE2_FRAMES]
+          : rareCount >= 3
+            ? [ZEN_RARE3_FRAME, ...ZEN_RARE2_FRAMES]
+            : [...ZEN_RARE2_FRAMES];
+        const defaultId = rareCount >= 4
+          ? 'celestial_najeon'
+          : rareCount >= 3
+            ? 'imperial_gold'
+            : (state.gardenStyle === 'korea' ? 'bamboo_celadon' : state.gardenStyle === 'china' ? 'washi_kintsugi' : 'kare_sand');
         picker.innerHTML = '';
         opts.forEach(opt => {
           const btn = document.createElement('button');
@@ -12781,7 +12904,7 @@
           btn.textContent = (opt.label && opt.label[lang]) || opt.label.ko;
           btn.addEventListener('click', () => {
             applyPolaroidFrameTheme(opt.id);
-            audio.playChime(opt.id === 'imperial_gold' ? 2 : 1, 0.38);
+            audio.playChime(opt.id === 'celestial_najeon' ? 3 : opt.id === 'imperial_gold' ? 2 : 1, 0.42);
           });
           picker.appendChild(btn);
         });
@@ -12793,6 +12916,7 @@
         const photoCvs = _capturedSquareCanvas || captureSquareGardenFrame();
         const frameId = _activePolaroidFrame || 'classic';
         const isImperial = frameId === 'imperial_gold';
+        const isNajeon = frameId === 'celestial_najeon';
         const W = 1080;
         const H = 1320;
         const SCALE = 2; // Crisp 2160x2640 HD Polaroid PNG export
@@ -12976,6 +13100,117 @@
             c.fill();
           }
           c.restore();
+        } else if (isNajeon) {
+          // Ultimate 4+ Rare Stickers: Korean Royal Mother-of-Pearl Lacquer (나전칠기 · 사계절 완성)
+          const bg = c.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, '#0d1220');
+          bg.addColorStop(0.42, '#111829');
+          bg.addColorStop(0.76, '#181427');
+          bg.addColorStop(1, '#0c1018');
+          c.fillStyle = bg;
+          c.fillRect(0, 0, W, H);
+
+          // Soft iridescent aurora mother-of-pearl sheen across corners
+          const aura1 = c.createRadialGradient(W * 0.14, H * 0.08, 10, W * 0.14, H * 0.08, 360);
+          aura1.addColorStop(0, 'rgba(130, 236, 224, 0.14)');
+          aura1.addColorStop(0.5, 'rgba(182, 146, 240, 0.06)');
+          aura1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          c.fillStyle = aura1;
+          c.fillRect(0, 0, W, H);
+
+          const aura2 = c.createRadialGradient(W * 0.86, H * 0.90, 10, W * 0.86, H * 0.90, 420);
+          aura2.addColorStop(0, 'rgba(244, 188, 222, 0.13)');
+          aura2.addColorStop(0.5, 'rgba(142, 224, 240, 0.06)');
+          aura2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          c.fillStyle = aura2;
+          c.fillRect(0, 0, W, H);
+
+          // Prismatic mother-of-pearl gradient
+          const pearlGrad = c.createLinearGradient(0, 0, W, H);
+          pearlGrad.addColorStop(0, '#9cf0e6');
+          pearlGrad.addColorStop(0.28, '#f5c6e4');
+          pearlGrad.addColorStop(0.54, '#fae49e');
+          pearlGrad.addColorStop(0.78, '#96d6f8');
+          pearlGrad.addColorStop(1, '#b8f5dc');
+
+          // Triple iridescent najeon border
+          c.strokeStyle = pearlGrad;
+          c.lineWidth = 4.6;
+          c.strokeRect(16, 16, W - 32, H - 32);
+          c.save();
+          c.globalAlpha = 0.58;
+          c.lineWidth = 1.8;
+          c.strokeRect(30, 30, W - 60, H - 60);
+          c.restore();
+
+          // 4 Traditional Pearl-Gold Corner Fretworks + 4-Season Micro Diamonds
+          c.save();
+          c.strokeStyle = pearlGrad;
+          c.fillStyle = pearlGrad;
+          c.lineWidth = 3.6;
+          const drawPearlCorner = (cx, cy, dx, dy) => {
+            c.beginPath();
+            c.moveTo(cx, cy + dy * 54);
+            c.lineTo(cx, cy);
+            c.lineTo(cx + dx * 54, cy);
+            c.moveTo(cx + dx * 12, cy + dy * 34);
+            c.lineTo(cx + dx * 12, cy + dy * 12);
+            c.lineTo(cx + dx * 34, cy + dy * 12);
+            c.stroke();
+            // Corner diamond pearl stud
+            const mx = cx + dx * 24, my = cy + dy * 24;
+            c.beginPath();
+            c.moveTo(mx, my - 5); c.lineTo(mx + 5, my); c.lineTo(mx, my + 5); c.lineTo(mx - 5, my);
+            c.closePath();
+            c.fill();
+          };
+          drawPearlCorner(42, 42, 1, 1);
+          drawPearlCorner(W - 42, 42, -1, 1);
+          drawPearlCorner(42, H - 42, 1, -1);
+          drawPearlCorner(W - 42, H - 42, -1, -1);
+          c.restore();
+
+          // Delicate iridescent cloud wave across upper chin
+          c.save();
+          c.strokeStyle = pearlGrad;
+          c.globalAlpha = 0.30;
+          c.lineWidth = 2.2;
+          c.beginPath();
+          c.moveTo(64, chinTop + 44);
+          c.quadraticCurveTo(W * 0.25, chinTop + 22, W * 0.5, chinTop + 40);
+          c.quadraticCurveTo(W * 0.75, chinTop + 56, W - 64, chinTop + 34);
+          c.stroke();
+          c.restore();
+
+          // Iridescent crescent moon emblem centered at bottom margin
+          c.save();
+          c.fillStyle = pearlGrad;
+          c.globalAlpha = 0.78;
+          c.beginPath();
+          c.arc(W / 2, H - 56, 13, 0.35, Math.PI * 1.65);
+          c.arc(W / 2 + 5, H - 58, 10.5, Math.PI * 1.58, 0.42, true);
+          c.closePath();
+          c.fill();
+          c.restore();
+
+          // Mother-of-pearl najeon flecks & 4-point star glints
+          const najeonCols = ['#9ef2e8', '#f5c6e4', '#fae49e', '#9cd8fa', '#b8f5dc'];
+          c.save();
+          for (let i = 0; i < 56; i++) {
+            const gx = ((i * 227 + 61) % (W - 92)) + 46;
+            const gy = i < 38 ? (chinTop + 24 + ((i * 83) % (H - chinTop - 64))) : (22 + ((i * 47) % 34));
+            const gr = 1.6 + (i % 4) * 0.85;
+            c.globalAlpha = 0.28 + (i % 5) * 0.13;
+            c.fillStyle = najeonCols[i % najeonCols.length];
+            if (i % 7 === 0) {
+              drawSparkleStar(c, gx, gy, gr * 2.4, najeonCols[i % najeonCols.length]);
+            } else {
+              c.beginPath();
+              c.arc(gx, gy, gr, 0, Math.PI * 2);
+              c.fill();
+            }
+          }
+          c.restore();
         } else {
           // Classic crisp warm-white matte digital Polaroid paper
           c.fillStyle = '#faf9f5';
@@ -13004,7 +13239,16 @@
         c.restore();
 
         // Inner frame line around the photo window
-        if (isImperial) {
+        if (isNajeon) {
+          const innerPearl = c.createLinearGradient(pad, pad, pad + photoSize, pad + photoSize);
+          innerPearl.addColorStop(0, '#9cf0e6');
+          innerPearl.addColorStop(0.35, '#f5c6e4');
+          innerPearl.addColorStop(0.68, '#fae49e');
+          innerPearl.addColorStop(1, '#96d6f8');
+          c.strokeStyle = innerPearl;
+          c.lineWidth = 4;
+          c.strokeRect(pad - 1.5, pad - 1.5, photoSize + 3, photoSize + 3);
+        } else if (isImperial) {
           const innerGold = c.createLinearGradient(pad, pad, pad + photoSize, pad + photoSize);
           innerGold.addColorStop(0, '#fae8a8');
           innerGold.addColorStop(0.5, '#c89636');
@@ -13035,7 +13279,7 @@
             fontSize -= 2;
             c.font = `500 ${fontSize}px "Noto Serif KR", Georgia, serif`;
           }
-          c.fillStyle = isImperial ? '#f5e6ba' : frameId === 'bamboo_celadon' ? '#223128' : '#23262b';
+          c.fillStyle = isNajeon ? '#f6efe0' : isImperial ? '#f5e6ba' : frameId === 'bamboo_celadon' ? '#223128' : '#23262b';
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           c.fillText(caption, W / 2, chinTop + 128);
@@ -13075,7 +13319,9 @@
           c.textAlign = prevAlign;
         };
 
-        const footerCol = isImperial
+        const footerCol = isNajeon
+          ? 'rgba(216, 236, 234, 0.94)'
+          : isImperial
           ? 'rgba(224, 194, 122, 0.92)'
           : frameId === 'bamboo_celadon'
             ? 'rgba(56, 82, 66, 0.82)'
@@ -13091,7 +13337,25 @@
         c.textBaseline = 'bottom';
         _drawTracked('ZEN', pad + 6, H - 46, 22 * 0.22);
 
-        if (isImperial) {
+        if (isNajeon) {
+          c.save();
+          const cx = pad + 96, cy = H - 58, sr = 14.5;
+          c.fillStyle = '#b53226';
+          c.beginPath();
+          c.arc(cx, cy, sr, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = 'rgba(186, 240, 232, 0.78)';
+          c.lineWidth = 1.8;
+          c.beginPath();
+          c.arc(cx, cy, sr - 1, 0, Math.PI * 2);
+          c.stroke();
+          c.fillStyle = '#fdf0d0';
+          c.font = '700 15px "Noto Serif KR", Georgia, serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('極', cx, cy + 1);
+          c.restore();
+        } else if (isImperial) {
           c.save();
           const sx = pad + 82, sy = H - 72, ss = 26;
           c.fillStyle = '#b53226';
@@ -13140,7 +13404,15 @@
         const dateStr = formatDigitalDate();
         if (polaroidDateStamp) polaroidDateStamp.textContent = dateStr;
         if (sharePreviewImg && _capturedSquareCanvas) {
-          sharePreviewImg.src = _capturedSquareCanvas.toDataURL('image/png');
+          // Fast downscaled preview for instant modal open (full 1920x1920 stays in _capturedSquareCanvas for HD export)
+          const pv = document.createElement('canvas');
+          pv.width = 768;
+          pv.height = 768;
+          const pctx = pv.getContext('2d');
+          pctx.imageSmoothingEnabled = true;
+          pctx.imageSmoothingQuality = 'high';
+          pctx.drawImage(_capturedSquareCanvas, 0, 0, 768, 768);
+          sharePreviewImg.src = pv.toDataURL('image/jpeg', 0.92);
         }
         if (polaroidBrandFooter) {
           polaroidBrandFooter.textContent = 'ZEN';
@@ -13161,21 +13433,34 @@
       function downloadPolaroidPhoto(includeInviteCta = false) {
         try {
           const cvs = renderPolaroidCanvas(includeInviteCta);
-          const dataUrl = cvs.toDataURL('image/png');
           const d = new Date();
           const pad2 = (n) => String(n).padStart(2, '0');
           const fname = `ZEN-polaroid-${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}-${pad2(d.getHours())}${pad2(d.getMinutes())}.png`;
-          const a = document.createElement('a');
-          a.href = dataUrl;
-          a.download = fname;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          audio.playChime(0, 0.65);
-          if (isInAppBrowser()) {
-            showToast('저장이 안 되면 위 미리보기 사진을 길게 눌러 저장해 주세요');
+          const triggerLink = (href, revokeAfter = false) => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.download = fname;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            if (revokeAfter) setTimeout(() => { try { URL.revokeObjectURL(href); } catch (_) {} }, 10000);
+            audio.playChime(0, 0.65);
+            if (isInAppBrowser()) {
+              showToast('저장이 안 되면 위 미리보기 사진을 길게 눌러 저장해 주세요');
+            } else {
+              showToast(getT().savedPhotoToast || '완성된 정원 사진을 저장했어요');
+            }
+          };
+          if (typeof cvs.toBlob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            cvs.toBlob((blob) => {
+              if (blob) {
+                triggerLink(URL.createObjectURL(blob), true);
+              } else {
+                triggerLink(cvs.toDataURL('image/png'), false);
+              }
+            }, 'image/png');
           } else {
-            showToast(getT().savedPhotoToast || '완성된 정원 사진을 저장했어요');
+            triggerLink(cvs.toDataURL('image/png'), false);
           }
         } catch (_) {
           showToast('미리보기 사진을 길게 눌러 저장해 주세요');
@@ -13185,8 +13470,8 @@
       function buildShareMessageText() {
         const t = getT();
         const caption = (polaroidCaptionInput ? polaroidCaptionInput.value : '').trim();
-        const baseCta = t.shareCtaText || '나만의 3D 동양 정원을 완성했어요. 지금 나만의 정원 가꾸기 →';
-        return caption ? `"${caption}" — ${baseCta}` : baseCta;
+        const baseCta = t.shareCtaText || '오늘의 ZEN 정원';
+        return caption ? `${caption} — ZEN` : baseCta;
       }
 
       async function triggerNativePolaroidShare() {
@@ -13229,7 +13514,7 @@ ${url}`,
 
         // If native OS Web Share API is unavailable, copy link + save Polaroid cleanly
         try {
-          const payload = `${shareText} ${url}`;
+          const payload = `${shareText}\n${url}`;
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(payload);
           }
@@ -13272,7 +13557,7 @@ ${url}`,
         btnCopyShareLink.addEventListener('click', async () => {
           const t = getT();
           const url = getShareUrl();
-          const payload = `${buildShareMessageText()} ${url}`;
+          const payload = `${buildShareMessageText()}\n${url}`;
           try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
               await navigator.clipboard.writeText(payload);
@@ -13301,7 +13586,7 @@ ${url}`,
         btnSheetShareInsta.addEventListener('click', async () => {
           const t = getT();
           const url = getShareUrl();
-          const payload = `${buildShareMessageText()} ${url}`;
+          const payload = `${buildShareMessageText()}\n${url}`;
           downloadPolaroidPhoto(true);
           try {
             if (navigator.clipboard && navigator.clipboard.writeText) {
