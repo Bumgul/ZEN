@@ -257,6 +257,7 @@
       top: max(1rem, calc(env(safe-area-inset-top, 0px) + 0.5rem));
     }
     #breathOverlay,
+    #styleDrawer,
     #atmosphereDrawer {
       top: max(4rem, calc(env(safe-area-inset-top, 0px) + 3.5rem));
     }
@@ -363,9 +364,9 @@
 <body data-time="morning" class="relative w-full h-[100dvh] overflow-hidden">
 
   <!-- Top Bar -->
-  <header id="topHeader" class="fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-2rem)] max-w-4xl flex items-center justify-between gap-2 z-20 pointer-events-none [&>*]:pointer-events-auto transition-opacity duration-300">
+  <header id="topHeader" class="fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] max-w-4xl flex items-center justify-between gap-1.5 sm:gap-2 z-20 pointer-events-none [&>*]:pointer-events-auto transition-opacity duration-300">
     <div class="flex items-center gap-1.5 shrink-0">
-      <button id="btnAboutZen" type="button" class="tool-btn glass-panel h-9 px-3 rounded-full flex items-center gap-2 min-w-0 shadow-sm cursor-pointer" title="ZEN 소개" aria-haspopup="dialog" aria-controls="aboutZenModal">
+      <button id="btnAboutZen" type="button" class="tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 sm:gap-2 min-w-0 shadow-sm cursor-pointer" title="ZEN 소개 및 언어 설정" aria-haspopup="dialog" aria-controls="aboutZenModal">
         <svg class="w-4 h-4 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 17c3-2 6 2 9 0s6 2 9 0" />
           <path d="M3 12c3-2 6 2 9 0s6 2 9 0" />
@@ -385,24 +386,7 @@
     </div>
 
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-      <button id="btnCycleLang" type="button" class="tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-xs font-medium shadow-sm" title="언어 변경 (한국어 / English / 日本語 / 中文)">
-        <svg class="w-3.5 h-3.5 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" />
-        </svg>
-        <span id="langCycleLabel">한국어</span>
-      </button>
-      <button id="btnCycleStyle" type="button" class="tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-xs font-medium shadow-sm" title="정원 스타일 변경 (일본식/한국식/중국식)">
-        <svg class="w-3.5 h-3.5 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 8h18M5 12h14M7 8v12M17 8v12M2 7c4-2 16-2 20 0" />
-        </svg>
-        <span id="styleCycleLabel">일본식</span>
-      </button>
-      <button id="btnCycleSand" type="button" class="tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-xs font-medium shadow-sm" title="모래 종류 변경 (백사/금사/흑사)">
-        <span id="sandSwatch" class="w-2.5 h-2.5 rounded-full border border-black/20 bg-[#e5ddd0] shrink-0"></span>
-        <span id="sandCycleLabel">백사</span>
-      </button>
-      <button id="btnBreath" type="button" class="tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-xs font-medium shadow-sm" title="탭: 호흡 명상 · 꾹 누르기: 자동 정원 정리 ASMR 모드">
+      <button id="btnBreath" type="button" class="tool-btn glass-panel h-9 w-9 sm:w-auto sm:px-3 rounded-full flex items-center justify-center gap-1.5 text-xs font-medium shadow-sm" title="탭: 호흡 명상 · 꾹 누르기: 자동 정원 정리 ASMR 모드">
         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="8" />
           <circle cx="12" cy="12" r="3" />
@@ -418,12 +402,17 @@
         </svg>
       </button>
 
+      <button id="btnStyleDrawer" type="button" class="tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-xs font-medium shadow-sm cursor-pointer" title="정원 스타일 & 모래" aria-haspopup="true" aria-controls="styleDrawer">
+        <span id="sandSwatch" class="w-2.5 h-2.5 rounded-full border border-black/20 bg-[#e5ddd0] shrink-0"></span>
+        <span id="styleDrawerBtnLabel">스타일</span>
+      </button>
+
       <button id="btnAtmosphere" type="button" class="tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 text-xs font-medium shadow-sm" title="시간 & 계절">
         <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="4" />
           <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
         </svg>
-        <span id="timePhaseLabel" class="tabular-nums min-w-[38px] text-center inline-block">06:00</span>
+        <span id="timePhaseLabel" class="tabular-nums min-w-[36px] text-center inline-block">06:00</span>
       </button>
     </div>
   </header>
@@ -448,6 +437,35 @@
             <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
+      </div>
+
+      <!-- Unified Garden Style & Sand Drawer -->
+      <div id="styleDrawer" class="hidden absolute top-16 right-4 z-30 glass-panel rounded-2xl p-3.5 w-60 shadow-xl space-y-3">
+        <div>
+          <div id="lblStyleDrawerCulture" class="text-[11px] font-medium opacity-70 mb-2">정원 스타일</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-set-style="japan" class="style-opt tool-btn active px-2 py-1.5 rounded-xl text-[11px] font-medium">일본식</button>
+            <button type="button" data-set-style="korea" class="style-opt tool-btn px-2 py-1.5 rounded-xl text-[11px] font-medium">한국식</button>
+            <button type="button" data-set-style="china" class="style-opt tool-btn px-2 py-1.5 rounded-xl text-[11px] font-medium">중국식</button>
+          </div>
+        </div>
+        <div class="pt-2.5 border-t border-current/10">
+          <div id="lblStyleDrawerSand" class="text-[11px] font-medium opacity-70 mb-2">모래</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-set-sand="white" class="sand-opt tool-btn active px-2 py-1.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full border border-black/20 bg-[#e5ddd0] shrink-0"></span>
+              <span class="sand-opt-label">백사</span>
+            </button>
+            <button type="button" data-set-sand="gravel" class="sand-opt tool-btn px-2 py-1.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full border border-black/20 bg-[#d5c3a3] shrink-0"></span>
+              <span class="sand-opt-label">금사</span>
+            </button>
+            <button type="button" data-set-sand="black" class="sand-opt tool-btn px-2 py-1.5 rounded-xl text-[11px] font-medium flex items-center justify-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full border border-black/20 bg-[#434852] shrink-0"></span>
+              <span class="sand-opt-label">흑사</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <!-- Atmosphere & Preset Drawer -->
@@ -532,6 +550,18 @@
           </div>
 
           <p id="aboutZenThanks" class="serif-kr text-xs opacity-80 text-center pt-0.5"></p>
+
+          <div class="pt-3 border-t border-current/10 space-y-2">
+            <div class="flex items-center justify-between">
+              <span id="lblAboutLang" class="text-[11px] font-medium opacity-70">언어</span>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-set-lang="ko" class="lang-opt tool-btn active px-2 py-1.5 rounded-xl text-[11px] font-medium">한국어</button>
+              <button type="button" data-set-lang="en" class="lang-opt tool-btn px-2 py-1.5 rounded-xl text-[11px] font-medium">English</button>
+              <button type="button" data-set-lang="ja" class="lang-opt tool-btn px-2 py-1.5 rounded-xl text-[11px] font-medium">日本語</button>
+              <button type="button" data-set-lang="zh" class="lang-opt tool-btn px-2 py-1.5 rounded-xl text-[11px] font-medium">中文</button>
+            </div>
+          </div>
 
           <div class="pt-3 border-t border-current/10 flex items-center justify-between text-[11px]">
             <span class="opacity-70"><span id="aboutCreatorPrefix">만든 이</span> · <strong class="font-semibold opacity-100">tass</strong></span>
@@ -885,6 +915,7 @@
       const glCanvas = document.getElementById('glCanvas');
       const toastEl = document.getElementById('toast');
       const atmosphereDrawer = document.getElementById('atmosphereDrawer');
+      const styleDrawer = document.getElementById('styleDrawer');
       const breathOverlay = document.getElementById('breathOverlay');
       const breathCircle = document.getElementById('breathCircle');
       const breathText = document.getElementById('breathText');
@@ -7065,7 +7096,7 @@
             china: { rock: '태호석', lantern: '육각정자', tsukubai: '월동문', bridge: '다리', pine: '영객송', maple: '대나무', stepping: '조약돌길' }
           },
           aboutSubtitle: '손안의 작은 정원',
-          aboutStory: '복잡한 하루 속에서도 잠시 숨을 고르며 마음을 정리할 수 있는 고요한 공간을, 늘 손에 닿아 있는 작은 화면 안에서 찾고 싶었습니다. 모래를 빗고 계절을 바라보는 정적인 시간에 섬세한 ASMR 사운드를 더해, 보고 듣는 것만으로도 마음이 가라앉는 새로운 휴식의 경험을 나누고자 만들었습니다.',
+          aboutStory: '복잡한 하루 속에서 잠시 숨을 고를 수 있는 고요한 공간을, 늘 손에 닿는 작은 화면 안에 담고 싶었습니다. 모래결을 그리고 계절의 흐름을 바라보는 시간에 잔잔한 소리를 더해, 보고 듣는 것만으로도 마음이 차분해지는 작은 미디어 정원을 만들었습니다.',
           aboutTip: '작은 팁: 상단의 호흡 버튼을 길게 누르면 정원이 스스로 모래를 빗어주는 숨겨진 자동 ASMR 모드가 시작됩니다.',
           aboutThanks: '이 작은 정원에 머물러 주셔서 진심으로 감사합니다.',
           aboutCreatorPrefix: '만든 이',
@@ -7146,7 +7177,7 @@
             china: { rock: 'Taihu Rock', lantern: 'Hex Pavilion', tsukubai: 'Moon Gate', bridge: 'Bridge', pine: 'Guest Pine', maple: 'Bamboo', stepping: 'Pebble Path' }
           },
           aboutSubtitle: 'A quiet garden in your hands',
-          aboutStory: 'I wanted to create a calm sanctuary where anyone can pause and clear their mind right on the screen held in their hands. By blending the gentle ritual of raking sand and watching seasons pass with soothing ASMR soundscapes, I hoped to offer a fresh, peaceful sensory experience.',
+          aboutStory: 'I wanted to hold a quiet space to catch your breath within the small screen always at your fingertips. Blending the rhythm of drawing sand and watching the seasons pass with gentle sound, I created a small media garden where simply looking and listening brings calm.',
           aboutTip: 'Hidden tip: Press and hold the Breath button at the top to unlock the hidden Auto ASMR mode.',
           aboutThanks: 'Thank you sincerely for spending a quiet moment in this garden.',
           aboutCreatorPrefix: 'Created by',
@@ -7227,7 +7258,7 @@
             china: { rock: '太湖石', lantern: '六角亭', tsukubai: '月洞門', bridge: '橋', pine: '迎客松', maple: '竹', stepping: '玉砂利道' }
           },
           aboutSubtitle: '手のひらの小さな庭園',
-          aboutStory: '慌ただしい日々の中でも、ふと心を整えられる静かな場所を、いつも手の中にある画面から見つけたいと思いました。砂を均し季節を眺める穏やかなひとときに繊細なASMRの音を重ね、目と耳から安らぐ新しい体験をお届けしたくて作りました。',
+          aboutStory: '慌ただしい日々の中でふと息を整えられる静かな場所を、いつも手の中にある小さな画面に収めたいと思いました。砂紋を描き季節の移ろいを眺めるひとときに穏やかな音を重ね、見て聴くだけで心が落ち着く小さなメディア庭園を作りました。',
           aboutTip: '小さなヒント：上の「呼吸」ボタンを長押しすると、庭園が自動で砂紋を描く隠れた自動ASMRモードが始まります。',
           aboutThanks: 'この小さな庭園でひと息ついてくださり、心より感謝いたします。',
           aboutCreatorPrefix: '制作',
@@ -7308,7 +7339,7 @@
             china: { rock: '太湖石', lantern: '六角亭', tsukubai: '月洞门', bridge: '小桥', pine: '迎客松', maple: '翠竹', stepping: '鹅卵石路' }
           },
           aboutSubtitle: '掌心中的一方静谧庭院',
-          aboutStory: '我希望在人人触手可及的方寸屏幕之间，留出一片能够安放思绪、整理心境的静谧空间。将梳理白沙、静观四季流转的宁静片刻与细腻的 ASMR 声景相融合，愿为你带来一场耳目皆安的全新休憩体验。',
+          aboutStory: '我想在触手可及的方寸屏幕之间，留出一片能让呼吸慢下来的静谧空间。在勾勒沙纹、静观四季流转的片刻融入柔和声响，打造出这座只需静看与聆听便能安顿心境的小小媒体庭院。',
           aboutTip: '小贴士：长按顶部的“呼吸”按钮，即可开启隐藏的自动 ASMR 模式，静静欣赏庭院自行理沙。',
           aboutThanks: '衷心感谢你在这座小小庭院中驻足片刻。',
           aboutCreatorPrefix: '制作者',
@@ -7364,8 +7395,6 @@
         state.gardenStyle = newStyle;
         const t = getT();
         const styleName = (t.styles && t.styles[newStyle]) || STYLE_LABELS[newStyle];
-        const cycleLabel = document.getElementById('styleCycleLabel');
-        if (cycleLabel) cycleLabel.textContent = styleName;
         document.querySelectorAll('.style-opt').forEach(b => {
           b.classList.toggle('active', b.dataset.setStyle === newStyle);
         });
@@ -9213,7 +9242,7 @@
         }
         if (state.autoAsmr) stopAutoAsmr(true);
         try { if (glCanvas.setPointerCapture) glCanvas.setPointerCapture(e.pointerId); } catch (_) {}
-        atmosphereDrawer.classList.add('hidden');
+        atmosphereDrawer.classList.add('hidden'); if (styleDrawer) styleDrawer.classList.add('hidden');
         // Check if user tapped the seasonal visitor (Butterfly / Frog / Dragonfly / Snow Crystal)
         if (visitorState.active && visitorGroup.visible) {
           const rect = glCanvas.getBoundingClientRect();
@@ -10904,10 +10933,38 @@
       const SAND_SHORT = { white: '백사', gravel: '금사', black: '흑사' };
       const SAND_SWATCH = { white: '#e5ddd0', gravel: '#d5c3a3', black: '#434852' };
 
-      document.getElementById('btnCycleStyle').addEventListener('click', () => {
-        const nextIdx = (STYLE_ORDER.indexOf(state.gardenStyle) + 1) % STYLE_ORDER.length;
-        applyGardenStyle(STYLE_ORDER[nextIdx]);
-      });
+      function applySandType(sandKey, silent = false) {
+        if (!SAND_PROFILES[sandKey]) return;
+        state.sandType = sandKey;
+        const sp = SAND_PROFILES[sandKey];
+        const tSand = getT();
+        const sw = document.getElementById('sandSwatch');
+        if (sw) sw.style.backgroundColor = SAND_SWATCH[sandKey];
+        document.querySelectorAll('.sand-opt').forEach(b => {
+          b.classList.toggle('active', b.dataset.setSand === sandKey);
+        });
+        sandMat.map = getSandTexture(sandKey);
+        sandMat.normalScale.set(sp.bumpScale * 1.85, sp.bumpScale * 1.85);
+        sandMat.roughness = sp.roughness;
+        sandMat.metalness = sp.metalness;
+        sandMat.needsUpdate = true;
+        syncSandMesh(null);
+        applyContinuousTime(state.timePhase);
+        if (!silent) {
+          showToast((tSand.sandToast && tSand.sandToast[sandKey]) || sp.label);
+          scheduleAutoSave();
+        }
+      }
+
+      const btnStyleDrawer = document.getElementById('btnStyleDrawer');
+      if (btnStyleDrawer && styleDrawer) {
+        btnStyleDrawer.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (atmosphereDrawer) atmosphereDrawer.classList.add('hidden');
+          styleDrawer.classList.toggle('hidden');
+        });
+        styleDrawer.addEventListener('click', (e) => e.stopPropagation());
+      }
 
       document.querySelectorAll('.style-opt').forEach(btn => {
         btn.addEventListener('click', () => {
@@ -10915,22 +10972,10 @@
         });
       });
 
-      document.getElementById('btnCycleSand').addEventListener('click', () => {
-        const nextIdx = (SAND_ORDER.indexOf(state.sandType) + 1) % SAND_ORDER.length;
-        state.sandType = SAND_ORDER[nextIdx];
-        const sp = SAND_PROFILES[state.sandType];
-        const tSand = getT();
-        document.getElementById('sandCycleLabel').textContent = (tSand.sandShort && tSand.sandShort[state.sandType]) || SAND_SHORT[state.sandType];
-        document.getElementById('sandSwatch').style.backgroundColor = SAND_SWATCH[state.sandType];
-        sandMat.map = getSandTexture(state.sandType);
-        sandMat.normalScale.set(sp.bumpScale * 1.85, sp.bumpScale * 1.85);
-        sandMat.roughness = sp.roughness;
-        sandMat.metalness = sp.metalness;
-        sandMat.needsUpdate = true;
-        syncSandMesh(null);
-        applyContinuousTime(state.timePhase);
-        showToast((tSand.sandToast && tSand.sandToast[state.sandType]) || sp.label);
-        scheduleAutoSave();
+      document.querySelectorAll('.sand-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          applySandType(btn.dataset.setSand, false);
+        });
       });
 
 
@@ -11759,10 +11804,14 @@
 
       document.getElementById('btnAtmosphere').addEventListener('click', (e) => {
         e.stopPropagation();
+        if (styleDrawer) styleDrawer.classList.add('hidden');
         atmosphereDrawer.classList.toggle('hidden');
       });
       atmosphereDrawer.addEventListener('click', (e) => e.stopPropagation());
-      document.addEventListener('click', () => atmosphereDrawer.classList.add('hidden'));
+      document.addEventListener('click', () => {
+        atmosphereDrawer.classList.add('hidden');
+        if (styleDrawer) styleDrawer.classList.add('hidden');
+      });
 
       const SPEED_LABELS = I18N.ko.speedLabels;
       function syncTimeSpeedUI() {
@@ -11933,8 +11982,9 @@
           // Restore style & border
           if (STYLE_LABELS[data.gardenStyle]) {
             state.gardenStyle = data.gardenStyle;
-            const cycleLabel = document.getElementById('styleCycleLabel');
-            if (cycleLabel) cycleLabel.textContent = STYLE_LABELS[data.gardenStyle];
+            document.querySelectorAll('.style-opt').forEach(b => {
+              b.classList.toggle('active', b.dataset.setStyle === data.gardenStyle);
+            });
             updateObjectDockLabels(data.gardenStyle);
             rebuildGardenBorder(data.gardenStyle);
           }
@@ -11943,10 +11993,11 @@
           if (SAND_PROFILES[data.sandType]) {
             state.sandType = data.sandType;
             const sp = SAND_PROFILES[state.sandType];
-            const sandLbl = document.getElementById('sandCycleLabel');
             const sandSw = document.getElementById('sandSwatch');
-            if (sandLbl) sandLbl.textContent = SAND_SHORT[state.sandType];
             if (sandSw) sandSw.style.backgroundColor = SAND_SWATCH[state.sandType];
+            document.querySelectorAll('.sand-opt').forEach(b => {
+              b.classList.toggle('active', b.dataset.setSand === state.sandType);
+            });
             sandMat.map = getSandTexture(state.sandType);
             sandMat.normalScale.set(sp.bumpScale * 1.85, sp.bumpScale * 1.85);
             sandMat.roughness = sp.roughness;
@@ -12051,15 +12102,36 @@
         const setTitle = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.title = val; };
         const setAria = (id, val) => { const el = document.getElementById(id); if (el && val !== undefined) el.setAttribute('aria-label', val); };
 
-        setText('langCycleLabel', t.langBadge);
-        setText('styleCycleLabel', (t.styles && t.styles[state.gardenStyle]) || STYLE_LABELS[state.gardenStyle]);
-        setText('sandCycleLabel', (t.sandShort && t.sandShort[state.sandType]) || SAND_SHORT[state.sandType]);
+        const UI_EXTRA = {
+          ko: { styleBtn: '스타일', styleSec: '정원 스타일', sandSec: '모래', langSec: '언어', styleTip: '정원 스타일 & 모래' },
+          en: { styleBtn: 'Style', styleSec: 'Garden Style', sandSec: 'Sand', langSec: 'Language', styleTip: 'Garden Style & Sand' },
+          ja: { styleBtn: 'スタイル', styleSec: '庭園スタイル', sandSec: '砂', langSec: '言語', styleTip: '庭園スタイル・砂' },
+          zh: { styleBtn: '风格', styleSec: '庭院风格', sandSec: '沙子', langSec: '语言', styleTip: '庭院风格与沙子' }
+        }[lang] || { styleBtn: '스타일', styleSec: '정원 스타일', sandSec: '모래', langSec: '언어', styleTip: '정원 스타일 & 모래' };
+
+        setText('styleDrawerBtnLabel', UI_EXTRA.styleBtn);
+        setText('lblStyleDrawerCulture', UI_EXTRA.styleSec);
+        setText('lblStyleDrawerSand', UI_EXTRA.sandSec);
+        setText('lblAboutLang', UI_EXTRA.langSec);
         setText('breathBtnLabel', t.breathBtn);
 
+        document.querySelectorAll('.style-opt').forEach(btn => {
+          const k = btn.dataset.setStyle;
+          if (t.styles && t.styles[k]) btn.textContent = t.styles[k];
+          btn.classList.toggle('active', k === state.gardenStyle);
+        });
+        document.querySelectorAll('.sand-opt').forEach(btn => {
+          const k = btn.dataset.setSand;
+          const lbl = btn.querySelector('.sand-opt-label');
+          if (lbl && t.sandShort && t.sandShort[k]) lbl.textContent = t.sandShort[k];
+          btn.classList.toggle('active', k === state.sandType);
+        });
+        document.querySelectorAll('.lang-opt').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.setLang === lang);
+        });
+
         setTitle('btnAboutZen', t.aboutTooltip);
-        setTitle('btnCycleStyle', t.styleTooltip);
-        setTitle('btnCycleLang', t.langTooltip);
-        setTitle('btnCycleSand', t.sandTooltip);
+        setTitle('btnStyleDrawer', UI_EXTRA.styleTip);
         setTitle('btnBreath', t.breathTooltip);
         setTitle('btnSound', t.soundTooltip);
         setTitle('btnAtmosphere', t.atmosphereTooltip);
@@ -12142,14 +12214,15 @@
         }
       }
 
-      // Language cycle button (strict order: ko -> en -> ja -> zh)
-      const btnCycleLang = document.getElementById('btnCycleLang');
-      if (btnCycleLang) {
-        btnCycleLang.addEventListener('click', () => {
-          const nextIdx = (LANG_ORDER.indexOf(state.lang) + 1) % LANG_ORDER.length;
-          applyLanguage(LANG_ORDER[nextIdx], false);
+      // Language selector buttons inside About ZEN modal
+      document.querySelectorAll('.lang-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetLang = btn.dataset.setLang;
+          if (targetLang && targetLang !== state.lang) {
+            applyLanguage(targetLang, false);
+          }
         });
-      }
+      });
 
       // Hidden Creator / About ZEN modal (triggered ONLY by clicking top-left ZEN)
       const btnAboutZen = document.getElementById('btnAboutZen');
@@ -12161,7 +12234,7 @@
         if (!aboutZenModal) return;
         aboutZenModal.classList.toggle('hidden', !open);
         if (open) {
-          atmosphereDrawer.classList.add('hidden');
+          atmosphereDrawer.classList.add('hidden'); if (styleDrawer) styleDrawer.classList.add('hidden');
         }
       }
 
@@ -12214,7 +12287,7 @@
       function openShareShowcase() {
         if (state.autoAsmr) stopAutoAsmr();
         setAboutModalOpen(false);
-        atmosphereDrawer.classList.add('hidden');
+        atmosphereDrawer.classList.add('hidden'); if (styleDrawer) styleDrawer.classList.add('hidden');
         selectItem(null);
         toolCursor.visible = false;
         selectRing.visible = false;
@@ -13603,6 +13676,9 @@ ${url}`,
             shareSheetModal.classList.add('hidden');
           } else if (showcaseState.active) {
             closeShareShowcase();
+          } else {
+            if (styleDrawer) styleDrawer.classList.add('hidden');
+            if (atmosphereDrawer) atmosphereDrawer.classList.add('hidden');
           }
         }
       });
