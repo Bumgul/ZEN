@@ -374,13 +374,12 @@
         </svg>
         <h1 class="serif-kr text-xs sm:text-sm font-semibold tracking-[0.18em] truncate">ZEN</h1>
       </button>
-      <button id="btnOpenShare" type="button" class="tool-btn glass-panel h-9 w-9 rounded-full flex items-center justify-center shadow-sm cursor-pointer" title="정원 3D 감상 및 공유" aria-label="공유하기">
+      <button id="btnOpenShare" type="button" class="tool-btn glass-panel h-9 w-9 rounded-full flex items-center justify-center shadow-sm cursor-pointer" title="정원 3D 감상 및 공유" aria-label="3D 감상 및 공유">
         <svg class="w-4 h-4 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="18" cy="5" r="3" />
-          <circle cx="6" cy="12" r="3" />
-          <circle cx="18" cy="19" r="3" />
-          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+          <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+          <path d="M12 12l8-4.5" />
+          <path d="M12 12v9" />
+          <path d="M12 12L4 7.5" />
         </svg>
       </button>
     </div>
@@ -9533,6 +9532,9 @@
 
           // Rebuild outer wooden border & snow/wetness layer to wrap the exact new dimensions
           rebuildGardenBorder(state.gardenStyle);
+          if ((state.snowCover || 0) > 0.005 || (state.wetness || 0) > 0.005) {
+            applyWeatherToObjectGroup(borderDynamicGroup, state.snowCover || 0, state.wetness || 0);
+          }
 
           // Proportionally remap placed objects so nothing gets clipped outside the resized border
           const rxRatio = newW / prevW;
@@ -9578,6 +9580,14 @@
         camera.lookAt(0, 0, lookZ);
         camera.updateProjectionMatrix();
         renderer.setSize(rect.width, rect.height, false);
+        if (typeof showcaseState !== 'undefined' && showcaseState.active) {
+          if (typeof computeShowcaseRadius === 'function') {
+            const nr = computeShowcaseRadius();
+            showcaseState.baseRadius = nr;
+            showcaseState.targetRadius = Math.max(nr * 0.56, Math.min(nr * 1.48, showcaseState.targetRadius || nr));
+          }
+          if (typeof resetShowcaseCropFrame === 'function') resetShowcaseCropFrame();
+        }
       }
 
       function animate(nowMs = 0) {
@@ -12082,6 +12092,8 @@
         state.draggingItem = null;
         state.targetWorldPt = null;
         state.smoothTargetPt = null;
+        if (typeof showcaseState !== 'undefined') showcaseState.dragging = false;
+        if (typeof cropFrameState !== 'undefined') cropFrameState.dragging = false;
         state.lastFrameMs = 0;
         audio.stopRake();
       };
@@ -12339,7 +12351,7 @@
         }
         if (toastEl) toastEl.classList.add('mb-16');
         if (shareShowcaseOverlay) shareShowcaseOverlay.classList.remove('hidden');
-        setShowcaseViewOnly(false);
+        setShowcaseViewOnly(true);
         resetShowcaseCropFrame();
         audio.playChime(0, 0.55);
       }
@@ -12347,6 +12359,7 @@
       function closeShareShowcase() {
         showcaseState.active = false;
         showcaseState.dragging = false;
+        if (typeof cropFrameState !== 'undefined') cropFrameState.dragging = false;
         if (shareShowcaseOverlay) shareShowcaseOverlay.classList.add('hidden');
         if (shareSheetModal) shareSheetModal.classList.add('hidden');
         if (topHeader) topHeader.classList.remove('hidden');
@@ -12394,6 +12407,7 @@
 
       function setShowcaseViewOnly(viewOnly) {
         _showcaseViewOnly = !!viewOnly;
+        if (_showcaseViewOnly && typeof cropFrameState !== 'undefined') cropFrameState.dragging = false;
         if (showcaseCropFrame) showcaseCropFrame.classList.toggle('hidden', _showcaseViewOnly);
         if (showcaseActionBar) showcaseActionBar.classList.toggle('hidden', _showcaseViewOnly);
         if (iconShowcaseEye) iconShowcaseEye.classList.toggle('hidden', _showcaseViewOnly);
