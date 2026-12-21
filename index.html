@@ -7102,10 +7102,10 @@
           aboutCreatorPrefix: '만든 이',
           closeAria: '닫기',
           rareToast: {
-            rare_sakura: '✨ 행운! 5% 확률로 벚꽃나무가 피어났어요',
-            rare_frog: '✨ 행운! 5% 확률로 우산 쓴 개구리가 찾아왔어요',
-            rare_golden_maple: '✨ 행운! 5% 확률로 황금 단풍나무가 자라났어요',
-            rare_xmas_tree: '✨ 행운! 5% 확률로 크리스마스 트리가 나타났어요'
+            rare_sakura: '✦ 드문 봄의 행운 · 벚꽃나무가 정원에 피어났습니다',
+            rare_frog: '✦ 뜻밖의 손님 · 우산을 쓴 작은 개구리가 찾아왔습니다',
+            rare_golden_maple: '✦ 귀한 가을빛 · 황금 단풍나무가 정원에 물들었습니다',
+            rare_xmas_tree: '✦ 겨울밤의 선물 · 작은 트리에 불빛이 켜졌습니다'
           },
           stickTool: '막대',
           stickUnlockedToast: '✨ 숨겨진 도구 "막대"(1줄 갈퀴)가 열렸어요',
@@ -7183,10 +7183,10 @@
           aboutCreatorPrefix: 'Created by',
           closeAria: 'Close',
           rareToast: {
-            rare_sakura: '✨ Lucky! A rare Cherry Blossom tree bloomed (5%)',
-            rare_frog: '✨ Lucky! A rare Frog with an umbrella appeared (5%)',
-            rare_golden_maple: '✨ Lucky! A rare Golden Maple grew here (5%)',
-            rare_xmas_tree: '✨ Lucky! A rare Christmas Tree appeared (5%)'
+            rare_sakura: '✦ Rare Spring Luck · A cherry blossom tree bloomed in your garden',
+            rare_frog: '✦ Unexpected Guest · A little frog with an umbrella visited',
+            rare_golden_maple: '✦ Rare Autumn Glow · A golden maple took root in your garden',
+            rare_xmas_tree: '✦ Winter Night Gift · Soft lights glowed on a holiday tree'
           },
           stickTool: 'Stick',
           stickUnlockedToast: '✨ Hidden tool unlocked: Stick (1-tine rake)',
@@ -7264,10 +7264,10 @@
           aboutCreatorPrefix: '制作',
           closeAria: '閉じる',
           rareToast: {
-            rare_sakura: '✨ 幸運！5%の確率で桜の木が咲きました',
-            rare_frog: '✨ 幸運！5%の確率で傘をさしたカエルが現れました',
-            rare_golden_maple: '✨ 幸運！5%の確率で黄金の紅葉が育ちました',
-            rare_xmas_tree: '✨ 幸運！5%の確率でクリスマスツリーが現れました'
+            rare_sakura: '✦ 希少な春の幸運 · 桜の木が庭に咲きました',
+            rare_frog: '✦ 思いがけない客 · 傘をさした小さなカエルが訪れました',
+            rare_golden_maple: '✦ 希少な秋の彩り · 黄金の紅葉が庭に芽吹きました',
+            rare_xmas_tree: '✦ 冬夜の贈り物 · 小さなツリーに灯りがともりました'
           },
           stickTool: '棒',
           stickUnlockedToast: '✨ 隠しツール「棒」(1本熊手)が解放されました',
@@ -7345,10 +7345,10 @@
           aboutCreatorPrefix: '制作者',
           closeAria: '关闭',
           rareToast: {
-            rare_sakura: '✨ 幸运！5%概率绽放了一棵樱花树',
-            rare_frog: '✨ 幸运！5%概率出现了一只打伞的小青蛙',
-            rare_golden_maple: '✨ 幸运！5%概率长出了一棵黄金枫树',
-            rare_xmas_tree: '✨ 幸运！5%概率出现了一棵圣诞树'
+            rare_sakura: '✦ 稀有春遇 · 一棵樱花树在庭院悄然绽放',
+            rare_frog: '✦ 意外来客 · 打着伞的小青蛙来到了庭院',
+            rare_golden_maple: '✦ 稀有秋色 · 一棵黄金枫树在庭院生根',
+            rare_xmas_tree: '✦ 冬夜之礼 · 一棵圣诞树在庭院亮起微光'
           },
           stickTool: '木棒',
           stickUnlockedToast: '✨ 已解锁隐藏工具“木棒”（单齿耙）',
@@ -7520,7 +7520,13 @@
         const maxLimZ = state.worldD * 0.40;
 
         const initRareTree = Math.random() < 0.05
-          ? (state.season === 'winter' ? 'rare_xmas_tree' : 'rare_sakura')
+          ? (state.season === 'spring'
+              ? 'rare_sakura'
+              : state.season === 'autumn'
+                ? 'rare_golden_maple'
+                : state.season === 'winter'
+                  ? 'rare_xmas_tree'
+                  : null)
           : null;
 
         const tryPlace = (type, nx, nz, rot = Math.random() * Math.PI * 2, pad = 0.85) => {
@@ -7713,9 +7719,15 @@
           }
         };
 
-        // 5% chance when creating a preset: all pine & maple trees spawn together as Christmas trees (winter) or Cherry Blossom trees (all other seasons)
+        // 5% chance when creating a preset: spring -> sakura, autumn -> golden maple, winter -> Christmas tree
         const presetRareTree = Math.random() < 0.05
-          ? (state.season === 'winter' ? 'rare_xmas_tree' : 'rare_sakura')
+          ? (state.season === 'spring'
+              ? 'rare_sakura'
+              : state.season === 'autumn'
+                ? 'rare_golden_maple'
+                : state.season === 'winter'
+                  ? 'rare_xmas_tree'
+                  : null)
           : null;
         const rareSpawnedPositions = [];
         const addPresetItem = (type, x, z, rotY, seed) => {
@@ -9278,15 +9290,17 @@
                 : (Math.floor(Math.random() * 90000) + 1000);
             let spawnType = state.placeType;
             let isSeasonalRare = false;
-            if ((state.placeType === 'pine' || state.placeType === 'maple') && Math.random() < 0.05) {
-              const rareBySeason = {
+            if (state.season === 'summer' && state.placeType === 'tsukubai' && Math.random() < 0.05) {
+              spawnType = 'rare_frog';
+              isSeasonalRare = true;
+            } else if ((state.placeType === 'pine' || state.placeType === 'maple') && Math.random() < 0.05) {
+              const rareTreeBySeason = {
                 spring: 'rare_sakura',
-                summer: 'rare_frog',
                 autumn: 'rare_golden_maple',
                 winter: 'rare_xmas_tree'
               };
-              if (rareBySeason[state.season]) {
-                spawnType = rareBySeason[state.season];
+              if (rareTreeBySeason[state.season]) {
+                spawnType = rareTreeBySeason[state.season];
                 isSeasonalRare = true;
               }
             }
