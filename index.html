@@ -548,8 +548,12 @@
 
       <!-- Always-accessible Undo & Reset -->
       <div class="flex items-center gap-1 pl-1.5 border-l border-current/15 shrink-0">
-        <button id="btnUndo" type="button" class="tool-btn h-11 w-10 rounded-xl flex items-center justify-center opacity-85 hover:opacity-100" title="되돌리기">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <button id="btnUndo" type="button" class="tool-btn relative overflow-hidden select-none h-11 w-10 rounded-xl flex items-center justify-center opacity-85 hover:opacity-100" title="되돌리기 (5초 누르면 전체 초기화)" style="-webkit-touch-callout:none;touch-action:manipulation;">
+          <svg id="undoHoldRing" class="pointer-events-none absolute inset-0 w-full h-full -rotate-90 opacity-0 transition-opacity duration-150" viewBox="0 0 36 36" aria-hidden="true">
+            <circle cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="2.2" />
+            <circle id="undoHoldProgress" cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="91.1" stroke-dashoffset="91.1" />
+          </svg>
+          <svg class="w-4 h-4 relative z-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <path d="M9 14L4 9l5-5" />
             <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
           </svg>
@@ -1465,7 +1469,7 @@
         },
 
         updateRake(speed, displacedVolume, xNorm = 0.5, tool = 'rake', localWet = 0) {
-          if (!this.ctx || !state.soundEnabled) return;
+          if (!this.ctx || !state.soundEnabled || !this.fineFilter || !this.crispFilter || !this.deepFilter || !this.crispGain || !this.fineGain || !this.deepGain) return;
           const now = this.ctx.currentTime;
           const pan = Math.max(-0.92, Math.min(0.92, xNorm * 2 - 1));
           if (this.sandPanner) this.sandPanner.pan.setTargetAtTime(pan, now, 0.025);
@@ -3611,23 +3615,96 @@
       const borderDynamicGroup = new THREE.Group();
       gardenBorderGroup.add(borderDynamicGroup);
 
+      // Authentic Japanese Hinoki (편백나무) End-Grain Texture for Corner Cubes (growth rings + warm honey timber)
+      function makeHinokiEndGrainTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const g = c.getContext('2d');
+        g.fillStyle = '#d9bc92';
+        g.fillRect(0, 0, 512, 512);
+
+        // Subtle warm center-to-edge timber shading
+        const grad = g.createRadialGradient(256, 256, 20, 256, 256, 360);
+        grad.addColorStop(0, 'rgba(235, 210, 172, 0.45)');
+        grad.addColorStop(1, 'rgba(156, 114, 68, 0.35)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 512, 512);
+
+        // Concentric Hinoki annual growth rings
+        g.save();
+        g.translate(256, 256);
+        for (let r = 18; r < 340; r += 16) {
+          g.beginPath();
+          for (let a = 0; a <= Math.PI * 2 + 0.05; a += 0.12) {
+            const wob = Math.sin(a * 3 + r * 0.04) * 3.5 + Math.cos(a * 5 - r * 0.02) * 2.0;
+            const px = Math.cos(a) * (r + wob);
+            const py = Math.sin(a) * (r + wob);
+            if (a === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.closePath();
+          g.strokeStyle = (Math.floor(r / 16) % 2 === 0)
+            ? 'rgba(146, 102, 58, 0.32)'
+            : 'rgba(255, 244, 224, 0.24)';
+          g.lineWidth = 2.4;
+          g.stroke();
+        }
+        g.restore();
+
+        // Fine mortise-joinery border groove (사개맞춤 홈 디테일)
+        g.strokeStyle = 'rgba(122, 82, 42, 0.34)';
+        g.lineWidth = 10;
+        g.strokeRect(20, 20, 472, 472);
+        g.strokeStyle = 'rgba(255, 246, 228, 0.28)';
+        g.lineWidth = 4;
+        g.strokeRect(30, 30, 452, 452);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      const hinokiEndGrainMat = new THREE.MeshStandardMaterial({ map: makeHinokiEndGrainTexture(), roughness: 0.68, metalness: 0.02 });
+      const hinokiPegMat = new THREE.MeshStandardMaterial({ color: 0xa67c4e, roughness: 0.72, metalness: 0.02 });
+      const hinokiSeamMat = new THREE.MeshStandardMaterial({ color: 0x9e7548, roughness: 0.78, metalness: 0.02 });
+
       const recessW = 0.10;
       const rimW = 0.78;
-      const rimH = 0.34;
+      const rimH = 0.78; // Tall sculpted rim matching width so edge corners form true cubes at every viewport size
+      const rimBottomY = -0.08;
+      const rimCenterY = rimBottomY + rimH * 0.5;
       const rimOff = recessW;
 
+      const _tmpColIceWater = new THREE.Color(0xbce0f2);
+      const _tmpColIceEmi = new THREE.Color(0x6ea8cc);
+
+      function getCurrentLanternLevel() {
+        const p = ((state.timePhase % 4) + 4) % 4;
+        const i0 = Math.floor(p), i1 = (i0 + 1) % 4, frac = p - i0;
+        const lKeyVals = [0.9, 0.7, 2.2, 2.9];
+        return lKeyVals[i0] + (lKeyVals[i1] - lKeyVals[i0]) * frac;
+      }
+
       function rebuildGardenBorder(style = 'japan') {
-        while (borderDynamicGroup.children.length) borderDynamicGroup.remove(borderDynamicGroup.children[0]);
+        while (borderDynamicGroup.children.length) {
+          const ch = borderDynamicGroup.children.pop();
+          ch.traverse((node) => {
+            if (node.geometry) { try { node.geometry.dispose(); } catch (_) {} }
+            if (node.userData && node.userData.isWeatherSnow && node.material) {
+              try { node.material.dispose(); } catch (_) {}
+            }
+          });
+        }
         const hw = state.worldW / 2;
         const hd = state.worldD / 2;
 
         // Natural wood-grain outer beams tinted to each culture's signature timber (Hinoki · Hanok Pine · Chinese Rosewood)
         const matH = style === 'korea' ? koreaWoodRimMatH : style === 'china' ? chinaWoodRimMatH : hinokiRimMatH;
         const matV = style === 'korea' ? koreaWoodRimMatV : style === 'china' ? chinaWoodRimMatV : hinokiRimMatV;
-        const cornerMat = style === 'korea' ? dancheongCornerMat : style === 'china' ? suzhouCornerMat : hinokiJoinMat;
+        const cornerMat = style === 'korea' ? dancheongCornerMat : style === 'china' ? suzhouCornerMat : hinokiEndGrainMat;
 
         const addRecess = (w, d, x, z) => {
-          const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), recessShadowMat);
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, 0.10, d), recessShadowMat);
           m.position.set(x, 0.01, z);
           m.receiveShadow = true;
           borderDynamicGroup.add(m);
@@ -3638,37 +3715,73 @@
         addRecess(recessW, state.worldD, +(hw + recessW / 2), 0);
 
         const topRim = new THREE.Mesh(new THREE.BoxGeometry(state.worldW + (rimOff + rimW) * 2, rimH, rimW), matH);
-        topRim.position.set(0, 0.11, -(hd + rimOff + rimW / 2));
+        topRim.position.set(0, rimCenterY, -(hd + rimOff + rimW / 2));
         topRim.castShadow = true; topRim.receiveShadow = true;
         borderDynamicGroup.add(topRim);
 
         const botRim = new THREE.Mesh(new THREE.BoxGeometry(state.worldW + (rimOff + rimW) * 2, rimH, rimW), matH);
-        botRim.position.set(0, 0.11, +(hd + rimOff + rimW / 2));
+        botRim.position.set(0, rimCenterY, +(hd + rimOff + rimW / 2));
         botRim.castShadow = true; botRim.receiveShadow = true;
         borderDynamicGroup.add(botRim);
 
         const leftRim = new THREE.Mesh(new THREE.BoxGeometry(rimW, rimH, state.worldD + rimOff * 2), matV);
-        leftRim.position.set(-(hw + rimOff + rimW / 2), 0.11, 0);
+        leftRim.position.set(-(hw + rimOff + rimW / 2), rimCenterY, 0);
         leftRim.castShadow = true; leftRim.receiveShadow = true;
         borderDynamicGroup.add(leftRim);
 
         const rightRim = new THREE.Mesh(new THREE.BoxGeometry(rimW, rimH, state.worldD + rimOff * 2), matV);
-        rightRim.position.set(+(hw + rimOff + rimW / 2), 0.11, 0);
+        rightRim.position.set(+(hw + rimOff + rimW / 2), rimCenterY, 0);
         rightRim.castShadow = true; rightRim.receiveShadow = true;
         borderDynamicGroup.add(rightRim);
 
-        // Stately patterned corner blocks (Korea: Dancheong Lotus Medallion · China: Gold Huiwen Fretwork · Japan: Hinoki Joinery)
+        // True-cube corner blocks (width === height === depth) at every garden & screen size
         const cornerOffX = hw + rimOff + rimW / 2;
         const cornerOffZ = hd + rimOff + rimW / 2;
-        const capSize = style === 'japan' ? (rimW + 0.02) : (rimW + 0.16);
-        const capH = style === 'japan' ? (rimH + 0.015) : (rimH + 0.045);
+        const cubeSize = style === 'japan' ? (rimW + 0.02) : (rimW + 0.14);
+        const cubeCenterY = rimBottomY + cubeSize * 0.5;
 
         [[-cornerOffX, -cornerOffZ], [cornerOffX, -cornerOffZ], [-cornerOffX, cornerOffZ], [cornerOffX, cornerOffZ]].forEach(([cx, cz]) => {
-          const cap = new THREE.Mesh(new THREE.BoxGeometry(capSize, capH, capSize), cornerMat);
-          cap.position.set(cx, 0.125, cz);
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(cubeSize, cubeSize, cubeSize), cornerMat);
+          cap.position.set(cx, cubeCenterY, cz);
           cap.castShadow = true; cap.receiveShadow = true;
           borderDynamicGroup.add(cap);
+
+          // Japanese Hinoki cypress joinery detail: subtle beveled top frame & hardwood dowel pegs (나무못)
+          if (style === 'japan') {
+            const topInset = new THREE.Mesh(new THREE.BoxGeometry(cubeSize - 0.10, 0.022, cubeSize - 0.10), hinokiJoinMat);
+            topInset.position.set(cx, cubeCenterY + cubeSize * 0.5 + 0.008, cz);
+            topInset.receiveShadow = true;
+            borderDynamicGroup.add(topInset);
+
+            const pegGeo = new THREE.BoxGeometry(0.06, 0.028, 0.06);
+            [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([px, pz]) => {
+              const peg = new THREE.Mesh(pegGeo, hinokiPegMat);
+              peg.position.set(cx + px * (cubeSize * 0.28), cubeCenterY + cubeSize * 0.5 + 0.015, cz + pz * (cubeSize * 0.28));
+              peg.castShadow = true;
+              borderDynamicGroup.add(peg);
+            });
+          }
         });
+
+        // Subtle horizontal Hinoki stave bevel seams along the outer rails in Japanese style
+        if (style === 'japan') {
+          const seamY = rimBottomY + rimH * 0.5;
+          const seamTopZ = -(hd + rimOff + rimW + 0.006);
+          const seamBotZ = +(hd + rimOff + rimW + 0.006);
+          const seamLeftX = -(hw + rimOff + rimW + 0.006);
+          const seamRightX = +(hw + rimOff + rimW + 0.006);
+          const hSeamLen = state.worldW + (rimOff + rimW) * 2 - 0.04;
+          const vSeamLen = state.worldD + rimOff * 2 - 0.04;
+          const s1 = new THREE.Mesh(new THREE.BoxGeometry(hSeamLen, 0.024, 0.014), hinokiSeamMat);
+          s1.position.set(0, seamY, seamTopZ);
+          const s2 = new THREE.Mesh(new THREE.BoxGeometry(hSeamLen, 0.024, 0.014), hinokiSeamMat);
+          s2.position.set(0, seamY, seamBotZ);
+          const s3 = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.024, vSeamLen), hinokiSeamMat);
+          s3.position.set(seamLeftX, seamY, 0);
+          const s4 = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.024, vSeamLen), hinokiSeamMat);
+          s4.position.set(seamRightX, seamY, 0);
+          borderDynamicGroup.add(s1, s2, s3, s4);
+        }
         if (typeof attachObjectWeatherLayers === 'function') {
           attachObjectWeatherLayers(borderDynamicGroup, 'border');
         }
@@ -4410,10 +4523,7 @@
             group.add(ptLight);
 
             // Compute initial time-of-day baseline so newly placed lanterns immediately match current time
-            const p = ((state.timePhase % 4) + 4) % 4;
-            const i0 = Math.floor(p), i1 = (i0 + 1) % 4, frac = p - i0;
-            const lKeyVals = [0.9, 0.7, 2.2, 2.9];
-            const curL = lKeyVals[i0] + (lKeyVals[i1] - lKeyVals[i0]) * frac;
+            const curL = getCurrentLanternLevel();
             const baseLightMult = 0.93 + ((Math.abs(seed * 29) % 15) / 15) * 0.16;
             const baseEmissiveMult = emiMult * (0.93 + ((Math.abs(seed * 41) % 15) / 15) * 0.16);
 
@@ -4602,8 +4712,69 @@
             addMesh(new THREE.BoxGeometry(0.13, 0.17, 1.22), granMat, -0.675, 0.085, 0);
             addMesh(new THREE.BoxGeometry(0.13, 0.17, 1.22), granMat,  0.675, 0.085, 0);
 
-            // Expansive calm water surface
-            addMesh(new THREE.BoxGeometry(1.24, 0.04, 1.24), waterMat, 0, 0.115, 0, 0, 0, 0, false, true);
+            // Expansive calm water surface (freezes into gleaming glacial ice in winter)
+            const pondWaterMesh = addMesh(new THREE.BoxGeometry(1.24, 0.04, 1.24), waterMat, 0, 0.115, 0, 0, 0, 0, false, true);
+            pondWaterMesh.userData.isPondWater = true;
+
+            // Winter frozen ice frost-patches & crisp crack sheen on the pond surface
+            const pondIceGroup = new THREE.Group();
+            pondIceGroup.userData.isIceOverlay = true;
+            pondIceGroup.visible = false;
+            const iceFrostMat = new THREE.MeshStandardMaterial({
+              color: 0xeaf6ff,
+              emissive: 0x8cc2e0,
+              emissiveIntensity: 0.14,
+              roughness: 0.14,
+              metalness: 0.18,
+              transparent: true,
+              opacity: 0.72,
+              flatShading: true,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2
+            });
+            const iceCrackMat = new THREE.MeshStandardMaterial({
+              color: 0xffffff,
+              emissive: 0xcbe9ff,
+              emissiveIntensity: 0.22,
+              roughness: 0.10,
+              metalness: 0.12,
+              transparent: true,
+              opacity: 0.82,
+              flatShading: true,
+              polygonOffset: true,
+              polygonOffsetFactor: -3,
+              polygonOffsetUnits: -3
+            });
+            // Frosted ice rim patches near pond corners & island edge
+            [
+              [-0.44, -0.42, 0.24, 0.18, 0.35],
+              [ 0.42, -0.44, 0.22, 0.16, -0.4],
+              [-0.43,  0.43, 0.20, 0.22, 0.25],
+              [ 0.44,  0.41, 0.23, 0.17, -0.3],
+              [ 0.02, -0.34, 0.18, 0.12, 0.12],
+              [-0.32,  0.04, 0.14, 0.20, -0.2]
+            ].forEach(([ix, iz, sx, sz, ry]) => {
+              const p = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.008, 6), iceFrostMat);
+              p.scale.set(sx, 1, sz);
+              p.position.set(ix, 0.138, iz);
+              p.rotation.y = ry;
+              pondIceGroup.add(p);
+            });
+            // Delicate angular ice-crack glint lines radiating across the frozen surface
+            [
+              [-0.36, -0.14, 0.42, 0.35],
+              [ 0.34,  0.16, 0.38, -0.52],
+              [-0.12,  0.44, 0.36, 0.14],
+              [ 0.16, -0.42, 0.34, -0.22]
+            ].forEach(([cx, cz, len, ry]) => {
+              const cr = new THREE.Mesh(new THREE.BoxGeometry(len, 0.006, 0.016), iceCrackMat);
+              cr.position.set(cx, 0.140, cz);
+              cr.rotation.y = ry;
+              pondIceGroup.add(cr);
+            });
+            pondIceGroup.userData.iceMats = [iceFrostMat, iceCrackMat];
+            group.add(pondIceGroup);
 
             // Round center island (방지원도) with chiseled mini scholar rock
             addMesh(new THREE.CylinderGeometry(0.28, 0.33, 0.15, 8), lpMat(0x969188, 0.86), 0, 0.115, 0);
@@ -4665,13 +4836,42 @@
 
             addMossPad(0, 0.012, 0, 0.56, 0.07, 0.52, 0x527d3e);
             addMesh(new THREE.CylinderGeometry(0.36, 0.42, 0.34, 8), stoneMat, 0, 0.18, 0);
-            addMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 8), waterMat, 0, 0.34, 0, 0, 0, 0, false, true);
+            const basinWaterMesh = addMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 8), waterMat, 0, 0.34, 0, 0, 0, 0, false, true);
+            basinWaterMesh.userData.isPondWater = true;
 
             // Bamboo spout (Kakehi)
             addMesh(new THREE.CylinderGeometry(0.036, 0.042, 0.68, 6), bamMat, -0.34, 0.36, -0.22);
             addFacetLimb([-0.34, 0.64, -0.22], [-0.06, 0.54, -0.04], 0.028, 0.024, bamMat);
-            // Tiny crystal water stream
-            addMesh(new THREE.CylinderGeometry(0.012, 0.018, 0.20, 5), lpMat(0xa5e3eb, 0.15), -0.06, 0.44, -0.04, 0, 0, 0, false, false);
+            // Tiny crystal water stream (freezes into a glistening icicle in winter)
+            const spoutStreamMesh = addMesh(new THREE.CylinderGeometry(0.012, 0.018, 0.20, 5), lpMat(0xa5e3eb, 0.15), -0.06, 0.44, -0.04, 0, 0, 0, false, false);
+            spoutStreamMesh.userData.isPondWater = true;
+
+            // Winter frosted ice glint & icicle crystal on tsukubai basin
+            const basinIceGroup = new THREE.Group();
+            basinIceGroup.userData.isIceOverlay = true;
+            basinIceGroup.visible = false;
+            const bIceMat = new THREE.MeshStandardMaterial({
+              color: 0xecf7ff,
+              emissive: 0x99cce8,
+              emissiveIntensity: 0.16,
+              roughness: 0.12,
+              metalness: 0.18,
+              transparent: true,
+              opacity: 0.76,
+              flatShading: true,
+              polygonOffset: true,
+              polygonOffsetFactor: -2,
+              polygonOffsetUnits: -2
+            });
+            const iceDisk = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.23, 0.008, 7), bIceMat);
+            iceDisk.position.set(0.02, 0.368, 0.01);
+            basinIceGroup.add(iceDisk);
+            const icicle = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.14, 5), bIceMat);
+            icicle.position.set(-0.06, 0.46, -0.04);
+            icicle.rotation.x = Math.PI;
+            basinIceGroup.add(icicle);
+            basinIceGroup.userData.iceMats = [bIceMat];
+            group.add(basinIceGroup);
 
             // Companion low-poly rocks
             addMesh(makeLowPolyRockGeo(0.18, 1.1, 0.65, 0.9, 1, true), darkStone, 0.38, 0.10, 0.18);
@@ -5358,56 +5558,84 @@
           swayNodes.push({ node: umbPivot, phase: seed * 0.01, amp: 0.055, speed: 1.65 });
 
         } else if (type === 'rare_golden_maple') {
-          // 가을 5% 레어: 찬란한 황금 단풍나무 (Golden Maple)
-          const barkMat = lpMat(0x4e3929, 0.90);
-          addMossPad(0, 0.012, 0, 0.32, 0.055, 0.30, 0x7a7b3b);
-          const t0 = new THREE.Vector3(0, 0.02, 0);
-          const t1 = new THREE.Vector3(-0.04, 0.58, 0.03);
-          const t2 = new THREE.Vector3( 0.05, 1.05, -0.02);
-          addFacetLimb(t0, t1, 0.10, 0.068, barkMat, 7);
-          addFacetLimb(t1, t2, 0.068, 0.045, barkMat, 6);
+          // 가을 5% 레어: 유려한 곡선 기둥과 실제 5갈래 황금 단풍잎이 빛나는 황금 단풍나무 (Golden Maple)
+          const flip = rng() < 0.5 ? 1 : -1;
+          const hVar = 0.94 + rng() * 0.16;
+          const wVar = 0.94 + rng() * 0.16;
+          const zOff = () => (rng() - 0.5) * 0.12;
 
-          const goldBoughs = [
-            { from: t1, to: new THREE.Vector3(-0.46, 1.04,  0.18), r: 0.044 },
-            { from: t1, to: new THREE.Vector3( 0.45, 1.08, -0.20), r: 0.042 },
-            { from: t2, to: new THREE.Vector3( 0.14, 1.38,  0.30), r: 0.036 },
-            { from: t2, to: new THREE.Vector3(-0.22, 1.44, -0.22), r: 0.035 },
-            { from: t2, to: new THREE.Vector3( 0.02, 1.56,  0.02), r: 0.032 }
-          ];
-          const goldPalette = [0xf4c430, 0xffd95a, 0xe89c1c, 0xffe885, 0xf2b528];
-          goldBoughs.forEach((b, bi) => {
-            addFacetLimb(b.from, b.to, b.r, b.r * 0.42, barkMat, 6);
-            const pivot = new THREE.Group();
-            pivot.position.copy(b.to);
-            group.add(pivot);
-            for (let ci = 0; ci < 3; ci++) {
-              const ang = (ci / 3) * Math.PI * 2 + bi * 1.1;
-              const rad = ci === 0 ? 0.0 : 0.17;
-              const cMat = lpMat(goldPalette[(bi + ci) % goldPalette.length], 0.78);
-              cMat.emissive = new THREE.Color(0x553900);
-              cMat.emissiveIntensity = 0.22;
-              const cMesh = new THREE.Mesh(new THREE.DodecahedronGeometry(0.23 + (ci === 0 ? 0.07 : 0), 1), cMat);
-              cMesh.scale.set(1.24, 0.68, 1.16);
-              cMesh.position.set(Math.cos(ang) * rad, ci === 0 ? 0.07 : -0.02, Math.sin(ang) * rad);
-              cMesh.castShadow = true;
-              cMesh.receiveShadow = true;
-              pivot.add(cMesh);
-            }
-            swayNodes.push({ node: pivot, phase: bi * 1.2 + seed * 0.01, amp: 0.046, speed: 1.4 });
+          // 깊은 적갈·흑갈 투톤 수피 + 이끼 언덕 + 강돌 포인트
+          const barkDkMat = lpMat(0x3f2c20, 0.92);
+          const trunkMat  = lpMat(0x5c4130, 0.88);
+          const pebbleMat = lpMat(0x88837a, 0.88);
+          addMossPad(0, 0.014, 0, 0.44, 0.075, 0.40, 0x6b7838);
+          addMossPad(0.18 * flip, 0.014, 0.12, 0.22, 0.065, 0.19, 0x859446);
+          addMesh(makeLowPolyRockGeo(0.10, 1.2, 0.56, 0.9, 1, true), pebbleMat, -0.26 * flip, 0.038, 0.16, 0, rng() * Math.PI, 0);
+          addMesh(makeLowPolyRockGeo(0.08, 1.2, 0.52, 0.9, 1, true), pebbleMat,  0.24 * flip, 0.032, -0.18, 0, rng() * Math.PI, 0);
+
+          // 우아하게 뻗은 5가닥 노출 뿌리
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5) * Math.PI * 2 + 0.35 + (rng() - 0.5) * 0.28;
+            const rLen = 0.20 + (i % 2) * 0.05;
+            addFacetLimb([Math.cos(a) * 0.02, 0.085, Math.sin(a) * 0.02], [Math.cos(a) * rLen, 0.006, Math.sin(a) * rLen], 0.038, 0.012, barkDkMat);
+          }
+
+          // 교토 명품 이로하모미지풍 S자 곡선 줄기 + 낮은 Y자 분기 + 다단 비대칭 가지
+          const lean = flip * (0.10 + rng() * 0.06);
+          const baseKnee = [-lean * 0.42, 0.22 * hVar,  0.03 + zOff() * 0.3];
+          const fork     = [ lean * 0.95, 0.46 * hVar, -0.02 + zOff() * 0.3];
+          addFacetLimb([0, 0.015, 0], baseKnee, 0.098, 0.076, barkDkMat);
+          addFacetLimb(baseKnee, fork, 0.076, 0.058, barkDkMat);
+
+          const tA1 = [lean + flip * 0.22 * wVar, 0.76 * hVar,  0.10 + zOff()];
+          const tA2 = [lean + flip * 0.38 * wVar, 1.08 * hVar,  0.15 + zOff()];
+          const tB1 = [-flip * 0.20 * wVar,       0.70 * hVar, -0.10 + zOff()];
+          const tB2 = [-flip * 0.44 * wVar,       0.98 * hVar, -0.18 + zOff()];
+          const tC  = [ flip * 0.48 * wVar,       0.78 * hVar,  0.30 + zOff()];
+          const tD  = [-flip * 0.34 * wVar,       0.90 * hVar, -0.32 + zOff()];
+          const tE  = [lean - flip * 0.05 * wVar, 1.24 * hVar, -0.03 + zOff()];
+          const tF  = [-flip * 0.42 * wVar,       0.64 * hVar,  0.22 + zOff()];
+
+          addFacetLimb(fork, tA1, 0.048, 0.032, trunkMat);
+          addFacetLimb(tA1,  tA2, 0.032, 0.015, trunkMat);
+          addFacetLimb(fork, tB1, 0.044, 0.028, trunkMat);
+          addFacetLimb(tB1,  tB2, 0.028, 0.014, trunkMat);
+          addFacetLimb(tA1,  tC,  0.026, 0.012, trunkMat);
+          addFacetLimb(tB1,  tD,  0.024, 0.011, trunkMat);
+          addFacetLimb(tA1,  tE,  0.026, 0.012, trunkMat);
+          addFacetLimb(tB1,  tF,  0.022, 0.010, trunkMat);
+
+          // 빛나는 4톤 황금 단풍잎 재질 (실제 5갈래 3D 단풍잎 수관)
+          const goldLeafHexes = [0xd48b14, 0xefb424, 0xffd54f, 0xfff08a];
+          const goldMats = goldLeafHexes.map((hex, gi) => {
+            const m = lpMat(hex, 0.56 - gi * 0.04, { metalness: 0.14 });
+            m.emissive = new THREE.Color(0x5c3c00);
+            m.emissiveIntensity = 0.22 + gi * 0.05;
+            return m;
           });
 
-          // 떨어진 황금 단풍잎
-          for (let li = 0; li < 6; li++) {
-            const a = (li / 6) * Math.PI * 2 + 0.4;
-            const d = 0.28 + (li % 2) * 0.15;
-            addMesh(new THREE.OctahedronGeometry(0.038, 0), lpMat(goldPalette[li % goldPalette.length], 0.82), Math.cos(a) * d, 0.016, Math.sin(a) * d, 0.3, a, 0.1).scale.set(1.5, 0.26, 1.0);
+          addLowPolyCanopy(tE[0],  tE[1] + 0.06,  tE[2],  0.35, 0.20, 0.31, goldMats, 4, 'maple');
+          addLowPolyCanopy(tA2[0], tA2[1] + 0.05, tA2[2], 0.33, 0.18, 0.28, goldMats, 4, 'maple');
+          addLowPolyCanopy(tB2[0], tB2[1] + 0.05, tB2[2], 0.31, 0.17, 0.26, goldMats, 4, 'maple');
+          addLowPolyCanopy(tC[0],  tC[1] + 0.04,  tC[2],  0.27, 0.15, 0.24, goldMats, 3, 'maple');
+          addLowPolyCanopy(tD[0],  tD[1] + 0.04,  tD[2],  0.26, 0.15, 0.22, goldMats, 3, 'maple');
+          addLowPolyCanopy(tF[0],  tF[1] + 0.04,  tF[2],  0.22, 0.13, 0.20, goldMats, 3, 'maple');
+
+          // 발치에 떨어진 실제 5갈래 황금 단풍잎들
+          if (!_mapleLeafGeo) _mapleLeafGeo = make3DMapleLeafGeo();
+          for (let li = 0; li < 7; li++) {
+            const a = (li / 7) * Math.PI * 2 + rng() * 0.5;
+            const d = 0.22 + rng() * 0.24;
+            const lf = addMesh(_mapleLeafGeo, goldMats[(li % 3) + 1], Math.cos(a) * d, 0.052, Math.sin(a) * d, 0.08, a + rng(), 0.06, false, true);
+            lf.scale.set(0.85, 0.85, 0.85);
           }
 
           // 은은한 황금빛 야간 발광
-          const goldGlow = new THREE.PointLight(0xffcf56, 0.45, 3.8);
-          goldGlow.position.set(0, 1.25, 0);
+          const goldGlow = new THREE.PointLight(0xffcf56, 0.52, 4.2);
+          goldGlow.position.set(0, 1.22, 0);
           group.add(goldGlow);
-          lanternLights.push({ light: goldGlow, base: 0.45, phase: seed * 0.1, speed: 1.1 });
+          const curGoldL = typeof getCurrentLanternLevel === 'function' ? getCurrentLanternLevel() : 0.9;
+          lanternLights.push({ light: goldGlow, baseLightMult: 0.32, baseLightVal: curGoldL * 0.32, phase: seed * 0.1, speed: 1.1 });
 
         } else if (type === 'rare_xmas_tree') {
           // 겨울 5% 레어: 눈 덮인 저폴리곤 크리스마스 트리 (Christmas Tree)
@@ -5477,7 +5705,8 @@
           const xmasGlow = new THREE.PointLight(0xffd57a, 0.85, 4.4);
           xmasGlow.position.set(0, 1.35, 0);
           group.add(xmasGlow);
-          lanternLights.push({ light: xmasGlow, base: 0.85, phase: seed * 0.1, speed: 1.5 });
+          const curXmasL = typeof getCurrentLanternLevel === 'function' ? getCurrentLanternLevel() : 0.9;
+          lanternLights.push({ light: xmasGlow, baseLightMult: 0.55, baseLightVal: curXmasL * 0.55, phase: seed * 0.1, speed: 1.5 });
         }
 
         if (swayNodes.length > 0) group.userData.swayNodes = swayNodes;
@@ -5489,24 +5718,47 @@
       function attachObjectWeatherLayers(group, type) {
         group.updateMatrixWorld(true);
         const wetSet = new Set();
+        const waterMats = [];
+        const iceOverlays = [];
         const baseArr = [];
         const fullArr = [];
 
+        const isLeafTree = (type === 'maple' || type === 'rare_golden_maple');
+        const isCloudTree = (type === 'pine' || type === 'rare_sakura' || type === 'rare_xmas_tree');
+        const isTree = isLeafTree || isCloudTree;
+        const isBorder = (type === 'border');
         const thickMap = {
-          rock: 0.145,
-          lantern: 0.135,
-          bridge: 0.125,
-          tsukubai: 0.125,
-          pine: 0.130,
-          maple: 0.078,
-          stepping: 0.072,
-          border: 0.095
+          rock: 0.048,
+          lantern: 0.054,
+          bridge: 0.038,
+          tsukubai: 0.044,
+          rare_frog: 0.030,
+          pine: 0.046,
+          maple: 0.026,
+          rare_sakura: 0.044,
+          rare_golden_maple: 0.026,
+          rare_xmas_tree: 0.024,
+          stepping: 0.022,
+          border: 0.034
         };
-        const baseThick = thickMap[type] || 0.110;
-        const minY = type === 'stepping' ? 0.008 : type === 'border' ? 0.08 : 0.036;
+        const baseThick = thickMap[type] || 0.042;
+        const minY = isTree
+          ? 0.46
+          : type === 'lantern'
+            ? 0.58
+            : type === 'rare_frog'
+              ? 0.54
+              : type === 'stepping'
+                ? 0.012
+                : isBorder
+                  ? 0.45
+                  : 0.12;
+        const minNormY = isBorder ? 0.88 : isLeafTree ? 0.74 : isCloudTree ? 0.68 : 0.64;
+        const sidePush = isTree ? 0.006 : isBorder ? 0.004 : 0.009;
 
         const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
         const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), norm = new THREE.Vector3();
+        const b0 = new THREE.Vector3(), b1 = new THREE.Vector3(), b2 = new THREE.Vector3();
         const t0 = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
 
         const pushTri = (aB, bB, cB, aF, bF, cF) => {
@@ -5515,11 +5767,36 @@
         };
 
         group.traverse((child) => {
+          if (child.userData && child.userData.isIceOverlay) {
+            iceOverlays.push(child);
+            return;
+          }
+          let anc = child.parent;
+          while (anc && anc !== group) {
+            if (anc.userData && anc.userData.isIceOverlay) return;
+            anc = anc.parent;
+          }
           if (!child.isMesh || !child.geometry || !child.material) return;
+          if (child.userData && child.userData.isPondWater) {
+            const wm = child.material;
+            if (wm && !wm.userData.liquidSaved) {
+              wm.userData.liquidSaved = true;
+              wm.userData.liquidColor = wm.color.clone();
+              wm.userData.liquidRoughness = wm.roughness !== undefined ? wm.roughness : 0.2;
+              wm.userData.liquidMetalness = wm.metalness !== undefined ? wm.metalness : 0.12;
+              wm.userData.liquidEmissive = wm.emissive ? wm.emissive.clone() : new THREE.Color(0x000000);
+              const hasNonBlackEmi = wm.emissive && (wm.emissive.r + wm.emissive.g + wm.emissive.b) > 0.01;
+              wm.userData.liquidEmissiveInt = (hasNonBlackEmi && wm.emissiveIntensity !== undefined) ? wm.emissiveIntensity : 0;
+            }
+            if (wm) waterMats.push(wm);
+            return;
+          }
           const mat = child.material;
           if (Array.isArray(mat)) return;
-          // Skip glowing lantern fireboxes, transparent effects, and liquid water surfaces
-          if ((mat.emissiveIntensity && mat.emissiveIntensity > 0.25) || (mat.transparent && mat.opacity < 0.9)) return;
+          // Skip genuinely glowing meshes (non-black emissive), transparent effects, and liquid water surfaces
+          // NOTE: Three.js MeshStandardMaterial defaults to emissiveIntensity = 1 with emissive = 0x000000, so check emissive color!
+          const isGlowing = mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.02 && (mat.emissiveIntensity || 0) > 0.25;
+          if (isGlowing || (mat.transparent && mat.opacity < 0.9)) return;
 
           // Record dry baseline for rain-wetness darkening & glossy sheen
           if (mat.isMeshStandardMaterial && mat.roughness > 0.24) {
@@ -5531,7 +5808,8 @@
             }
             wetSet.add(mat);
           }
-          if (mat.roughness !== undefined && mat.roughness < 0.25) return; // skip pond water for snow
+          if (!isTree) return; // snow accumulates ONLY on trees (no snow on border, rocks, lanterns, bridges, etc.)
+          if (mat.roughness !== undefined && mat.roughness < 0.25) return;
 
           const geo = child.geometry;
           const pos = geo.attributes.position;
@@ -5539,6 +5817,17 @@
           const idx = geo.index;
           const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
           const m = child.matrixWorld;
+
+          // For leafy trees (maple, maehwa, bamboo, golden maple), dust ~38% of upper sunlit leaves
+          // cleanly per-leaf so vibrant foliage stays clearly visible beneath a delicate winter frost
+          if (isLeafTree) {
+            const mx = m.elements[12], my = m.elements[13], mz = m.elements[14];
+            if (my < 0.44) return;
+            const hRaw = Math.sin(mx * 19.7 + my * 31.3 + mz * 23.1) * 43758.5453;
+            const leafFrac = hRaw - Math.floor(hRaw);
+            const keepRatio = my > 0.92 ? 0.44 : my > 0.68 ? 0.34 : 0.22;
+            if (leafFrac > keepRatio) return;
+          }
 
           for (let i = 0; i < triCount; i++) {
             const i0 = idx ? idx.getX(i * 3)     : i * 3;
@@ -5556,32 +5845,63 @@
             if (area2 < 1e-6) continue;
             norm.divideScalar(area2);
 
-            // Accumulate snow cohesively across upper domes, roofs, rocks & pine pads
+            // Accumulate snow naturally only on genuinely upward-facing crowns, roofs & ledges
+            const avgX = (v0.x + v1.x + v2.x) / 3;
             const avgY = (v0.y + v1.y + v2.y) / 3;
-            if (norm.y < 0.22 || avgY < minY) continue;
+            const avgZ = (v0.z + v1.z + v2.z) / 3;
+            if (norm.y < minNormY || avgY < minY) continue;
 
-            // Plush thick snow blanket: thicker on flat tops, softly overhanging slopes
-            const liftY = baseThick * (0.62 + 0.56 * norm.y);
-            const pushX = norm.x * 0.028;
-            const pushZ = norm.z * 0.028;
+            // Organic spatial drift tailored per object so stone grain, wood planks & foliage stay clearly visible
+            const drift = 0.5 + 0.5 * Math.sin(avgX * 5.8 + avgZ * 5.1 + avgY * 3.7) * Math.cos(avgZ * 4.4 - avgX * 3.5);
+            if (isCloudTree && (norm.y + drift * 0.16) < 0.84) continue;
+            if (isBorder) {
+              const bDrift = 0.5 + 0.5 * Math.sin(avgX * 0.58 + avgZ * 0.49) * Math.cos(avgX * 0.31 - avgZ * 0.42);
+              if (bDrift < 0.46) continue;
+            } else if (type === 'bridge') {
+              // Keep center walking planks mostly clear; let snow rest gently along handrails, posts & outer edges
+              if (avgY < 0.30 && Math.abs(avgZ) < 0.18) continue;
+              if (drift < 0.38) continue;
+            } else if (type === 'lantern') {
+              // Classic yukimi-doro snow cap on roof eaves with natural exposed edges
+              if (drift < 0.28) continue;
+            } else if (type === 'stepping') {
+              // Subtle patchy winter frost on stone edges
+              if (drift < 0.52) continue;
+            } else if (type === 'tsukubai') {
+              // Light snow on basin rim & bamboo spout, keeping mossy stone visible
+              if (drift < 0.42) continue;
+            } else if (type === 'rare_frog') {
+              // Delicate snow cap on top of the frog's umbrella only
+              if (drift < 0.36) continue;
+            } else if (!isTree) {
+              // Rocks & other props: organic wind-drifted snow patches on top ridges & ledges
+              if (drift < 0.44) continue;
+            }
+
+            // Delicate snow layer that tapers naturally with slope & organic drift
+            const liftY = baseThick * (isTree ? (0.38 + 0.62 * norm.y) : (0.42 + 0.58 * norm.y)) * (0.72 + 0.28 * drift);
+            const pushX = norm.x * sidePush;
+            const pushZ = norm.z * sidePush;
 
             // Slightly lifted base (prevents z-fighting as snow starts to form)
-            const b0 = new THREE.Vector3(v0.x, v0.y + 0.006, v0.z);
-            const b1 = new THREE.Vector3(v1.x, v1.y + 0.006, v1.z);
-            const b2 = new THREE.Vector3(v2.x, v2.y + 0.006, v2.z);
+            b0.set(v0.x, v0.y + 0.005, v0.z);
+            b1.set(v1.x, v1.y + 0.005, v1.z);
+            b2.set(v2.x, v2.y + 0.005, v2.z);
 
             t0.set(v0.x + pushX, v0.y + liftY, v0.z + pushZ);
             t1.set(v1.x + pushX, v1.y + liftY, v1.z + pushZ);
             t2.set(v2.x + pushX, v2.y + liftY, v2.z + pushZ);
 
-            // Top snow face + 3 solid side skirts so the snow cap looks genuinely thick & pillowy
+            // Trees & flat borders get a crisp top snow layer; stones, roofs & bridges keep subtle side skirts
             pushTri(b0, b1, b2, t0, t1, t2);
-            pushTri(b0, b1, b1, b0, b1, t1);
-            pushTri(b0, b1, b0, b0, t1, t0);
-            pushTri(b1, b2, b2, b1, b2, t2);
-            pushTri(b1, b2, b1, b1, t2, t1);
-            pushTri(b2, b0, b0, b2, b0, t0);
-            pushTri(b2, b0, b2, b2, t0, t2);
+            if (!isTree && !isBorder) {
+              pushTri(b0, b1, b1, b0, b1, t1);
+              pushTri(b0, b1, b0, b0, t1, t0);
+              pushTri(b1, b2, b2, b1, b2, t2);
+              pushTri(b1, b2, b1, b1, t2, t1);
+              pushTri(b2, b0, b0, b2, b0, t0);
+              pushTri(b2, b0, b2, b2, t0, t2);
+            }
           }
         });
 
@@ -5594,12 +5914,15 @@
           snowGeo.setAttribute('position', new THREE.BufferAttribute(curF32, 3));
           snowGeo.computeVertexNormals();
           const snowMat = new THREE.MeshStandardMaterial({
-            color: 0xffffff,
-            emissive: 0xdbeeff,
-            emissiveIntensity: 0.14,
-            roughness: 0.88,
+            color: 0xf4f8fc,
+            emissive: 0xd8e8f8,
+            emissiveIntensity: 0.07,
+            roughness: 0.92,
             metalness: 0.0,
-            flatShading: true
+            flatShading: true,
+            polygonOffset: true,
+            polygonOffsetFactor: -1,
+            polygonOffsetUnits: -1
           });
           snowMesh = new THREE.Mesh(snowGeo, snowMat);
           snowMesh.userData.isWeatherSnow = true;
@@ -5614,7 +5937,9 @@
 
         group.userData.weather = {
           snowMesh,
-          wetMaterials: Array.from(wetSet)
+          wetMaterials: Array.from(wetSet),
+          waterMaterials: waterMats,
+          iceOverlays
         };
         applyWeatherToObjectGroup(group, state.snowCover || 0, state.wetness || 0);
       }
@@ -5638,7 +5963,6 @@
               arr[i] = base[i] + (full[i] - base[i]) * s;
             }
             posAttr.needsUpdate = true;
-            w.snowMesh.geometry.computeVertexNormals();
           }
         }
 
@@ -5651,6 +5975,40 @@
           mat.color.copy(mat.userData.dryColor).multiplyScalar(darken);
           mat.roughness = mat.userData.dryRoughness * (1.0 - wet * 0.68) + 0.16 * wet;
           mat.metalness = Math.min(0.45, mat.userData.dryMetalness + wet * 0.08);
+        }
+
+        // 3. Winter pond & tsukubai water freezing into pale glacial ice + frost/crack sheen
+        if ((w.waterMaterials && w.waterMaterials.length > 0) || (w.iceOverlays && w.iceOverlays.length > 0)) {
+          const freeze = Math.max(0, Math.min(1, snowCover * 2.75));
+          if (w.waterMaterials) {
+            for (let i = 0; i < w.waterMaterials.length; i++) {
+              const wm = w.waterMaterials[i];
+              if (!wm.userData.liquidSaved) continue;
+              wm.color.copy(wm.userData.liquidColor).lerp(_tmpColIceWater, freeze * 0.88);
+              wm.roughness = wm.userData.liquidRoughness * (1 - freeze) + 0.09 * freeze;
+              wm.metalness = wm.userData.liquidMetalness * (1 - freeze) + 0.26 * freeze;
+              if (wm.emissive) {
+                wm.emissive.copy(wm.userData.liquidEmissive).lerp(_tmpColIceEmi, freeze);
+                wm.emissiveIntensity = wm.userData.liquidEmissiveInt * (1 - freeze) + 0.20 * freeze;
+              }
+            }
+          }
+          if (w.iceOverlays) {
+            for (let i = 0; i < w.iceOverlays.length; i++) {
+              const ov = w.iceOverlays[i];
+              if (freeze < 0.08) {
+                ov.visible = false;
+              } else {
+                ov.visible = true;
+                const mats = ov.userData && ov.userData.iceMats;
+                if (mats) {
+                  for (let j = 0; j < mats.length; j++) {
+                    mats[j].opacity = (j === 0 ? 0.72 : 0.84) * freeze;
+                  }
+                }
+              }
+            }
+          }
         }
       }
 
@@ -5875,7 +6233,7 @@
       // Unified accurate per-object footprint (scaled with ITEM_SCALES * natural scaleVar; individual stone circles for stepping)
       function getItemFootprint(item) {
         const s = (ITEM_SCALES[item.type] || 1.0) * (item.scaleVar || 1.0);
-        if (item.type === 'bridge')   return { kind: 'box', hx: 1.18 * s, hz: 0.45 * s, r: 1.18 * s };
+        if (item.type === 'bridge')   return { kind: 'box', hx: 1.12 * s, hz: 0.43 * s, r: 1.14 * s };
         if (item.type === 'stepping') {
           const layout = getSteppingLayout(item.seed || 1000);
           return {
@@ -5901,11 +6259,13 @@
           const nz = d > 0.0001 ? dz / d : 0;
           return { dist: d - fp.r, nx, nz };
         }
-        // Transform into item's local rotated space
-        const c = Math.cos(-item.rotY);
-        const s = Math.sin(-item.rotY);
-        const lx = dx * c - dz * s;
-        const lz = dx * s + dz * c;
+        // Transform world offset (dx, dz) into Three.js Y-rotated item local space:
+        // Three.js rotation.y = θ maps local (lx, lz) -> world (lx*cosθ + lz*sinθ, -lx*sinθ + lz*cosθ),
+        // so inverse world -> local is: lx = dx*cosθ - dz*sinθ, lz = dx*sinθ + dz*cosθ
+        const c = Math.cos(item.rotY);
+        const sinY = Math.sin(item.rotY);
+        const lx = dx * c - dz * sinY;
+        const lz = dx * sinY + dz * c;
 
         // Individual per-stone circle union for stepping stones (sand & rake flow cleanly between each stone!)
         if (fp.kind === 'stones') {
@@ -5923,9 +6283,7 @@
               bestNz = d > 0.0001 ? sdz / d : 0;
             }
           }
-          const wc = Math.cos(item.rotY);
-          const ws = Math.sin(item.rotY);
-          return { dist: bestDist, nx: bestNx * wc - bestNz * ws, nz: bestNx * ws + bestNz * wc };
+          return { dist: bestDist, nx: bestNx * c + bestNz * sinY, nz: -bestNx * sinY + bestNz * c };
         }
         const qx = Math.abs(lx) - fp.hx;
         const qz = Math.abs(lz) - fp.hz;
@@ -5948,10 +6306,8 @@
             lnz = lz >= 0 ? 1 : -1;
           }
         }
-        // Rotate normal back to world space
-        const wc = Math.cos(item.rotY);
-        const ws = Math.sin(item.rotY);
-        return { dist: sd, nx: lnx * wc - lnz * ws, nz: lnx * ws + lnz * wc };
+        // Rotate local normal back to Three.js world space
+        return { dist: sd, nx: lnx * c + lnz * sinY, nz: -lnx * sinY + lnz * c };
       }
 
       function simToWorld(sx, sy) {
@@ -6416,7 +6772,7 @@
 
       function collectVisibleSolidMeshes(root, outArr) {
         if (!root || root.visible === false) return;
-        if (root.userData && root.userData.isWeatherSnow) return;
+        if (root.userData && (root.userData.isWeatherSnow || root.userData.isIceOverlay)) return;
         if (root.isMesh) {
           if (root.material && root.material.transparent && root.material.opacity < 0.5) return;
           outArr.push(root);
@@ -6556,7 +6912,8 @@
           narrowRake: '좁은 갈퀴',
           smoothTool: '평탄화',
           smoothTooltip: '탭: 평탄화 도구 · 꾹 누르기: 전체 평탄화',
-          undoTooltip: '되돌리기',
+          undoTooltip: '되돌리기 (5초 누르면 전체 초기화)',
+          resetAllToast: '정원을 전체 초기화했어요',
           styles: { japan: '일본식', korea: '한국식', china: '중국식' },
           styleChangedToast: (name) => `${name} 정원으로 변경했어요`,
           sandShort: { white: '백사', gravel: '금사', black: '흑사' },
@@ -6636,7 +6993,8 @@
           narrowRake: 'Narrow Rake',
           smoothTool: 'Smooth',
           smoothTooltip: 'Tap: Smooth tool · Long press: Smooth all sand',
-          undoTooltip: 'Undo',
+          undoTooltip: 'Undo (hold 5s to reset all)',
+          resetAllToast: 'Garden fully reset',
           styles: { japan: 'Japanese', korea: 'Korean', china: 'Chinese' },
           styleChangedToast: (name) => `Switched to ${name} garden`,
           sandShort: { white: 'White', gravel: 'Gold', black: 'Black' },
@@ -6716,7 +7074,8 @@
           narrowRake: '細い熊手',
           smoothTool: 'ならす',
           smoothTooltip: 'タップ：ならす道具 · 長押し：全体をならす',
-          undoTooltip: '元に戻す',
+          undoTooltip: '元に戻す（5秒長押しで全リセット）',
+          resetAllToast: '庭園をすべてリセットしました',
           styles: { japan: '日本式', korea: '韓国式', china: '中国式' },
           styleChangedToast: (name) => `${name}庭園に変更しました`,
           sandShort: { white: '白砂', gravel: '金砂', black: '黒砂' },
@@ -6796,7 +7155,8 @@
           narrowRake: '窄木耙',
           smoothTool: '抚平',
           smoothTooltip: '轻点：抚平工具 · 长按：抚平全部沙面',
-          undoTooltip: '撤销',
+          undoTooltip: '撤销（长按5秒全部重置）',
+          resetAllToast: '已将庭园全部重置',
           styles: { japan: '日式', korea: '韩式', china: '中式' },
           styleChangedToast: (name) => `已切换为${name}庭院`,
           sandShort: { white: '白沙', gravel: '金沙', black: '黑沙' },
@@ -6919,6 +7279,19 @@
         });
         geos.forEach(g => { try { g.dispose(); } catch (_) {} });
         mats.forEach(m => { try { m.dispose(); } catch (_) {} });
+      }
+
+      function removeLanternLightsForMesh(mesh) {
+        if (!mesh || lanternLights.length === 0) return;
+        for (let i = lanternLights.length - 1; i >= 0; i--) {
+          let p = lanternLights[i] && lanternLights[i].light;
+          let belongs = false;
+          while (p) {
+            if (p === mesh) { belongs = true; break; }
+            p = p.parent;
+          }
+          if (belongs) lanternLights.splice(i, 1);
+        }
       }
 
       function clearAllItems() {
@@ -7336,7 +7709,7 @@
         }
         lerpColorHexInto(sandMat.color, sandTints[i0], sandTints[i1], frac);
         if (state.snowCover > 0.01) {
-          sandMat.color.lerp(_tmpColSnow, state.snowCover * 0.85);
+          sandMat.color.lerp(_tmpColSnow, state.snowCover * 0.52);
         }
         sandMat.roughness = 1.0;
         sandMat.metalness = 0.0;
@@ -8840,9 +9213,12 @@
           if (state.dragOverTrash) {
             const idx = state.items.findIndex(i => i.id === it.id);
             if (idx >= 0) state.items.splice(idx, 1);
+            removeLanternLightsForMesh(it.mesh);
             scene.remove(it.mesh);
+            disposeObject3D(it.mesh);
             selectItem(null);
             settleAllItemHeights();
+            scheduleAutoSave();
             audio.playRemoveSound();
             showToast('소품을 제거했어요');
           } else {
@@ -9738,9 +10114,9 @@
             state.eventActive = null;
           }
         } else {
-          const snowFloor = state.season === 'winter' ? 0.28 : 0;
+          const snowFloor = state.season === 'winter' ? 0.34 : 0;
           if (state.snowCover > snowFloor) state.snowCover = Math.max(snowFloor, state.snowCover - dt * 0.032);
-          else if (state.snowCover < snowFloor) state.snowCover = Math.min(snowFloor, state.snowCover + dt * 0.14);
+          else if (state.snowCover < snowFloor) state.snowCover = Math.min(snowFloor, state.snowCover + dt * 0.34);
           if (state.wetness > 0) state.wetness = Math.max(0, state.wetness - dt * 0.065);
         }
         // Sync rain sound strictly 1:1 with visual rain animation (smooth fade-in & fade-out right as raindrops stop)
@@ -9754,8 +10130,8 @@
         if (state.rainAudioLevel > 0.04) audio.triggerRaindropAsmr(state.rainAudioLevel);
         audio.setSnowLevel(state.snowCover, state.eventActive === 'winter');
         if (
-          Math.abs(state.snowCover - (state._lastObjSnow ?? -1)) > 0.008 ||
-          Math.abs(state.wetness - (state._lastObjWet ?? -1)) > 0.008
+          Math.abs(state.snowCover - (state._lastObjSnow ?? -1)) > 0.014 ||
+          Math.abs(state.wetness - (state._lastObjWet ?? -1)) > 0.014
         ) {
           state._lastObjSnow = state.snowCover;
           state._lastObjWet = state.wetness;
@@ -10274,6 +10650,10 @@
         document.getElementById('objectsPanel').classList.toggle('hidden', !isObj);
         document.getElementById('presetsPanel').classList.toggle('hidden', !isPresets);
 
+        if (!isTools) {
+          state.lastToolTapKey = null;
+          state.sameToolTapCount = 0;
+        }
         if (isObj) {
           state.tool = 'place';
           toolCursor.visible = false;
@@ -10289,15 +10669,22 @@
       document.getElementById('tabObjects').addEventListener('click', () => switchDockTab('objects'));
       document.getElementById('tabPresets').addEventListener('click', () => switchDockTab('presets'));
 
-      state.rakeTapCount = 0;
+      state.lastToolTapKey = null;
+      state.sameToolTapCount = 0;
       state.stickUnlocked = false;
       const btnStickTool = document.getElementById('btnStickTool');
 
       document.querySelectorAll('.main-tool').forEach(btn => {
         btn.addEventListener('click', () => {
-          if (btn.dataset.tool === 'rake' && btn.id !== 'btnStickTool' && !state.stickUnlocked) {
-            state.rakeTapCount = (state.rakeTapCount || 0) + 1;
-            if (state.rakeTapCount >= 3 && btnStickTool) {
+          if (btn.id !== 'btnStickTool' && !state.stickUnlocked) {
+            const tapKey = `${btn.dataset.tool || ''}:${btn.dataset.tines || ''}`;
+            if (state.lastToolTapKey === tapKey) {
+              state.sameToolTapCount = (state.sameToolTapCount || 0) + 1;
+            } else {
+              state.lastToolTapKey = tapKey;
+              state.sameToolTapCount = 1;
+            }
+            if (state.sameToolTapCount >= 3 && btnStickTool) {
               state.stickUnlocked = true;
               btnStickTool.classList.remove('hidden');
               state.tool = 'rake';
@@ -10389,13 +10776,106 @@
           : state.items.length - 1;
         const targetIdx = idx >= 0 ? idx : state.items.length - 1;
         const [removed] = state.items.splice(targetIdx, 1);
+        removeLanternLightsForMesh(removed.mesh);
         scene.remove(removed.mesh);
+        disposeObject3D(removed.mesh);
         selectItem(null);
+        settleAllItemHeights();
+        scheduleAutoSave();
         audio.playRemoveSound();
         showToast('선택한 소품을 제거했어요');
       });
 
-      document.getElementById('btnUndo').addEventListener('click', undo);
+      // Click = undo; hold for 5+ seconds = full garden reset (전체 초기화)
+      const undoBtn = document.getElementById('btnUndo');
+      const undoHoldRing = document.getElementById('undoHoldRing');
+      const undoHoldProgress = document.getElementById('undoHoldProgress');
+      const UNDO_HOLD_MS = 5000;
+      const UNDO_RING_DELAY_MS = 320;
+      const UNDO_RING_CIRC = 91.1;
+      let undoHoldTimer = null;
+      let undoRingRaf = null;
+      let undoHoldStart = 0;
+      let undoHoldTriggered = false;
+
+      const resetUndoHoldVisual = () => {
+        if (undoRingRaf) {
+          cancelAnimationFrame(undoRingRaf);
+          undoRingRaf = null;
+        }
+        if (undoHoldRing) undoHoldRing.style.opacity = '0';
+        if (undoHoldProgress) undoHoldProgress.style.strokeDashoffset = String(UNDO_RING_CIRC);
+      };
+
+      const performFullGardenReset = () => {
+        state.undoStack = [];
+        if (state.heightMap) state.heightMap.fill(0);
+        if (state.grainMap) state.grainMap.fill(0);
+        if (state.wetMap) state.wetMap.fill(0);
+        if (typeof wetData !== 'undefined' && wetData) {
+          wetData.fill(0);
+          if (typeof wetTex !== 'undefined' && wetTex) wetTex.needsUpdate = true;
+        }
+        if (typeof wetSandMesh !== 'undefined' && wetSandMesh) wetSandMesh.visible = false;
+        state.hasWetSand = false;
+        clearAllItems();
+        syncSandMesh(null);
+        if (typeof saveGardenStateNow === 'function') saveGardenStateNow();
+        if (navigator.vibrate) navigator.vibrate([18, 40, 24]);
+        if (state.soundEnabled) {
+          audio.updateRake(14, 8, 0.5, 'smooth');
+          setTimeout(() => audio.stopRake(), 320);
+        }
+        const dict = (typeof I18N !== 'undefined' && I18N[state.lang]) ? I18N[state.lang] : null;
+        showToast((dict && dict.resetAllToast) || '정원을 전체 초기화했어요');
+      };
+
+      const startUndoHold = (e) => {
+        if (e && e.button !== undefined && e.button !== 0) return;
+        undoHoldTriggered = false;
+        clearTimeout(undoHoldTimer);
+        resetUndoHoldVisual();
+        undoHoldStart = performance.now();
+
+        const tickRing = (now) => {
+          const elapsed = now - undoHoldStart;
+          if (elapsed >= UNDO_RING_DELAY_MS) {
+            const p = Math.min(1, (elapsed - UNDO_RING_DELAY_MS) / (UNDO_HOLD_MS - UNDO_RING_DELAY_MS));
+            if (undoHoldRing) undoHoldRing.style.opacity = '1';
+            if (undoHoldProgress) undoHoldProgress.style.strokeDashoffset = String(UNDO_RING_CIRC * (1 - p));
+          }
+          if (elapsed < UNDO_HOLD_MS && !undoHoldTriggered) {
+            undoRingRaf = requestAnimationFrame(tickRing);
+          }
+        };
+        undoRingRaf = requestAnimationFrame(tickRing);
+
+        undoHoldTimer = setTimeout(() => {
+          undoHoldTriggered = true;
+          resetUndoHoldVisual();
+          performFullGardenReset();
+        }, UNDO_HOLD_MS);
+      };
+
+      const cancelUndoHold = () => {
+        clearTimeout(undoHoldTimer);
+        undoHoldTimer = null;
+        resetUndoHoldVisual();
+      };
+
+      undoBtn.addEventListener('pointerdown', startUndoHold);
+      undoBtn.addEventListener('pointerup', cancelUndoHold);
+      undoBtn.addEventListener('pointerleave', cancelUndoHold);
+      undoBtn.addEventListener('pointercancel', cancelUndoHold);
+      undoBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+      undoBtn.addEventListener('click', (e) => {
+        if (undoHoldTriggered) {
+          undoHoldTriggered = false;
+          e.preventDefault();
+          return;
+        }
+        undo();
+      });
 
       // Long-press on 평탄화 button flattens the entire garden
       const smoothBtn = document.getElementById('btnSmoothTool');
@@ -11315,6 +11795,12 @@
 
           // Restore sculpted sand heightmap
           if (data.hm) decodeHeightMapBase64(data.hm, state.heightMap);
+          if (state.season === 'winter') {
+            state.snowCover = 0.34;
+            state._lastObjSnow = -1;
+            applyWeatherToObjectGroup(borderDynamicGroup, state.snowCover, state.rainWetness);
+            state.items.forEach(it => applyWeatherToObjectGroup(it.mesh, state.snowCover, state.rainWetness));
+          }
           applyContinuousTime(state.timePhase);
           syncSandMesh(null);
           return true;
