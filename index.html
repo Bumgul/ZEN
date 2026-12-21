@@ -727,8 +727,19 @@
       </button>
     </div>
 
-    <div class="relative z-20 w-full max-w-md mx-auto flex flex-col items-center gap-2.5 pb-1">
-      <div class="glass-panel rounded-full p-1.5 flex items-center gap-2 shadow-xl pointer-events-auto">
+    <div class="relative z-20 w-full max-w-md mx-auto flex flex-col items-center gap-2 pb-1">
+      <button id="btnToggleShowcaseMode" type="button" class="tool-btn glass-panel h-9 px-4 rounded-full flex items-center gap-1.5 text-xs font-medium shadow-md pointer-events-auto cursor-pointer">
+        <svg id="iconShowcaseEye" class="w-3.5 h-3.5 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+        <svg id="iconShowcaseCam" class="hidden w-3.5 h-3.5 shrink-0 opacity-90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+          <circle cx="12" cy="13" r="4" />
+        </svg>
+        <span id="lblToggleShowcaseMode">구경하기</span>
+      </button>
+      <div id="showcaseActionBar" class="glass-panel rounded-full p-1.5 flex items-center gap-2 shadow-xl pointer-events-auto">
         <button id="btnSaveGardenPhoto" type="button" class="tool-btn h-10 px-4 sm:px-5 rounded-full flex items-center gap-2 text-xs font-medium cursor-pointer">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -12146,6 +12157,7 @@
 
         setTitle('btnAboutZen', t.aboutTooltip);
         setTitle('btnStyleDrawer', UI_EXTRA.styleTip);
+        if (typeof syncShowcaseModeBtnLabel === 'function') syncShowcaseModeBtnLabel();
         setTitle('btnBreath', t.breathTooltip);
         setTitle('btnSound', t.soundTooltip);
         setTitle('btnAtmosphere', t.atmosphereTooltip);
@@ -12327,6 +12339,7 @@
         }
         if (toastEl) toastEl.classList.add('mb-16');
         if (shareShowcaseOverlay) shareShowcaseOverlay.classList.remove('hidden');
+        setShowcaseViewOnly(false);
         resetShowcaseCropFrame();
         audio.playChime(0, 0.55);
       }
@@ -12361,6 +12374,40 @@
       const STICKER_HAND_JITTER_Y = [-3, 4, -2, 5, -4, 3, -2, 4];
 
       const showcaseCropFrame = document.getElementById('showcaseCropFrame');
+      const showcaseActionBar = document.getElementById('showcaseActionBar');
+      const btnToggleShowcaseMode = document.getElementById('btnToggleShowcaseMode');
+      const iconShowcaseEye = document.getElementById('iconShowcaseEye');
+      const iconShowcaseCam = document.getElementById('iconShowcaseCam');
+      const lblToggleShowcaseMode = document.getElementById('lblToggleShowcaseMode');
+      let _showcaseViewOnly = false;
+
+      function syncShowcaseModeBtnLabel() {
+        const map = {
+          ko: { view: '구경하기', photo: '사진찍기' },
+          en: { view: 'View Only', photo: 'Take Photo' },
+          ja: { view: '鑑賞モード', photo: '写真を撮る' },
+          zh: { view: '纯粹观赏', photo: '拍照' }
+        };
+        const m = map[state.lang] || map.ko;
+        if (lblToggleShowcaseMode) lblToggleShowcaseMode.textContent = _showcaseViewOnly ? m.photo : m.view;
+      }
+
+      function setShowcaseViewOnly(viewOnly) {
+        _showcaseViewOnly = !!viewOnly;
+        if (showcaseCropFrame) showcaseCropFrame.classList.toggle('hidden', _showcaseViewOnly);
+        if (showcaseActionBar) showcaseActionBar.classList.toggle('hidden', _showcaseViewOnly);
+        if (iconShowcaseEye) iconShowcaseEye.classList.toggle('hidden', _showcaseViewOnly);
+        if (iconShowcaseCam) iconShowcaseCam.classList.toggle('hidden', !_showcaseViewOnly);
+        syncShowcaseModeBtnLabel();
+      }
+
+      if (btnToggleShowcaseMode) {
+        btnToggleShowcaseMode.addEventListener('click', (e) => {
+          e.stopPropagation();
+          setShowcaseViewOnly(!_showcaseViewOnly);
+          if (!_showcaseViewOnly) resetShowcaseCropFrame();
+        });
+      }
       const cropFrameState = { x: 0, y: 0, size: 280, dragging: false, startX: 0, startY: 0, origX: 0, origY: 0 };
 
       function resetShowcaseCropFrame() {
