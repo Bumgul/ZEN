@@ -3026,6 +3026,11 @@
         : 1;
       const _sandAniso = Math.min(_isCoarsePtr ? 4 : 8, Math.max(1, _maxAniso));
       let _shadowThrottleAcc = 0;
+      let _prevToolVis = false;
+      let _prevToolX = 9999;
+      let _prevToolY = 9999;
+      let _prevToolZ = 9999;
+      let _prevToolYaw = 9999;
       function requestShadowUpdate() {
         renderer.shadowMap.needsUpdate = true;
       }
@@ -10211,7 +10216,8 @@
           }
           applyContinuousTime(state.timePhase);
           _shadowThrottleAcc += dt;
-          if (_shadowThrottleAcc >= 0.25) {
+          const shadowInterval = state.timeSpeed >= 3 ? 0 : 0.065;
+          if (_shadowThrottleAcc >= shadowInterval) {
             _shadowThrottleAcc = 0;
             requestShadowUpdate();
           }
@@ -10255,7 +10261,7 @@
           }
         }
 
-        if (state.items.length > 0 && (state.draggingItem || showcaseState.active)) {
+        if (state.draggingItem || state.isDrawing || state.autoAsmr || showcaseState.active) {
           requestShadowUpdate();
         }
 
@@ -11442,6 +11448,23 @@
           camera.lookAt(showcaseState.panX, 0.25, showcaseState.panZ);
         }
 
+        const curToolVis = !!toolCursor.visible;
+        if (
+          curToolVis !== _prevToolVis ||
+          (curToolVis && (
+            Math.abs(toolCursor.position.x - _prevToolX) > 1e-4 ||
+            Math.abs(toolCursor.position.y - _prevToolY) > 1e-4 ||
+            Math.abs(toolCursor.position.z - _prevToolZ) > 1e-4 ||
+            Math.abs(toolCursor.rotation.y - _prevToolYaw) > 1e-4
+          ))
+        ) {
+          _prevToolVis = curToolVis;
+          _prevToolX = toolCursor.position.x;
+          _prevToolY = toolCursor.position.y;
+          _prevToolZ = toolCursor.position.z;
+          _prevToolYaw = toolCursor.rotation.y;
+          requestShadowUpdate();
+        }
         if (hdriSkyDome.visible) hdriSkyUniforms.uTime.value = nowMs * 0.001;
         renderer.render(scene, camera);
         _hasRenderedFirstFrame = true;
@@ -11643,6 +11666,7 @@
         it.rotY += Math.PI / 4;
         it.mesh.rotation.y = it.rotY;
         selectItem(it);
+        requestShadowUpdate();
       });
 
       document.getElementById('btnRemoveSelected').addEventListener('click', () => {
@@ -11661,6 +11685,7 @@
         disposeObject3D(removed.mesh);
         selectItem(null);
         settleAllItemHeights();
+        requestShadowUpdate();
         scheduleAutoSave();
         audio.playRemoveSound();
         showToast('선택한 소품을 제거했어요');
@@ -13750,6 +13775,7 @@
             renderer.setPixelRatio(targetPR);
             renderer.setSize(cssW, cssH, false);
           }
+          requestShadowUpdate();
           renderer.render(scene, camera);
 
           const srcW = glCanvas.width || Math.round(cssW * targetPR);
