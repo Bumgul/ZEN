@@ -410,6 +410,45 @@
       color: #ffffff;
       box-shadow: 0 0 14px rgba(146, 226, 220, 0.35);
     }
+    #polaroidPrintFrame[data-frame="starry_night"] {
+      background:
+        radial-gradient(circle at 18% 12%, rgba(112, 224, 255, 0.24) 0%, rgba(112, 224, 255, 0) 44%),
+        radial-gradient(circle at 84% 26%, rgba(214, 134, 255, 0.22) 0%, rgba(214, 134, 255, 0) 46%),
+        radial-gradient(circle at 52% 90%, rgba(255, 220, 126, 0.22) 0%, rgba(255, 220, 126, 0) 48%),
+        linear-gradient(150deg, #050817 0%, #0d1435 36%, #1a1746 68%, #070b1f 100%);
+      color: #fff8e6;
+      border-color: rgba(252, 226, 146, 0.86);
+      box-shadow:
+        0 30px 84px rgba(2, 5, 20, 0.84),
+        0 0 46px rgba(122, 186, 255, 0.34),
+        0 0 28px rgba(220, 148, 255, 0.24),
+        0 0 18px rgba(255, 224, 136, 0.28),
+        inset 0 0 0 1.5px rgba(255, 232, 162, 0.68),
+        inset 0 0 24px rgba(140, 200, 255, 0.14);
+    }
+    #polaroidPrintFrame[data-frame="starry_night"] #polaroidPhotoWindow {
+      box-shadow:
+        0 0 0 2px rgba(252, 228, 154, 0.88),
+        0 0 0 4px rgba(126, 198, 255, 0.32),
+        0 0 28px rgba(144, 194, 255, 0.38);
+    }
+    #polaroidPrintFrame[data-frame="starry_night"] #polaroidCaptionInput {
+      color: #fff9ea;
+      text-shadow: 0 0 16px rgba(255, 228, 152, 0.48), 0 0 8px rgba(154, 210, 255, 0.42);
+    }
+    #polaroidPrintFrame[data-frame="starry_night"] #polaroidCaptionInput::placeholder {
+      color: rgba(212, 226, 255, 0.54);
+    }
+    #polaroidPrintFrame[data-frame="starry_night"] #polaroidFooterRow {
+      color: #fae6b4;
+      text-shadow: 0 0 10px rgba(250, 222, 146, 0.35);
+    }
+    .frame-pill-btn[data-frame-opt="starry_night"].active {
+      background: linear-gradient(135deg, rgba(72, 138, 255, 0.52), rgba(186, 114, 255, 0.44), rgba(255, 216, 112, 0.46));
+      border-color: rgba(255, 234, 168, 0.96);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(164, 196, 255, 0.52), 0 0 10px rgba(255, 224, 136, 0.38);
+    }
   </style>
 </head>
 <body data-time="morning" class="relative w-full h-[100dvh] overflow-hidden">
@@ -2750,6 +2789,41 @@
           g.connect(bus);
           osc.start(now);
           osc.stop(now + 0.18);
+        },
+
+        // Shimmering celestial chime when catching a night shooting star (유성 소원 차임)
+        playMeteorChime(pan = 0) {
+          if (!this.ctx || !state.soundEnabled) return;
+          if (this.ctx.state === 'suspended') {
+            try { this.ctx.resume(); } catch (_) {}
+          }
+          const now = this.ctx.currentTime;
+          const bus = this._makePanBus(Math.max(-0.85, Math.min(0.85, pan)));
+          const notes = [1046.5, 1318.51, 1567.98, 2093.0, 2637.02];
+          notes.forEach((freq, idx) => {
+            const t0 = now + idx * 0.065;
+            const osc = this.ctx.createOscillator();
+            const over = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'sine';
+            over.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t0);
+            over.frequency.setValueAtTime(freq * 2.0, t0);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.068 / (1 + idx * 0.18), t0 + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.35 - idx * 0.10);
+            osc.connect(g);
+            const og = this.ctx.createGain();
+            og.gain.value = 0.18;
+            over.connect(og);
+            og.connect(g);
+            g.connect(bus);
+            osc.start(t0);
+            over.start(t0);
+            osc.stop(t0 + 1.4);
+            over.stop(t0 + 1.4);
+          });
+          this._playAsmrWhisper(bus, now, 3400, 1.8, 0.032, 0.42);
         },
 
         // Tactile bump sound when a moving tool firmly hits a stone, tree, lantern, or bridge
@@ -7511,6 +7585,7 @@
           stickUnlockedToast: '✨ 숨겨진 도구 "막대"(1줄 갈퀴)가 열렸어요',
           wideSmoothTool: '넓은 평탄화',
           wideSmoothUnlockedToast: '✨ 숨겨진 도구 "넓은 평탄화"가 열렸어요',
+          meteorWishToast: '🌠 별똥별에 소원을 빌었어요 · 지금 사진을 찍으면 밤하늘 폴라로이드가 열려요',
           shareTooltip: '정원 3D 감상 및 공유',
           shareAria: '공유하기',
           showcaseDragHint: '드래그하여 정원을 돌려보세요',
@@ -7608,6 +7683,7 @@
           stickUnlockedToast: '✨ Hidden tool unlocked: Stick (1-tine rake)',
           wideSmoothTool: 'Wide Smooth',
           wideSmoothUnlockedToast: '✨ Hidden tool unlocked: Wide Smooth',
+          meteorWishToast: '🌠 Wish upon a shooting star! Snap a photo now for the Starry Night Polaroid',
           shareTooltip: '3D Showcase & Share',
           shareAria: 'Share',
           showcaseDragHint: 'Drag to rotate your garden',
@@ -7705,6 +7781,7 @@
           stickUnlockedToast: '✨ 隠しツール「棒」(1本熊手)が解放されました',
           wideSmoothTool: '広幅ならし',
           wideSmoothUnlockedToast: '✨ 隠しツール「広幅ならし」が解放されました',
+          meteorWishToast: '🌠 流れ星に願いを込めました · 今撮ると星空ポラロイドが開きます',
           shareTooltip: '3D鑑賞・共有',
           shareAria: '共有する',
           showcaseDragHint: 'ドラッグして庭園を回転できます',
@@ -7802,6 +7879,7 @@
           stickUnlockedToast: '✨ 已解锁隐藏工具“木棒”（单齿耙）',
           wideSmoothTool: '宽幅整平',
           wideSmoothUnlockedToast: '✨ 已解锁隐藏工具“宽幅整平”',
+          meteorWishToast: '🌠 已向流星许愿 · 现在拍照即可解锁星空拍立得',
           shareTooltip: '3D 欣赏与分享',
           shareAria: '分享',
           showcaseDragHint: '拖动即可自由旋转庭院',
@@ -9537,6 +9615,140 @@
         fireflies.push(f);
       }
 
+      // --- Night Shooting Star (Meteor) Hidden Event ---
+      const meteorGroup = new THREE.Group();
+      meteorGroup.visible = false;
+      const meteorHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 1 });
+      const meteorHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), meteorHeadMat);
+      meteorGroup.add(meteorHead);
+      const meteorGlowMat = new THREE.MeshBasicMaterial({ color: 0xaad4ff, transparent: true, opacity: 0.45 });
+      const meteorGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), meteorGlowMat);
+      meteorGroup.add(meteorGlow);
+      const meteorTailGeo = new THREE.ConeGeometry(0.11, 3.6, 6);
+      meteorTailGeo.rotateX(Math.PI / 2);
+      meteorTailGeo.translate(0, 0, -1.8);
+      const meteorTailMat = new THREE.MeshBasicMaterial({ color: 0xdbeeff, transparent: true, opacity: 0.72 });
+      const meteorTail = new THREE.Mesh(meteorTailGeo, meteorTailMat);
+      meteorGroup.add(meteorTail);
+      const meteorOuterTailGeo = new THREE.ConeGeometry(0.22, 4.4, 6);
+      meteorOuterTailGeo.rotateX(Math.PI / 2);
+      meteorOuterTailGeo.translate(0, 0, -2.2);
+      const meteorOuterTailMat = new THREE.MeshBasicMaterial({ color: 0x7fb4ff, transparent: true, opacity: 0.28 });
+      const meteorOuterTail = new THREE.Mesh(meteorOuterTailGeo, meteorOuterTailMat);
+      meteorGroup.add(meteorOuterTail);
+      scene.add(meteorGroup);
+
+      const meteorSparkles = [];
+      const meteorSparkleGeo = new THREE.OctahedronGeometry(0.085, 0);
+      for (let i = 0; i < 20; i++) {
+        const spMat = new THREE.MeshBasicMaterial({
+          color: i % 2 === 0 ? 0xfff2b2 : 0xb8dcff,
+          transparent: true,
+          opacity: 0
+        });
+        const sp = new THREE.Mesh(meteorSparkleGeo, spMat);
+        sp.visible = false;
+        sp.userData = { life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0 };
+        scene.add(sp);
+        meteorSparkles.push(sp);
+      }
+
+      const meteorState = {
+        active: false,
+        progress: 0,
+        dur: 2.35,
+        cooldown: 8.5,
+        catchWindow: 0,
+        startPos: new THREE.Vector3(),
+        endPos: new THREE.Vector3(),
+        lastPos: new THREE.Vector3(),
+        sparkleIdx: 0,
+        sparkleAccum: 0
+      };
+      state.meteorWishTimer = 0;
+
+      function isNightSkyPhase() {
+        return state.timePhase >= 2.55 || state.timePhase < 0.25;
+      }
+
+      function emitMeteorSparkle(pos, vx, vy, vz, maxLife = 0.85) {
+        const sp = meteorSparkles[meteorState.sparkleIdx % meteorSparkles.length];
+        meteorState.sparkleIdx = (meteorState.sparkleIdx + 1) % meteorSparkles.length;
+        sp.position.copy(pos);
+        sp.scale.setScalar(0.8 + Math.random() * 0.7);
+        sp.userData.vx = vx;
+        sp.userData.vy = vy;
+        sp.userData.vz = vz;
+        sp.userData.life = maxLife;
+        sp.userData.maxLife = maxLife;
+        sp.material.opacity = 1;
+        sp.visible = true;
+      }
+
+      function spawnNightMeteor() {
+        const fromLeft = Math.random() < 0.5;
+        const hw = Math.max(7.5, state.worldW * 0.48);
+        const hd = Math.max(5.5, state.worldD * 0.45);
+        const sx = (fromLeft ? -1 : 1) * (hw * (0.72 + Math.random() * 0.32));
+        const sz = -hd * (0.35 + Math.random() * 0.55);
+        const sy = 4.9 + Math.random() * 1.4;
+        const ex = (fromLeft ? 1 : -1) * (hw * (0.68 + Math.random() * 0.32));
+        const ez = hd * (0.18 + Math.random() * 0.62);
+        const ey = 2.0 + Math.random() * 0.9;
+
+        meteorState.startPos.set(sx, sy, sz);
+        meteorState.endPos.set(ex, ey, ez);
+        meteorState.lastPos.copy(meteorState.startPos);
+        meteorState.progress = 0;
+        meteorState.dur = 2.25 + Math.random() * 0.65;
+        meteorState.active = true;
+        meteorState.catchWindow = 0;
+        meteorState.sparkleAccum = 0;
+        meteorGroup.position.copy(meteorState.startPos);
+        meteorGroup.lookAt(meteorState.endPos);
+        meteorGroup.visible = true;
+        const pan = Math.max(-0.75, Math.min(0.75, sx / hw));
+        audio.playChime(pan * 0.5, 0.24);
+      }
+
+      function triggerMeteorWish(originPos = null) {
+        const burstCenter = originPos || meteorState.lastPos || meteorGroup.position;
+        state.meteorWishTimer = 45.0;
+        meteorState.catchWindow = 0;
+        const pan = Math.max(-0.8, Math.min(0.8, (burstCenter.x || 0) / Math.max(4, state.worldW * 0.5)));
+        audio.playMeteorChime(pan);
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
+          const spd = 1.4 + Math.random() * 2.2;
+          emitMeteorSparkle(
+            burstCenter,
+            Math.cos(a) * spd,
+            0.5 + Math.random() * 1.6,
+            Math.sin(a) * spd,
+            0.95 + Math.random() * 0.45
+          );
+        }
+        const t = I18N[state.lang] || I18N.ko;
+        showToast(t.meteorWishToast || '🌠 별똥별에 소원을 빌었어요 · 지금 사진을 찍으면 밤하늘 폴라로이드가 열려요');
+      }
+
+      function tryCatchNightMeteor(e) {
+        if (!meteorState.active && meteorState.catchWindow <= 0) return false;
+        const rect = glCanvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return false;
+        const targetPos = meteorState.active ? meteorGroup.position : meteorState.lastPos;
+        const proj = targetPos.clone().project(camera);
+        const sx = (proj.x * 0.5 + 0.5) * rect.width + rect.left;
+        const sy = (-proj.y * 0.5 + 0.5) * rect.height + rect.top;
+        const distPx = Math.hypot(e.clientX - sx, e.clientY - sy);
+        // Generous tap radius (140px) so catching a fast shooting star feels joyful on mobile & desktop
+        if (distPx <= 140) {
+          triggerMeteorWish(targetPos);
+          return true;
+        }
+        return false;
+      }
+
       // --- Raycasting & Pointer Interactions ---
       const raycaster = new THREE.Raycaster();
       const pointerNDC = new THREE.Vector2();
@@ -9769,6 +9981,9 @@
       glCanvas.addEventListener('pointerdown', (e) => {
         if (showcaseState.active) {
           if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+          if (e.button !== 1 && showcaseState.pointers.size === 0 && tryCatchNightMeteor(e)) {
+            return;
+          }
           if (e.button === 1) {
             e.preventDefault();
             showcaseState.panning = true;
@@ -9808,6 +10023,10 @@
         if (state.autoAsmr) stopAutoAsmr(true);
         try { if (glCanvas.setPointerCapture) glCanvas.setPointerCapture(e.pointerId); } catch (_) {}
         atmosphereDrawer.classList.add('hidden'); if (styleDrawer) styleDrawer.classList.add('hidden');
+        // Check if user tapped the Night Shooting Star (별똥별 히든 이벤트)
+        if (tryCatchNightMeteor(e)) {
+          return;
+        }
         // Check if user tapped the seasonal visitor (Butterfly / Frog / Dragonfly / Snow Crystal)
         if (visitorState.active && visitorGroup.visible) {
           const rect = glCanvas.getBoundingClientRect();
@@ -10366,10 +10585,87 @@
           f.material.opacity = (Math.sin(f.userData.phase) + 1) * 0.38 + 0.12;
         }
 
+        // Update Night Shooting Star (Meteor) Hidden Event & Starlight Sparkles
+        const mDt = Math.min(dt, 0.05);
+        if (state.meteorWishTimer > 0) {
+          state.meteorWishTimer = Math.max(0, state.meteorWishTimer - mDt);
+        }
+        if (meteorState.catchWindow > 0) {
+          meteorState.catchWindow = Math.max(0, meteorState.catchWindow - mDt);
+        }
+        const nightNow = isNightSkyPhase();
+        if (meteorState.active) {
+          meteorState.progress += mDt / Math.max(0.5, meteorState.dur);
+          if (meteorState.progress >= 1) {
+            meteorState.active = false;
+            meteorGroup.visible = false;
+            meteorState.catchWindow = 2.6;
+            meteorState.cooldown = 18 + Math.random() * 14;
+          } else {
+            const p = meteorState.progress;
+            const ease = p * (2 - p * 0.45) / 1.55;
+            meteorGroup.position.lerpVectors(meteorState.startPos, meteorState.endPos, Math.min(1, ease));
+            meteorGroup.position.y += Math.sin(p * Math.PI) * 0.45;
+            meteorState.lastPos.copy(meteorGroup.position);
+            meteorHead.rotation.y += mDt * 7.5;
+            meteorHead.rotation.z += mDt * 5.0;
+            const fade = p < 0.14 ? (p / 0.14) : p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1;
+            meteorHeadMat.opacity = fade;
+            meteorGlowMat.opacity = fade * 0.48;
+            meteorTailMat.opacity = fade * 0.78;
+            meteorOuterTailMat.opacity = fade * 0.30;
+            meteorState.sparkleAccum += mDt;
+            if (meteorState.sparkleAccum >= 0.09) {
+              meteorState.sparkleAccum = 0;
+              emitMeteorSparkle(
+                meteorGroup.position,
+                (Math.random() - 0.5) * 0.45,
+                -0.18 - Math.random() * 0.35,
+                (Math.random() - 0.5) * 0.45,
+                0.65
+              );
+            }
+          }
+        } else if (nightNow) {
+          meteorState.cooldown -= mDt;
+          if (meteorState.cooldown <= 0) {
+            spawnNightMeteor();
+          }
+        } else {
+          meteorGroup.visible = false;
+          if (meteorState.cooldown > 11) meteorState.cooldown = 7.5 + Math.random() * 4.5;
+        }
+        for (let si = 0; si < meteorSparkles.length; si++) {
+          const sp = meteorSparkles[si];
+          if (!sp.visible) continue;
+          sp.userData.life -= mDt;
+          if (sp.userData.life <= 0) {
+            sp.visible = false;
+            continue;
+          }
+          sp.position.x += sp.userData.vx * mDt;
+          sp.position.y += sp.userData.vy * mDt;
+          sp.position.z += sp.userData.vz * mDt;
+          sp.userData.vy -= 1.2 * mDt;
+          sp.rotation.y += mDt * 5.5;
+          const lf = sp.userData.life / Math.max(0.01, sp.userData.maxLife);
+          sp.material.opacity = lf;
+          sp.scale.setScalar(0.35 + lf * 0.85);
+        }
+
         // Choreographed Karesansui Auto-Decorating ASMR Mode (critically-damped rotation + endless multi-tool loop)
-        if (state.autoAsmr && !state.isDrawing && state.autoStrokes && state.autoStrokes.length > 0) {
+        if (state.autoAsmr && !state.isDrawing && state.autoAnim) {
           const anim = state.autoAnim;
           const clampDt = Math.min(dt, 0.045);
+          if (!state.autoStrokes || state.autoStrokes.length === 0) {
+            const recoveryCycle = buildChoreographedGardenStrokes(false);
+            state.autoStrokes = recoveryCycle.strokes;
+            anim.strokeIdx = 0;
+            anim.phase = 'glide';
+            anim.t = 0;
+            anim.dist = 0;
+            anim.hasPos = false;
+          }
 
           // Occasionally trigger the current season's event automatically while admiring / raking in Auto ASMR mode
           if (!state.eventActive) {
@@ -10380,16 +10676,17 @@
             }
           }
 
-
-
           if (anim.phase === 'admire') {
             // Peaceful pause to admire the finished Zen garden before erasing & starting a new pattern
             audio.stopRake();
             toolCursor.visible = false;
             anim.t += clampDt;
-            if (anim.t >= 4.5) {
-              // Start next endless cycle on the user's current garden (erase with smooth tool -> new pattern)
-              const nextCycle = buildChoreographedGardenStrokes(true);
+            if (anim.t >= 3.0) {
+              // Start next endless cycle on the user's current garden (erase with smooth tool -> new varied pattern)
+              let nextCycle = buildChoreographedGardenStrokes(true);
+              if (!nextCycle.strokes || nextCycle.strokes.length === 0) {
+                nextCycle = buildChoreographedGardenStrokes(false);
+              }
               state.autoStrokes = nextCycle.strokes;
               anim.strokeIdx = 0;
               anim.phase = 'glide';
@@ -10402,7 +10699,7 @@
               showToast(`모래를 지우고 새 문양을 그려요 · ${nextCycle.styleName}`);
             }
           } else if (anim.strokeIdx >= state.autoStrokes.length) {
-            // Finished this cycle -> enter peaceful admiration pause, then repeat with a new pattern!
+            // Finished this cycle -> enter peaceful admiration pause, then endlessly repeat with a new pattern!
             audio.stopRake();
             audio.playChime(0);
             toolCursor.visible = false;
@@ -12109,39 +12406,75 @@
           return pts;
         };
 
-        // STAGE 0 (Optional / Repeat cycles): Graceful 평탄화 (smooth trowel) sweep to visibly erase old sand
+        // STAGE 0 (Optional / Repeat cycles): Varied horizontal or vertical smooth sweep to visibly erase old sand
         if (includeErasePass) {
-          let eRow = 0;
-          for (let wz = -limZ * 0.90; wz <= limZ * 0.90; wz += 2.65) {
-            const l2r = eRow % 2 === 0;
-            const x0 = l2r ? -limX * 0.94 : limX * 0.94;
-            const x1 = l2r ? limX * 0.94 : -limX * 0.94;
-            const rowPts = [];
-            for (let s = 0; s <= 28; s++) {
-              const t = s / 28;
-              const wx = x0 + (x1 - x0) * t;
-              const waveZ = wz + Math.sin(wx * 0.25) * 0.22;
-              rowPts.push({ x: wx, z: waveZ });
+          const eraseVertical = Math.random() < 0.45;
+          const eraseFlip = Math.random() < 0.5;
+          const eraseTool = state.wideSmoothUnlocked ? 'smooth_wide' : 'smooth';
+          const eraseStep = eraseTool === 'smooth_wide' ? 2.55 : 2.15;
+          if (!eraseVertical) {
+            let eRow = 0;
+            const zVals = [];
+            for (let wz = -limZ * 0.90; wz <= limZ * 0.90; wz += eraseStep) zVals.push(wz);
+            if (eraseFlip) zVals.reverse();
+            for (const wz of zVals) {
+              const l2r = eRow % 2 === 0;
+              const x0 = l2r ? -limX * 0.94 : limX * 0.94;
+              const x1 = l2r ? limX * 0.94 : -limX * 0.94;
+              const rowPts = [];
+              for (let s = 0; s <= 28; s++) {
+                const t = s / 28;
+                const wx = x0 + (x1 - x0) * t;
+                rowPts.push({ x: wx, z: wz + Math.sin(wx * 0.25) * 0.20 });
+              }
+              finalizeStroke(rowPts, {
+                tool: eraseTool,
+                speed: 3.7,
+                chimeAtStart: eRow === 0,
+                isErase: true,
+                deflectMargin: 0.38,
+                smoothPasses: 4
+              });
+              eRow++;
             }
-            finalizeStroke(rowPts, {
-              tool: 'smooth',
-              speed: 3.6,
-              chimeAtStart: eRow === 0,
-              isErase: true,
-              deflectMargin: 0.38,
-              smoothPasses: 4
-            });
-            eRow++;
+          } else {
+            let eCol = 0;
+            const xVals = [];
+            for (let wx = -limX * 0.90; wx <= limX * 0.90; wx += eraseStep) xVals.push(wx);
+            if (eraseFlip) xVals.reverse();
+            for (const wx of xVals) {
+              const t2b = eCol % 2 === 0;
+              const z0 = t2b ? -limZ * 0.92 : limZ * 0.92;
+              const z1 = t2b ? limZ * 0.92 : -limZ * 0.92;
+              const colPts = [];
+              for (let s = 0; s <= 24; s++) {
+                const t = s / 24;
+                const wz = z0 + (z1 - z0) * t;
+                colPts.push({ x: wx + Math.sin(wz * 0.32) * 0.18, z: wz });
+              }
+              finalizeStroke(colPts, {
+                tool: eraseTool,
+                speed: 3.7,
+                chimeAtStart: eCol === 0,
+                isErase: true,
+                deflectMargin: 0.38,
+                smoothPasses: 4
+              });
+              eCol++;
+            }
           }
         }
 
-        // Pick a Karesansui base pattern strictly different from the previous cycle
+        // Pick a Karesansui base pattern strictly different from the previous cycle (8 distinct styles!)
         const patternNames = [
           '잔잔한 수평 물결',
           '굽이치는 강물결',
           '사선 바람결',
           '교차 이치마쓰 문양',
-          '부드러운 호선 파도'
+          '부드러운 호선 파도',
+          '소용돌이 선원',
+          '부채꼴 파문',
+          '세로 강물결'
         ];
         let baseStyle = Math.floor(Math.random() * patternNames.length);
         if (baseStyle === state.lastAutoPatternIdx) {
@@ -12150,12 +12483,18 @@
         state.lastAutoPatternIdx = baseStyle;
         const styleName = patternNames[baseStyle];
         const phaseShift = Math.random() * Math.PI * 2;
+        const flipDir = Math.random() < 0.5;
+        const leadTines = (baseStyle === 5 || baseStyle === 6) ? (Math.random() < 0.5 ? 3 : 5) : 5;
 
-        // STAGE 1: Outer Perimeter Frame with 5-tine Wide Rake (넓은 갈퀴 외곽 테두리)
-        finalizeStroke(
-          makeRoundedRectLoop(limX * 0.96, limZ * 0.95, 1.25, 10),
-          { tool: 'rake', tines: 5, speed: 1.9, closed: true, chimeAtStart: true, deflectMargin: 0.42 }
-        );
+        // STAGE 1: Outer Perimeter Frame (randomized CW/CCW direction; omitted on spiral/fan for fresh flow!)
+        if (baseStyle !== 5 && baseStyle !== 6) {
+          const framePts = makeRoundedRectLoop(limX * 0.96, limZ * 0.95, 1.25, 10);
+          if (flipDir) framePts.reverse();
+          finalizeStroke(
+            framePts,
+            { tool: 'rake', tines: 5, speed: 1.9, closed: true, chimeAtStart: true, deflectMargin: 0.42 }
+          );
+        }
 
         // STAGE 2: Grand Base Sand Pattern with 5-tine Wide Rake (넓은 갈퀴 주 문양)
         const innerW = limX * 0.87;
@@ -12241,14 +12580,14 @@
               finalizeStroke(colPts, { tool: 'rake', tines: 3, speed: 1.75, deflectMargin: 0.42 });
             });
           });
-        } else {
+        } else if (baseStyle === 4) {
           // Style 4: Sweeping Curved Arc Waves (부드러운 호선 파도)
           const centerZ = Math.random() < 0.5 ? -innerD * 1.65 : innerD * 1.65;
           const signZ = centerZ < 0 ? 1 : -1;
           let arcIdx = 0;
           for (let r = innerD * 0.72; r <= innerD * 2.65; r += 1.52) {
             const pts = [];
-            const l2r = arcIdx % 2 === 0;
+            const l2r = (arcIdx % 2 === 0) !== flipDir;
             for (let s = 0; s <= 44; s++) {
               const u = (l2r ? s : 44 - s) / 44;
               const ang = (Math.PI * 0.16) + u * (Math.PI * 0.68);
@@ -12262,6 +12601,97 @@
               finalizeStroke(pts, { tool: 'rake', tines: 5, speed: 1.82, deflectMargin: 0.44 });
               arcIdx++;
             }
+          }
+        } else if (baseStyle === 5) {
+          // Style 5: Meditative Grand Zen Spiral (소용돌이 선원)
+          const spiralDir = flipDir ? -1 : 1;
+          const cx = (Math.random() - 0.5) * innerW * 0.25;
+          const cz = (Math.random() - 0.5) * innerD * 0.22;
+          const maxR = Math.min(innerW, innerD) * 0.98;
+          const turns = 3.8;
+          const spPts = [];
+          const steps = 160;
+          for (let s = 0; s <= steps; s++) {
+            const t = s / steps;
+            const ang = phaseShift + spiralDir * t * Math.PI * 2 * turns;
+            const r = 0.65 + t * (maxR - 0.65);
+            spPts.push({ x: cx + Math.cos(ang) * r * 1.18, z: cz + Math.sin(ang) * r * 0.94 });
+          }
+          finalizeStroke(spPts, {
+            tool: 'rake',
+            tines: leadTines,
+            speed: 1.80,
+            chimeAtStart: true,
+            deflectMargin: 0.44,
+            smoothPasses: 5
+          });
+          // Accent framing arcs on left & right wings
+          [-1, 1].forEach((side, sIdx) => {
+            for (let k = 0; k < 2; k++) {
+              const wingPts = [];
+              const xBase = side * (innerW * (0.76 + k * 0.14));
+              const t2b = (sIdx + k) % 2 === 0;
+              for (let s = 0; s <= 28; s++) {
+                const u = (t2b ? s : 28 - s) / 28;
+                const wz = -innerD * 0.88 + u * innerD * 1.76;
+                const bow = Math.sin(u * Math.PI) * 0.65 * (-side);
+                wingPts.push({ x: xBase + bow, z: wz });
+              }
+              finalizeStroke(wingPts, { tool: 'rake', tines: 3, speed: 1.78, deflectMargin: 0.42 });
+            }
+          });
+        } else if (baseStyle === 6) {
+          // Style 6: Seigaiha Twin-Corner Fan Ripples (부채꼴 파문)
+          const corners = flipDir
+            ? [{ cx: -innerW * 0.96, cz: -innerD * 0.92, a0: 0.04, a1: Math.PI * 0.47 },
+               { cx:  innerW * 0.96, cz:  innerD * 0.92, a0: Math.PI * 1.04, a1: Math.PI * 1.47 }]
+            : [{ cx: -innerW * 0.96, cz:  innerD * 0.92, a0: -Math.PI * 0.47, a1: -0.04 },
+               { cx:  innerW * 0.96, cz: -innerD * 0.92, a0:  Math.PI * 0.53, a1:  Math.PI * 0.96 }];
+          let fanIdx = 0;
+          corners.forEach((cn, cIdx) => {
+            for (let r = 1.6; r <= Math.hypot(innerW, innerD) * 0.96; r += 1.55) {
+              const pts = [];
+              const fwd = fanIdx % 2 === 0;
+              for (let s = 0; s <= 36; s++) {
+                const u = (fwd ? s : 36 - s) / 36;
+                const a = cn.a0 + (cn.a1 - cn.a0) * u;
+                const wx = cn.cx + Math.cos(a) * r;
+                const wz = cn.cz + Math.sin(a) * r;
+                if (wx >= -innerW && wx <= innerW && wz >= -innerD && wz <= innerD) {
+                  pts.push({ x: wx, z: wz });
+                }
+              }
+              if (pts.length >= 6) {
+                finalizeStroke(pts, {
+                  tool: 'rake',
+                  tines: leadTines,
+                  speed: 1.84,
+                  chimeAtStart: fanIdx === 0,
+                  deflectMargin: 0.44
+                });
+                fanIdx++;
+              }
+            }
+          });
+        } else {
+          // Style 7: Vertical Flowing Zen River Currents (세로 강물결)
+          let colIdx = 0;
+          const xList = [];
+          for (let wx = -innerW; wx <= innerW; wx += 1.54) xList.push(wx);
+          if (flipDir) xList.reverse();
+          for (const wx of xList) {
+            const t2b = colIdx % 2 === 0;
+            const z0 = t2b ? -innerD : innerD;
+            const z1 = t2b ? innerD : -innerD;
+            const colPts = [];
+            for (let s = 0; s <= 38; s++) {
+              const t = s / 38;
+              const wz = z0 + (z1 - z0) * t;
+              const sway = Math.sin(wz * 0.36 + phaseShift) * 0.62 + Math.cos(wz * 0.18) * 0.18;
+              colPts.push({ x: wx + sway, z: wz });
+            }
+            finalizeStroke(colPts, { tool: 'rake', tines: 5, speed: 1.85, deflectMargin: 0.44 });
+            colIdx++;
           }
         }
 
@@ -13523,6 +13953,10 @@
         if ((state.snowCover || 0) >= 0.12) {
           list.push({ id: 'snowflake', rare: false });
         }
+        // Night Shooting Star Hidden Event Sticker (별똥별 스티커 - 유성 출현 또는 소원 유지 중 촬영 시)
+        if ((meteorState && (meteorState.active || meteorState.catchWindow > 0)) || (state.meteorWishTimer || 0) > 0) {
+          list.push({ id: 'shooting_star', rare: true, isMeteor: true });
+        }
 
         // 2) Special 5% Rare Friends present in the photo (glowing holographic-feel stickers!)
         const rareSeen = new Set();
@@ -13672,6 +14106,46 @@
           // Origami ribbon bow triangles on top
           poly(c, [[0, -s*0.34], [-s*0.44, -s*0.74], [-s*0.12, -s*0.78]], '#ffe588', crease, lw);
           poly(c, [[0, -s*0.34], [ s*0.44, -s*0.74], [ s*0.12, -s*0.78]], '#f0c042', crease, lw);
+        } else if (stickerId === 'shooting_star') {
+          // Crown-Jewel Origami Shooting Star: 5-ribbon cosmic aurora comet tail + double-layered 8-point faceted starburst
+          // 5 fanned origami aurora tail ribbons (indigo -> sapphire -> aurora violet -> iridescent cyan -> champagne gold)
+          poly(c, [[-s*0.14, -s*0.30], [-s*0.92, -s*0.02], [-s*0.80, s*0.18], [s*0.02, -s*0.10]], '#3f5fd8', crease, lw);
+          poly(c, [[-s*0.08, -s*0.14], [-s*0.98, s*0.26], [-s*0.76, s*0.44], [s*0.08, s*0.04]], '#66b2ff', crease, lw);
+          poly(c, [[-s*0.02, -s*0.02], [-s*0.94, s*0.54], [-s*0.66, s*0.68], [s*0.14, s*0.14]], '#c87cff', crease, lw);
+          poly(c, [[ s*0.04,  s*0.08], [-s*0.76, s*0.78], [-s*0.48, s*0.84], [s*0.22, s*0.24]], '#7ef2ff', crease, lw);
+          poly(c, [[ s*0.10,  s*0.16], [-s*0.54, s*0.88], [-s*0.28, s*0.84], [s*0.30, s*0.30]], '#ffe078', crease, lw);
+
+          // Radiant 8-point double-layered faceted origami star head (outer cosmic gold/rose + inner white-gold diamond)
+          const sx = s * 0.26, sy = -s * 0.24;
+          const rDiag = s * 0.50, rDiagIn = s * 0.20;
+          for (let i = 0; i < 4; i++) {
+            const a0 = Math.PI / 4 + (i * Math.PI) / 2;
+            const aL = a0 - Math.PI / 4;
+            const aR = a0 + Math.PI / 4;
+            const tip = [sx + Math.cos(a0) * rDiag, sy + Math.sin(a0) * rDiag];
+            const inL = [sx + Math.cos(aL) * rDiagIn, sy + Math.sin(aL) * rDiagIn];
+            const inR = [sx + Math.cos(aR) * rDiagIn, sy + Math.sin(aR) * rDiagIn];
+            poly(c, [[sx, sy], inL, tip], '#ffd0f0', crease, lw * 0.75);
+            poly(c, [[sx, sy], tip, inR], '#9be6ff', crease, lw * 0.75);
+          }
+          const rMain = s * 0.72, rMainIn = s * 0.24;
+          for (let i = 0; i < 4; i++) {
+            const a0 = -Math.PI / 2 + (i * Math.PI) / 2;
+            const aL = a0 - Math.PI / 4;
+            const aR = a0 + Math.PI / 4;
+            const tip = [sx + Math.cos(a0) * rMain, sy + Math.sin(a0) * rMain];
+            const inL = [sx + Math.cos(aL) * rMainIn, sy + Math.sin(aL) * rMainIn];
+            const inR = [sx + Math.cos(aR) * rMainIn, sy + Math.sin(aR) * rMainIn];
+            poly(c, [[sx, sy], inL, tip], '#fff7c4', crease, lw * 0.85);
+            poly(c, [[sx, sy], tip, inR], '#f5be3e', crease, lw * 0.85);
+          }
+          // Luminous pearl-gold center jewel diamond
+          poly(c, [[sx, sy - s*0.22], [sx + s*0.18, sy], [sx, sy + s*0.22], [sx - s*0.18, sy]], '#ffffff', crease, lw * 0.7);
+          // Surrounding starlight sparkles & tiny golden prism diamonds
+          drawSparkleStar(c, -s * 0.44, -s * 0.58, s * 0.22, '#fff5ba');
+          drawSparkleStar(c, s * 0.76, s * 0.42, s * 0.19, '#9ce8ff');
+          drawSparkleStar(c, -s * 0.18, s * 0.52, s * 0.15, '#ffb8ec');
+          drawSparkleStar(c, s * 0.78, -s * 0.62, s * 0.14, '#ffffff');
         }
       }
 
@@ -13711,6 +14185,15 @@
           streak.addColorStop(0.58, 'rgba(255,255,255,0)');
           ac.fillStyle = streak;
           ac.fillRect(0, 0, bufDim, bufDim);
+          // Crown-jewel double-crossed cosmic starlight prism flash for shooting_star!
+          if (stickerId === 'shooting_star') {
+            const streak2 = ac.createLinearGradient(half + s, half - s * 0.8, half - s * 0.6, half + s);
+            streak2.addColorStop(0.32, 'rgba(255,244,180,0)');
+            streak2.addColorStop(0.48, 'rgba(255,248,200,0.78)');
+            streak2.addColorStop(0.64, 'rgba(130,235,255,0)');
+            ac.fillStyle = streak2;
+            ac.fillRect(0, 0, bufDim, bufDim);
+          }
           ac.restore();
         }
 
@@ -13917,9 +14400,18 @@
       const ZEN_RARE4_FRAME = {
         id: 'celestial_najeon', label: { ko: '✧ 나전칠기', en: '✧ Najeon Pearl', ja: '✧ 螺鈿漆器', zh: '✧ 螺钿漆器' }
       };
+      const ZEN_METEOR_FRAME = {
+        id: 'starry_night', label: { ko: '🌠 밤하늘', en: '🌠 Starry Night', ja: '🌠 星空', zh: '🌠 星空夜色' }
+      };
+      const ZEN_CLASSIC_FRAME = {
+        id: 'classic', label: { ko: '클래식', en: 'Classic', ja: 'クラシック', zh: '经典' }
+      };
 
       function getPolaroidRareCount(stickers) {
-        return (stickers || []).filter(st => st && st.rare).length;
+        return (stickers || []).filter(st => st && st.rare && !st.isMeteor).length;
+      }
+      function hasPolaroidMeteorSticker(stickers) {
+        return (stickers || []).some(st => st && (st.id === 'shooting_star' || st.isMeteor));
       }
 
       function buildPolaroidFramePreviewSvg(frameId) {
@@ -14019,6 +14511,78 @@
             </g>
           </svg>`;
         }
+        if (frameId === 'starry_night') {
+          return `<svg viewBox="0 0 340 415" preserveAspectRatio="none" class="w-full h-full">
+            <defs>
+              <linearGradient id="starryStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#9cf2ff"/>
+                <stop offset="25%" stop-color="#ffe79e"/>
+                <stop offset="52%" stop-color="#f2b8ff"/>
+                <stop offset="78%" stop-color="#ffe394"/>
+                <stop offset="100%" stop-color="#88c8ff"/>
+              </linearGradient>
+              <linearGradient id="starryAuroraSvg" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="rgba(120,234,255,0)"/>
+                <stop offset="30%" stop-color="rgba(126,232,255,0.28)"/>
+                <stop offset="55%" stop-color="rgba(218,144,255,0.26)"/>
+                <stop offset="80%" stop-color="rgba(255,226,138,0.24)"/>
+                <stop offset="100%" stop-color="rgba(255,226,138,0)"/>
+              </linearGradient>
+              <linearGradient id="meteorTrailSvg" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="rgba(148,210,255,0)"/>
+                <stop offset="55%" stop-color="rgba(196,178,255,0.62)"/>
+                <stop offset="85%" stop-color="#ffeaa0"/>
+                <stop offset="100%" stop-color="#ffffff"/>
+              </linearGradient>
+            </defs>
+            <!-- Triple Ornate Celestial Border + Stardust Dotted Filigree -->
+            <rect x="4.5" y="4.5" width="331" height="406" rx="11" fill="none" stroke="url(#starryStroke)" stroke-width="1.8" opacity="0.95"/>
+            <rect x="9" y="9" width="322" height="397" rx="8.5" fill="none" stroke="rgba(255,232,162,0.58)" stroke-width="0.7" stroke-dasharray="2.4 2.4"/>
+            <rect x="12.5" y="12.5" width="315" height="390" rx="6.5" fill="none" stroke="url(#starryStroke)" stroke-width="0.65" opacity="0.55"/>
+            <!-- 4 Ornate Celestial Corner Compass-Star Medallions -->
+            <g fill="none" stroke="url(#starryStroke)" stroke-width="1.25" opacity="0.95">
+              <path d="M16 36 V16 H36 M20 28 V20 H28"/>
+              <path d="M324 36 V16 H304 M320 28 V20 H312"/>
+              <path d="M16 379 V399 H36 M20 387 V395 H28"/>
+              <path d="M324 379 V399 H304 M320 387 V395 H312"/>
+            </g>
+            <g fill="#fff0b8" opacity="0.95">
+              <path d="M24 18 L25.5 22.5 L30 24 L25.5 25.5 L24 30 L22.5 25.5 L18 24 L22.5 22.5 Z"/>
+              <path d="M316 18 L317.5 22.5 L322 24 L317.5 25.5 L316 30 L314.5 25.5 L310 24 L314.5 22.5 Z"/>
+              <path d="M24 385 L25.5 389.5 L30 391 L25.5 392.5 L24 397 L22.5 392.5 L18 391 L22.5 389.5 Z"/>
+              <path d="M316 385 L317.5 389.5 L322 391 L317.5 392.5 L316 397 L314.5 392.5 L310 391 L314.5 389.5 Z"/>
+            </g>
+            <!-- Milky Way Aurora Ribbon in Chin -->
+            <path d="M14 356 Q96 336 170 352 T326 346" fill="none" stroke="url(#starryAuroraSvg)" stroke-width="10" stroke-linecap="round"/>
+            <!-- Twin Golden-Silver Constellations -->
+            <g stroke="rgba(210,226,255,0.46)" stroke-width="0.8" fill="none">
+              <path d="M24 348 L48 338 L74 352 L100 342 L118 358"/>
+              <path d="M222 356 L246 340 L272 350 L296 338 L318 350"/>
+            </g>
+            <!-- Triple Sweeping Shooting Star Shower Arcs -->
+            <path d="M72 394 Q168 372 262 336" fill="none" stroke="url(#meteorTrailSvg)" stroke-width="1.9" stroke-linecap="round"/>
+            <path d="M118 400 Q192 384 248 360" fill="none" stroke="url(#meteorTrailSvg)" stroke-width="1.2" stroke-linecap="round" opacity="0.82"/>
+            <path d="M44 16 Q114 8 186 15" fill="none" stroke="url(#meteorTrailSvg)" stroke-width="1.1" stroke-linecap="round" opacity="0.72"/>
+            <!-- Radiant 4-Point Starburst Heads -->
+            <path d="M262 329 L263.8 334.2 L269 336 L263.8 337.8 L262 343 L260.2 337.8 L255 336 L260.2 334.2 Z" fill="#fff9d6"/>
+            <path d="M248 355.5 L249.2 358.8 L252.5 360 L249.2 361.2 L248 364.5 L246.8 361.2 L243.5 360 L246.8 358.8 Z" fill="#bce8ff"/>
+            <!-- Ornate Gilded Crescent Moon & Halo -->
+            <circle cx="170" cy="393" r="10.5" fill="none" stroke="rgba(255,232,162,0.36)" stroke-width="0.8"/>
+            <path d="M168.5 386.5 a6.8 6.8 0 1 0 6.2 9.5 a5.2 5.2 0 1 1 -6.2 -9.5 z" fill="#ffebaa" opacity="0.95"/>
+            <!-- Dense Multi-Color Twinkling Starfield -->
+            <g opacity="0.92">
+              <circle cx="24" cy="348" r="1.5" fill="#fff5cc"/><circle cx="48" cy="338" r="1.3" fill="#a8ecff"/>
+              <circle cx="74" cy="352" r="1.6" fill="#ffd2f8"/><circle cx="100" cy="342" r="1.3" fill="#ffffff"/>
+              <circle cx="118" cy="358" r="1.2" fill="#ffe699"/><circle cx="222" cy="356" r="1.2" fill="#a8ecff"/>
+              <circle cx="246" cy="340" r="1.5" fill="#fff5cc"/><circle cx="272" cy="350" r="1.6" fill="#ffd2f8"/>
+              <circle cx="296" cy="338" r="1.4" fill="#ffffff"/><circle cx="318" cy="350" r="1.3" fill="#ffe699"/>
+              <circle cx="42" cy="376" r="1.1" fill="#a8ecff"/><circle cx="302" cy="374" r="1.2" fill="#fff5cc"/>
+              <circle cx="144" cy="393" r="1.3" fill="#ffe699"/><circle cx="196" cy="393" r="1.3" fill="#ffe699"/>
+              <circle cx="132" cy="393" r="0.8" fill="#a8ecff"/><circle cx="208" cy="393" r="0.8" fill="#ffd2f8"/>
+              <circle cx="186" cy="15" r="1.4" fill="#fff8d6"/><circle cx="96" cy="12" r="1.0" fill="#a8ecff"/>
+            </g>
+          </svg>`;
+        }
         return '';
       }
 
@@ -14030,10 +14594,12 @@
         if (frameEl) frameEl.setAttribute('data-frame', _activePolaroidFrame);
         if (artEl) artEl.innerHTML = buildPolaroidFramePreviewSvg(_activePolaroidFrame);
         if (hankoEl) {
-          const showSeal = (_activePolaroidFrame === 'imperial_gold' || _activePolaroidFrame === 'celestial_najeon');
+          const showSeal = (_activePolaroidFrame === 'imperial_gold' || _activePolaroidFrame === 'celestial_najeon' || _activePolaroidFrame === 'starry_night');
           hankoEl.classList.toggle('hidden', !showSeal);
-          hankoEl.textContent = _activePolaroidFrame === 'celestial_najeon' ? '極' : '禅';
-          hankoEl.style.borderRadius = _activePolaroidFrame === 'celestial_najeon' ? '9999px' : '2px';
+          hankoEl.textContent = _activePolaroidFrame === 'starry_night' ? '星' : _activePolaroidFrame === 'celestial_najeon' ? '極' : '禅';
+          hankoEl.style.borderRadius = (_activePolaroidFrame === 'celestial_najeon' || _activePolaroidFrame === 'starry_night') ? '9999px' : '2px';
+          hankoEl.style.background = _activePolaroidFrame === 'starry_night' ? '#1c2b5c' : '';
+          hankoEl.style.borderColor = _activePolaroidFrame === 'starry_night' ? 'rgba(246, 224, 152, 0.78)' : '';
         }
         const picker = document.getElementById('polaroidFramePicker');
         if (picker) {
@@ -14043,26 +14609,33 @@
         }
       }
 
-      function renderPolaroidFramePicker(rareCount) {
+      function renderPolaroidFramePicker(rareCount, hasMeteor = false) {
         const picker = document.getElementById('polaroidFramePicker');
         if (!picker) return;
-        if (rareCount < 2) {
+        if (rareCount < 2 && !hasMeteor) {
           picker.classList.add('hidden');
           picker.innerHTML = '';
           applyPolaroidFrameTheme('classic');
           return;
         }
         const lang = state.lang || 'ko';
-        const opts = rareCount >= 4
+        let opts = rareCount >= 4
           ? [ZEN_RARE4_FRAME, ZEN_RARE3_FRAME, ...ZEN_RARE2_FRAMES]
           : rareCount >= 3
             ? [ZEN_RARE3_FRAME, ...ZEN_RARE2_FRAMES]
-            : [...ZEN_RARE2_FRAMES];
-        const defaultId = rareCount >= 4
-          ? 'celestial_najeon'
-          : rareCount >= 3
-            ? 'imperial_gold'
-            : (state.gardenStyle === 'korea' ? 'bamboo_celadon' : state.gardenStyle === 'china' ? 'washi_kintsugi' : 'kare_sand');
+            : rareCount >= 2
+              ? [...ZEN_RARE2_FRAMES]
+              : [ZEN_CLASSIC_FRAME];
+        if (hasMeteor) {
+          opts = [ZEN_METEOR_FRAME, ...opts];
+        }
+        const defaultId = hasMeteor
+          ? 'starry_night'
+          : rareCount >= 4
+            ? 'celestial_najeon'
+            : rareCount >= 3
+              ? 'imperial_gold'
+              : (state.gardenStyle === 'korea' ? 'bamboo_celadon' : state.gardenStyle === 'china' ? 'washi_kintsugi' : 'kare_sand');
         picker.innerHTML = '';
         opts.forEach(opt => {
           const btn = document.createElement('button');
@@ -14072,7 +14645,8 @@
           btn.textContent = (opt.label && opt.label[lang]) || opt.label.ko;
           btn.addEventListener('click', () => {
             applyPolaroidFrameTheme(opt.id);
-            audio.playChime(opt.id === 'celestial_najeon' ? 3 : opt.id === 'imperial_gold' ? 2 : 1, 0.42);
+            if (opt.id === 'starry_night') audio.playMeteorChime(0);
+            else audio.playChime(opt.id === 'celestial_najeon' ? 3 : opt.id === 'imperial_gold' ? 2 : 1, 0.42);
           });
           picker.appendChild(btn);
         });
@@ -14085,6 +14659,7 @@
         const frameId = _activePolaroidFrame || 'classic';
         const isImperial = frameId === 'imperial_gold';
         const isNajeon = frameId === 'celestial_najeon';
+        const isStarry = frameId === 'starry_night';
         const W = 1080;
         const H = 1320;
         const SCALE = 2; // Crisp 2160x2640 HD Polaroid PNG export
@@ -14401,6 +14976,170 @@
             }
           }
           c.restore();
+        } else if (isStarry) {
+          // Crown-Jewel Night Shooting Star Edition: Ultra-Ornate Cosmic Aurora Starry Night Polaroid
+          const bg = c.createLinearGradient(0, 0, W, H);
+          bg.addColorStop(0, '#050817');
+          bg.addColorStop(0.36, '#0d1435');
+          bg.addColorStop(0.68, '#1a1746');
+          bg.addColorStop(1, '#070b1f');
+          c.fillStyle = bg;
+          c.fillRect(0, 0, W, H);
+
+          // 3 Layered Milky Way Aurora Nebulae (cyan, aurora violet-rose, champagne gold)
+          const neb1 = c.createRadialGradient(W * 0.18, H * 0.12, 18, W * 0.18, H * 0.12, 480);
+          neb1.addColorStop(0, 'rgba(112, 224, 255, 0.24)');
+          neb1.addColorStop(0.5, 'rgba(130, 152, 255, 0.09)');
+          neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          c.fillStyle = neb1;
+          c.fillRect(0, 0, W, H);
+
+          const neb2 = c.createRadialGradient(W * 0.84, H * 0.26, 16, W * 0.84, H * 0.26, 500);
+          neb2.addColorStop(0, 'rgba(218, 136, 255, 0.22)');
+          neb2.addColorStop(0.52, 'rgba(128, 174, 255, 0.08)');
+          neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          c.fillStyle = neb2;
+          c.fillRect(0, 0, W, H);
+
+          const neb3 = c.createRadialGradient(W * 0.52, H * 0.90, 16, W * 0.52, H * 0.90, 520);
+          neb3.addColorStop(0, 'rgba(255, 220, 128, 0.22)');
+          neb3.addColorStop(0.48, 'rgba(180, 134, 255, 0.10)');
+          neb3.addColorStop(1, 'rgba(0, 0, 0, 0)');
+          c.fillStyle = neb3;
+          c.fillRect(0, 0, W, H);
+
+          // Triple Prismatic Aurora-Gold Celestial Frame + Dotted Stardust Filigree
+          const starBorder = c.createLinearGradient(0, 0, W, H);
+          starBorder.addColorStop(0.0, '#9cf2ff');
+          starBorder.addColorStop(0.25, '#ffe79e');
+          starBorder.addColorStop(0.52, '#f2b8ff');
+          starBorder.addColorStop(0.78, '#ffe394');
+          starBorder.addColorStop(1.0, '#88c8ff');
+          c.strokeStyle = starBorder;
+          c.lineWidth = 5.4;
+          c.strokeRect(14, 14, W - 28, H - 28);
+          c.save();
+          c.strokeStyle = 'rgba(255, 232, 162, 0.62)';
+          c.lineWidth = 2.0;
+          c.setLineDash([7, 7]);
+          c.strokeRect(28, 28, W - 56, H - 56);
+          c.setLineDash([]);
+          c.strokeStyle = starBorder;
+          c.globalAlpha = 0.58;
+          c.lineWidth = 1.8;
+          c.strokeRect(38, 38, W - 76, H - 76);
+          c.restore();
+
+          // 4 Ornate Celestial Corner Compass-Star Medallions & Filigree Brackets
+          c.save();
+          c.strokeStyle = starBorder;
+          c.lineWidth = 3.8;
+          const drawStarCorner = (cx, cy, dx, dy) => {
+            c.beginPath();
+            c.moveTo(cx, cy + dy * 64);
+            c.lineTo(cx, cy);
+            c.lineTo(cx + dx * 64, cy);
+            c.moveTo(cx + dx * 14, cy + dy * 42);
+            c.lineTo(cx + dx * 14, cy + dy * 14);
+            c.lineTo(cx + dx * 42, cy + dy * 14);
+            c.stroke();
+            drawSparkleStar(c, cx + dx * 28, cy + dy * 28, 16, '#fff2b8');
+          };
+          drawStarCorner(46, 46, 1, 1);
+          drawStarCorner(W - 46, 46, -1, 1);
+          drawStarCorner(46, H - 46, 1, -1);
+          drawStarCorner(W - 46, H - 46, -1, -1);
+
+          // Milky Way aurora ribbon sweeping across bottom chin
+          const aurRibbon = c.createLinearGradient(60, chinTop + 120, W - 60, chinTop + 120);
+          aurRibbon.addColorStop(0, 'rgba(120,234,255,0)');
+          aurRibbon.addColorStop(0.28, 'rgba(126,232,255,0.18)');
+          aurRibbon.addColorStop(0.55, 'rgba(218,144,255,0.18)');
+          aurRibbon.addColorStop(0.80, 'rgba(255,226,138,0.16)');
+          aurRibbon.addColorStop(1, 'rgba(255,226,138,0)');
+          c.strokeStyle = aurRibbon;
+          c.lineWidth = 36;
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(68, chinTop + 128);
+          c.bezierCurveTo(320, chinTop + 56, 740, chinTop + 178, W - 68, chinTop + 96);
+          c.stroke();
+
+          // Twin Golden-Silver Constellations with Ringed Star Nodes
+          c.strokeStyle = 'rgba(214, 230, 255, 0.44)';
+          c.lineWidth = 2.2;
+          const leftConst = [[76, chinTop + 98], [154, chinTop + 66], [236, chinTop + 114], [318, chinTop + 80], [374, chinTop + 132]];
+          const rightConst = [[706, chinTop + 128], [782, chinTop + 74], [864, chinTop + 108], [940, chinTop + 68], [1008, chinTop + 106]];
+          [leftConst, rightConst].forEach(pts => {
+            c.beginPath();
+            pts.forEach((p, idx) => (idx === 0 ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1])));
+            c.stroke();
+            pts.forEach((p, idx) => {
+              drawSparkleStar(c, p[0], p[1], idx % 2 === 0 ? 8.5 : 6.5, idx % 2 === 0 ? '#fff5c8' : '#b4ecff');
+            });
+          });
+
+          // Triple Sweeping Shooting Star Shower Arcs (chin + upper border)
+          const drawMeteorArc = (x0, y0, cx, cy, x1, y1, lw, starR, headCol) => {
+            const mg = c.createLinearGradient(x0, y0, x1, y1);
+            mg.addColorStop(0, 'rgba(148, 210, 255, 0)');
+            mg.addColorStop(0.55, 'rgba(204, 174, 255, 0.62)');
+            mg.addColorStop(0.86, '#ffeaa0');
+            mg.addColorStop(1, '#ffffff');
+            c.strokeStyle = mg;
+            c.lineWidth = lw;
+            c.lineCap = 'round';
+            c.beginPath();
+            c.moveTo(x0, y0);
+            c.quadraticCurveTo(cx, cy, x1, y1);
+            c.stroke();
+            drawSparkleStar(c, x1, y1, starR, headCol);
+            drawSparkleStar(c, x1, y1, starR * 0.55, '#ffffff');
+          };
+          drawMeteorArc(226, H - 64, 534, H - 146, 834, chinTop + 62, 5.4, 21, '#fff6c2');
+          drawMeteorArc(374, H - 46, 610, H - 96, 788, chinTop + 136, 3.4, 14, '#bceeff');
+          drawMeteorArc(168, 44, 396, 22, 622, 42, 3.0, 11, '#ffeaa4');
+
+          // Ornate Gilded Crescent Moon + Luminous Halo at Bottom Center
+          c.strokeStyle = 'rgba(255, 232, 162, 0.42)';
+          c.lineWidth = 2.0;
+          c.beginPath();
+          c.arc(W / 2, H - 58, 26, 0, Math.PI * 2);
+          c.stroke();
+          c.fillStyle = '#ffebaa';
+          c.beginPath();
+          c.arc(W / 2, H - 58, 16, 0, Math.PI * 2);
+          c.fill();
+          c.fillStyle = '#0f1636';
+          c.beginPath();
+          c.arc(W / 2 + 7, H - 62, 14, 0, Math.PI * 2);
+          c.fill();
+          drawSparkleStar(c, W / 2 - 44, H - 58, 7, '#ffe89e');
+          drawSparkleStar(c, W / 2 + 44, H - 58, 7, '#ffe89e');
+
+          // 110+ Multi-Color Twinkling Stars & Diamond Sparkles across frame & chin
+          const starCols = ['#ffffff', '#a8ecff', '#ffe89e', '#f4b8ff', '#dceaff'];
+          for (let i = 0; i < 110; i++) {
+            const gx = ((i * 227 + 53) % (W - 88)) + 44;
+            const gy = i < 76
+              ? (chinTop + 16 + ((i * 73) % (H - chinTop - 48)))
+              : i < 96
+                ? (18 + ((i * 41) % 38))
+                : (80 + ((i * 193) % (photoSize - 40)));
+            const isSide = i >= 96;
+            const sx = isSide ? (i % 2 === 0 ? 22 + (i % 24) : W - 22 - (i % 24)) : gx;
+            const gr = 1.6 + (i % 4) * 0.9;
+            c.globalAlpha = 0.36 + (i % 5) * 0.14;
+            c.fillStyle = starCols[i % starCols.length];
+            if (i % 5 === 0) {
+              drawSparkleStar(c, sx, gy, gr * 2.8, starCols[i % starCols.length]);
+            } else {
+              c.beginPath();
+              c.arc(sx, gy, gr, 0, Math.PI * 2);
+              c.fill();
+            }
+          }
+          c.restore();
         } else {
           // Classic crisp warm-white matte digital Polaroid paper
           c.fillStyle = '#faf9f5';
@@ -14429,7 +15168,23 @@
         c.restore();
 
         // Inner frame line around the photo window (matching rounded corners)
-        if (isNajeon) {
+        if (isStarry) {
+          const innerStar = c.createLinearGradient(pad, pad, pad + photoSize, pad + photoSize);
+          innerStar.addColorStop(0.0, '#9cf2ff');
+          innerStar.addColorStop(0.32, '#ffe89e');
+          innerStar.addColorStop(0.66, '#f4b8ff');
+          innerStar.addColorStop(1.0, '#ffe494');
+          c.strokeStyle = innerStar;
+          c.lineWidth = 4.6;
+          roundedRectPath(c, pad - 2, pad - 2, photoSize + 4, photoSize + 4, photoR + 2);
+          c.stroke();
+          c.save();
+          c.strokeStyle = 'rgba(156, 232, 255, 0.36)';
+          c.lineWidth = 2.0;
+          roundedRectPath(c, pad - 8, pad - 8, photoSize + 16, photoSize + 16, photoR + 6);
+          c.stroke();
+          c.restore();
+        } else if (isNajeon) {
           const innerPearl = c.createLinearGradient(pad, pad, pad + photoSize, pad + photoSize);
           innerPearl.addColorStop(0, '#9cf0e6');
           innerPearl.addColorStop(0.35, '#f5c6e4');
@@ -14474,7 +15229,7 @@
             fontSize -= 2;
             c.font = `500 ${fontSize}px "Noto Serif KR", Georgia, serif`;
           }
-          c.fillStyle = isNajeon ? '#f6efe0' : isImperial ? '#f5e6ba' : frameId === 'bamboo_celadon' ? '#223128' : '#23262b';
+          c.fillStyle = isStarry ? '#f4f7ff' : isNajeon ? '#f6efe0' : isImperial ? '#f5e6ba' : frameId === 'bamboo_celadon' ? '#223128' : '#23262b';
           c.textAlign = 'center';
           c.textBaseline = 'middle';
           c.fillText(caption, W / 2, chinTop + 128);
@@ -14514,7 +15269,9 @@
           c.textAlign = prevAlign;
         };
 
-        const footerCol = isNajeon
+        const footerCol = isStarry
+          ? 'rgba(206, 224, 255, 0.94)'
+          : isNajeon
           ? 'rgba(216, 236, 234, 0.94)'
           : isImperial
           ? 'rgba(224, 194, 122, 0.92)'
@@ -14532,7 +15289,25 @@
         c.textBaseline = 'bottom';
         _drawTracked('ZEN', pad + 6, H - 46, 22 * 0.22);
 
-        if (isNajeon) {
+        if (isStarry) {
+          c.save();
+          const cx = pad + 96, cy = H - 58, sr = 14.5;
+          c.fillStyle = '#1c2b5c';
+          c.beginPath();
+          c.arc(cx, cy, sr, 0, Math.PI * 2);
+          c.fill();
+          c.strokeStyle = 'rgba(246, 224, 152, 0.82)';
+          c.lineWidth = 1.8;
+          c.beginPath();
+          c.arc(cx, cy, sr - 1, 0, Math.PI * 2);
+          c.stroke();
+          c.fillStyle = '#fff3c4';
+          c.font = '700 15px "Noto Serif KR", Georgia, serif';
+          c.textAlign = 'center';
+          c.textBaseline = 'middle';
+          c.fillText('星', cx, cy + 1);
+          c.restore();
+        } else if (isNajeon) {
           c.save();
           const cx = pad + 96, cy = H - 58, sr = 14.5;
           c.fillStyle = '#b53226';
@@ -14612,7 +15387,10 @@
             const gx = (50 + nx * 38).toFixed(1);
             const gy = (50 + ny * 38).toFixed(1);
             const fId = card.getAttribute('data-frame') || 'classic';
-            if (fId === 'celestial_najeon') {
+            if (fId === 'starry_night') {
+              sheen.style.background = `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,244,186,0.44), rgba(146,232,255,0.28) 28%, rgba(224,146,255,0.20) 52%, rgba(255,255,255,0) 76%)`;
+              sheen.style.opacity = '1';
+            } else if (fId === 'celestial_najeon') {
               sheen.style.background = `radial-gradient(circle at ${gx}% ${gy}%, rgba(164,248,238,0.34), rgba(244,196,232,0.18) 38%, rgba(255,255,255,0) 72%)`;
               sheen.style.opacity = '1';
             } else if (fId === 'imperial_gold') {
@@ -14655,7 +15433,7 @@
         _capturedPolaroidStickers = detectPolaroidStickers();
         _capturedSquareCanvas = captureSquareGardenFrame();
         renderPolaroidStickerBarPreview(_capturedPolaroidStickers);
-        renderPolaroidFramePicker(getPolaroidRareCount(_capturedPolaroidStickers));
+        renderPolaroidFramePicker(getPolaroidRareCount(_capturedPolaroidStickers), hasPolaroidMeteorSticker(_capturedPolaroidStickers));
         const dateStr = formatDigitalDate();
         if (polaroidDateStamp) polaroidDateStamp.textContent = dateStr;
         if (sharePreviewImg && _capturedSquareCanvas) {
