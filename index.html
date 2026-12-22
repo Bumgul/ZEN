@@ -756,6 +756,13 @@
           </svg>
           <span id="lblSmoothTool">평탄화</span>
         </button>
+
+        <button id="btnWideSmoothTool" type="button" data-tool="smooth_wide" title="탭: 넓은 평탄화 · 꾹 누르기: 전체 평탄화" class="hidden main-tool tool-btn h-11 px-3 sm:px-3.5 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1.5 17.5h21M2.5 13.5h19l-1.8-6H4.3l-1.8 6zM9 7.5v6M15 7.5v6" />
+          </svg>
+          <span id="lblWideSmoothTool">넓은 평탄화</span>
+        </button>
       </div>
 
       <!-- Objects Panel -->
@@ -781,7 +788,7 @@
 
       <!-- Always-accessible Undo & Reset -->
       <div class="flex items-center gap-1 pl-1.5 border-l border-current/15 shrink-0">
-        <button id="btnUndo" type="button" class="tool-btn relative overflow-hidden select-none h-11 w-10 rounded-xl flex items-center justify-center opacity-85 hover:opacity-100" title="되돌리기 (5초 누르면 전체 초기화)" style="-webkit-touch-callout:none;touch-action:manipulation;">
+        <button id="btnUndo" type="button" class="tool-btn relative overflow-hidden select-none h-11 w-10 rounded-xl flex items-center justify-center opacity-85 hover:opacity-100" title="되돌리기 (3초 누르면 전체 초기화)" style="-webkit-touch-callout:none;touch-action:manipulation;">
           <svg id="undoHoldRing" class="pointer-events-none absolute inset-0 w-full h-full -rotate-90 opacity-0 transition-opacity duration-150" viewBox="0 0 36 36" aria-hidden="true">
             <circle cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" stroke-opacity="0.18" stroke-width="2.2" />
             <circle id="undoHoldProgress" cx="18" cy="18" r="14.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="91.1" stroke-dashoffset="91.1" />
@@ -998,7 +1005,9 @@
 
       // --- State ---
       const state = {
-        tool: 'rake',         // 'rake' | 'stylus' | 'smooth' | 'place'
+        tool: 'rake',         // 'rake' | 'stylus' | 'smooth' | 'smooth_wide' | 'place'
+        smoothUseSec: 0,
+        wideSmoothUnlocked: false,
         lastSandTool: 'rake',
         activeTab: 'tools',   // 'tools' | 'objects'
         tines: 3,             // 3 | 5 | 7
@@ -3663,11 +3672,13 @@
         const nx = -uz;
         const nz = ux;
 
-        if (state.tool === 'smooth') {
-          const count = Math.max(4, Math.min(14, Math.ceil(len * 18)));
+        if (state.tool === 'smooth' || state.tool === 'smooth_wide') {
+          const isWide = state.tool === 'smooth_wide';
+          const count = Math.max(4, Math.min(isWide ? 18 : 14, Math.ceil(len * (isWide ? 24 : 18))));
+          const spread = isWide ? 2.15 : 1.25;
           for (let k = 0; k < count; k++) {
             const frac = Math.random();
-            const off = (Math.random() - 0.5) * 1.25;
+            const off = (Math.random() - 0.5) * spread;
             spawnRakeParticle(wx1 + dx * frac + nx * off, wz1 + dz * frac + nz * off, k === 0 && Math.random() < 0.5);
           }
         } else {
@@ -4259,14 +4270,27 @@
           rod.position.set(-0.54, 0.86, 0);
           rod.castShadow = true;
           toolCursor.add(rod);
-        } else if (state.tool === 'smooth') {
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.10, 1.68), toolWoodMat);
+        } else if (state.tool === 'smooth' || state.tool === 'smooth_wide') {
+          const isWide = state.tool === 'smooth_wide';
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(isWide ? 0.24 : 0.20, isWide ? 0.11 : 0.10, isWide ? 2.95 : 1.68), toolWoodMat);
           blade.position.y = 0.11;
           blade.castShadow = true;
           toolCursor.add(blade);
-          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 1.62, 6), toolWoodMat);
+          if (isWide) {
+            const braceL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.85), toolWoodMat);
+            braceL.position.set(-0.18, 0.20, -0.52);
+            braceL.rotation.y = 0.38;
+            braceL.castShadow = true;
+            toolCursor.add(braceL);
+            const braceR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.85), toolWoodMat);
+            braceR.position.set(-0.18, 0.20, 0.52);
+            braceR.rotation.y = -0.38;
+            braceR.castShadow = true;
+            toolCursor.add(braceR);
+          }
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, isWide ? 1.85 : 1.62, 6), toolWoodMat);
           grip.rotation.z = Math.PI / 3.4;
-          grip.position.set(-0.68, 0.64, 0);
+          grip.position.set(isWide ? -0.78 : -0.68, isWide ? 0.70 : 0.64, 0);
           grip.castShadow = true;
           toolCursor.add(grip);
         }
@@ -6785,20 +6809,29 @@
 
       let _lastToolBumpMs = 0;
       let _lastToolBumpId = null;
+      let _toolInContactItemId = null;
       let _lastStylusMoveMs = 0;
 
       function maybeTriggerToolBump(defPos, speedUnitsPerSec, xNorm = 0.5) {
-        if (!defPos || !defPos.deflected || !defPos.hitItem) return;
-        const pen = defPos.penetration || 0;
-        // Require a firm hit (enough approach speed or deep penetration), not gentle edge sliding
-        if (speedUnitsPerSec < 2.2 && pen < 0.085) return;
+        if (!defPos || !defPos.deflected || !defPos.hitItem) {
+          _toolInContactItemId = null;
+          return;
+        }
+        const hitId = defPos.hitItem.id;
+        const wasInContact = (_toolInContactItemId === hitId);
+        _toolInContactItemId = hitId;
+
+        // Strictly require a fast/firm impact speed (never trigger on slow rubbing or resting against an object)
+        const minSpeed = wasInContact ? 12.0 : 6.5;
+        if (speedUnitsPerSec < minSpeed) return;
+
         const now = performance.now();
-        const sameItem = _lastToolBumpId === defPos.hitItem.id;
-        const cooldown = sameItem ? 220 : 130;
+        const sameItem = _lastToolBumpId === hitId;
+        const cooldown = sameItem ? 380 : 180;
         if (now - _lastToolBumpMs < cooldown) return;
         _lastToolBumpMs = now;
-        _lastToolBumpId = defPos.hitItem.id;
-        const intensity = Math.max(0.35, Math.min(1.0, (speedUnitsPerSec - 1.6) / 6.5 + pen * 2.4));
+        _lastToolBumpId = hitId;
+        const intensity = Math.max(0.38, Math.min(1.0, (speedUnitsPerSec - 5.5) / 8.5));
         audio.playToolBump(defPos.hitItem.type, intensity, xNorm);
       }
 
@@ -6981,13 +7014,27 @@
         return totalRemoved * areaNorm;
       }
 
-      function applyTrowelPhysics(cx, cy, radius) {
+      function applyTrowelPhysics(cx, cy, dirX, dirY, halfBladeW = 0.86, halfThickW = 0.16) {
         const w = state.simW;
         const h = state.simH;
         const hm = state.heightMap;
-        const { sx, sy } = getSimAxisScale();
-        const rx = Math.max(2.0, radius * sx);
-        const ry = Math.max(2.0, radius * sy);
+        const invSimPerWorldX = state.worldW / Math.max(1, w - 1);
+        const invSimPerWorldY = state.worldD / Math.max(1, h - 1);
+        const simPerWorldX = (w - 1) / state.worldW;
+        const simPerWorldY = (h - 1) / state.worldD;
+
+        // Travel direction (blade thickness axis) & perpendicular blade crossbar axis
+        const dLen = Math.hypot(dirX, dirY) || 1;
+        const ux = dirX / dLen;
+        const uz = dirY / dLen;
+        const nx = -uz;
+        const nz = ux;
+
+        // Tight world-space AABB of the oriented rectangular T-blade
+        const extWX = Math.abs(ux) * halfThickW + Math.abs(nx) * halfBladeW;
+        const extWZ = Math.abs(uz) * halfThickW + Math.abs(nz) * halfBladeW;
+        const rx = extWX * simPerWorldX + 1.0;
+        const ry = extWZ * simPerWorldY + 1.0;
         const minX = Math.max(1, Math.floor(cx - rx));
         const maxX = Math.min(w - 2, Math.ceil(cx + rx));
         const minY = Math.max(1, Math.floor(cy - ry));
@@ -6995,16 +7042,27 @@
 
         for (let y = minY; y <= maxY; y++) {
           const row = y * w;
+          const dzW = (y - cy) * invSimPerWorldY;
           for (let x = minX; x <= maxX; x++) {
-            const u = Math.hypot((x - cx) / rx, (y - cy) / ry);
-            if (u < 1.0) {
-              const idx = row + x;
-              const localAvg = (hm[idx - 1] + hm[idx + 1] + hm[idx - w] + hm[idx + w]) * 0.25;
-              const radial = 1 - u;
-              const factor = radial * radial * 0.45;
-              hm[idx] = hm[idx] * (1 - factor) + (localAvg * 0.65) * factor;
-              if (state.relaxMask && radial * 0.7 > state.relaxMask[idx]) state.relaxMask[idx] = radial * 0.7;
-            }
+            const dxW = (x - cx) * invSimPerWorldX;
+            const along = Math.abs(dxW * ux + dzW * uz);
+            if (along >= halfThickW) continue;
+            const across = Math.abs(dxW * nx + dzW * nz);
+            if (across >= halfBladeW) continue;
+
+            const wpt = simToWorld(x, y);
+            if (isInsideAnyItemWorld(wpt.x, wpt.z, 0.02)) continue;
+
+            const uAlong = along / halfThickW;
+            const uAcross = across / halfBladeW;
+            const wAlong = uAlong <= 0.55 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAlong) / 0.45)));
+            const wAcross = uAcross <= 0.82 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAcross) / 0.18)));
+            const factor = 0.94 * wAlong * wAcross;
+
+            const idx = row + x;
+            const localAvg = (hm[idx - 1] + hm[idx + 1] + hm[idx - w] + hm[idx + w]) * 0.25;
+            hm[idx] = hm[idx] * (1 - factor) + (localAvg * 0.06) * factor;
+            if (state.relaxMask && factor * 0.55 > state.relaxMask[idx]) state.relaxMask[idx] = factor * 0.55;
           }
         }
         state.dirtyBox = expandBox(state.dirtyBox, minX - 2, minY - 2, maxX + 2, maxY + 2);
@@ -7018,7 +7076,7 @@
         const pushRad = isTap
           ? 2.15
           : isRake
-            ? (state.tool === 'smooth' ? 1.48 : (state.tines === 5 ? 1.28 : 1.02))
+            ? (state.tool === 'smooth_wide' ? 2.15 : state.tool === 'smooth' ? 1.48 : (state.tines === 5 ? 1.28 : 1.02))
             : 1.75;
         const maxH = isTap ? 2.4 : isRake ? 1.15 : 2.1;
         const radSq = pushRad * pushRad;
@@ -7116,7 +7174,12 @@
         // Account for outer-tine arc travel when turning so outer grooves NEVER break or gap!
         const tines = state.tines;
         const spacing = 7.8;
-        const halfSpan = state.tool === 'rake' ? ((tines - 1) * spacing) * 0.5 : 0;
+        const isSmoothTool = (state.tool === 'smooth' || state.tool === 'smooth_wide');
+        const halfSpan = state.tool === 'rake'
+          ? ((tines - 1) * spacing) * 0.5
+          : isSmoothTool
+            ? (state.tool === 'smooth_wide' ? 24.5 : 14.0)
+            : 0;
         const effectiveDist = dist + Math.abs(dYaw) * halfSpan;
         if (effectiveDist < 0.08) return;
 
@@ -7124,7 +7187,9 @@
         const worldDx = dx / Math.max(1e-4, simSx);
         const worldDy = dy / Math.max(1e-4, simSy);
         const worldDist = Math.hypot(worldDx, worldDy);
-        const stepDiv = state.tool === 'smooth' ? 1.65 : ((silent && state.batchSandUpdate) ? 0.85 : 0.62);
+        const stepDiv = isSmoothTool
+          ? ((state.autoAsmr && state.autoAnim && state.autoAnim.isErasing) ? 1.45 : 0.72)
+          : ((silent && state.batchSandUpdate) ? 0.85 : 0.62);
         const baseEffectiveDist = worldDist + Math.abs(dYaw) * halfSpan;
         const steps = Math.max(1, Math.ceil(baseEffectiveDist / stepDiv));
         const fallbackDirX = worldDist > 1e-4 ? worldDx / worldDist : Math.cos(toolCursor.rotation.y || 0);
@@ -7148,10 +7213,12 @@
           const normX = -dirY;
           const normY = dirX;
 
-          if (state.tool === 'smooth') {
+          if (state.tool === 'smooth' || state.tool === 'smooth_wide') {
             const def = deflectAroundObjects(cx, cy);
-            const smoothRad = (state.autoAsmr && state.autoAnim && state.autoAnim.isErasing) ? 26.0 : 17.5;
-            displacedTotal += applyTrowelPhysics(def.x, def.y, smoothRad);
+            const isAutoErase = !!(state.autoAsmr && state.autoAnim && state.autoAnim.isErasing);
+            const halfBladeW = isAutoErase ? 1.55 : (state.tool === 'smooth_wide' ? 1.50 : 0.86);
+            const halfThickW = isAutoErase ? 0.24 : (state.tool === 'smooth_wide' ? 0.19 : 0.16);
+            displacedTotal += applyTrowelPhysics(def.x, def.y, dirX, dirY, halfBladeW, halfThickW);
           } else if (state.tool === 'stylus') {
             const def = deflectAroundObjects(cx, cy);
             displacedTotal += applyTinePhysics(def.x, def.y, dirX, dirY, 4.4, -1.2, 0.72);
@@ -7194,7 +7261,7 @@
             const wsy = Math.max(0, Math.min(state.simH - 1, Math.round(s2.y)));
             localWet = state.wetMap[wsy * state.simW + wsx] || 0;
           }
-          audio.updateRake(Math.max(worldDist, baseEffectiveDist * 0.7), displacedTotal, xNorm, state.tool, localWet);
+          audio.updateRake(Math.max(worldDist, baseEffectiveDist * 0.7), displacedTotal, xNorm, state.tool === 'smooth_wide' ? 'smooth' : state.tool, localWet);
         }
       }
 
@@ -7397,7 +7464,7 @@
           narrowRake: '좁은 갈퀴',
           smoothTool: '평탄화',
           smoothTooltip: '탭: 평탄화 도구 · 꾹 누르기: 전체 평탄화',
-          undoTooltip: '되돌리기 (5초 누르면 전체 초기화)',
+          undoTooltip: '되돌리기 (3초 누르면 전체 초기화)',
           resetAllToast: '정원을 전체 초기화했어요',
           styles: { japan: '일본식', korea: '한국식', china: '중국식' },
           styleChangedToast: (name) => `${name} 정원으로 변경했어요`,
@@ -7428,7 +7495,7 @@
           guideNext: '다음',
           guideDone: '시작하기',
           guideSteps: [
-            { title: '모래결 그리기', body: '갈퀴로 모래 위에 나만의 무늬를 그려보세요. 평탄화를 길게 누르면 전체가 고르게 펴지고, 되돌리기를 5초간 누르면 정원이 초기화됩니다.' },
+            { title: '모래결 그리기', body: '갈퀴로 모래 위에 나만의 무늬를 그려보세요. 평탄화를 길게 누르면 전체가 고르게 펴지고, 되돌리기를 3초간 누르면 정원이 초기화됩니다.' },
             { title: '오브젝트 꾸미기', body: '아래쪽에서 돌·나무·등롱·연못을 골라 정원에 놓아보세요. 놓은 오브젝트를 눌러 회전하거나 옮길 수 있습니다.' },
             { title: '스타일 & 계절', body: '상단 메뉴에서 한·중·일 스타일과 모래, 시간·계절을 바꿔보세요. 계절에 따라 날씨도 자연스럽게 달라집니다.' },
             { title: '3D 감상 & 폴라로이드', body: '왼쪽 위 3D 아이콘으로 정원을 입체로 둘러보세요. 드래그와 두 손가락(PC 휠 클릭)으로 시점을 옮기고, 사진찍기에서 폴라로이드로 저장하거나 친구들과 나만의 정원을 공유해 보세요.' },
@@ -7442,6 +7509,8 @@
           },
           stickTool: '막대',
           stickUnlockedToast: '✨ 숨겨진 도구 "막대"(1줄 갈퀴)가 열렸어요',
+          wideSmoothTool: '넓은 평탄화',
+          wideSmoothUnlockedToast: '✨ 숨겨진 도구 "넓은 평탄화"가 열렸어요',
           shareTooltip: '정원 3D 감상 및 공유',
           shareAria: '공유하기',
           showcaseDragHint: '드래그하여 정원을 돌려보세요',
@@ -7492,7 +7561,7 @@
           narrowRake: 'Narrow Rake',
           smoothTool: 'Smooth',
           smoothTooltip: 'Tap: Smooth tool · Long press: Smooth all sand',
-          undoTooltip: 'Undo (hold 5s to reset all)',
+          undoTooltip: 'Undo (hold 3s to reset all)',
           resetAllToast: 'Garden fully reset',
           styles: { japan: 'Japanese', korea: 'Korean', china: 'Chinese' },
           styleChangedToast: (name) => `Switched to ${name} garden`,
@@ -7523,7 +7592,7 @@
           guideNext: 'Next',
           guideDone: 'Begin',
           guideSteps: [
-            { title: 'Rake the Sand', body: 'Drag with a rake to draw your own sand patterns. Hold Smooth to flatten everything, or hold Undo for 5 seconds to reset the garden.' },
+            { title: 'Rake the Sand', body: 'Drag with a rake to draw your own sand patterns. Hold Smooth to flatten everything, or hold Undo for 3 seconds to reset the garden.' },
             { title: 'Place Objects', body: 'Pick stones, trees, lanterns, or a pond from the bottom tray. Tap any placed item to rotate or move it.' },
             { title: 'Style & Seasons', body: 'Switch between Japanese, Korean, and Chinese styles, sand types, time, and seasons at the top. Weather shifts naturally with each season.' },
             { title: '3D View & Polaroid', body: 'Tap the top-left 3D cube to explore your garden in 3D. Pan with two fingers (or middle-click drag), then save a Polaroid in Photo mode or share your garden with friends.' },
@@ -7537,6 +7606,8 @@
           },
           stickTool: 'Stick',
           stickUnlockedToast: '✨ Hidden tool unlocked: Stick (1-tine rake)',
+          wideSmoothTool: 'Wide Smooth',
+          wideSmoothUnlockedToast: '✨ Hidden tool unlocked: Wide Smooth',
           shareTooltip: '3D Showcase & Share',
           shareAria: 'Share',
           showcaseDragHint: 'Drag to rotate your garden',
@@ -7587,7 +7658,7 @@
           narrowRake: '細い熊手',
           smoothTool: 'ならす',
           smoothTooltip: 'タップ：ならす道具 · 長押し：全体をならす',
-          undoTooltip: '元に戻す（5秒長押しで全リセット）',
+          undoTooltip: '元に戻す（3秒長押しで全リセット）',
           resetAllToast: '庭園をすべてリセットしました',
           styles: { japan: '日本式', korea: '韓国式', china: '中国式' },
           styleChangedToast: (name) => `${name}庭園に変更しました`,
@@ -7618,7 +7689,7 @@
           guideNext: '次へ',
           guideDone: 'はじめる',
           guideSteps: [
-            { title: '砂紋を描く', body: '熊手で砂の上に思いのままの紋様を描きましょう。ならすを長押しすると全体が平らになり、元に戻すを5秒長押しすると初期化されます。' },
+            { title: '砂紋を描く', body: '熊手で砂の上に思いのままの紋様を描きましょう。ならすを長押しすると全体が平らになり、元に戻すを3秒長押しすると初期化されます。' },
             { title: '景物を配置する', body: '下部から石・木・灯籠・池を選んで庭に置けます。置いたものをタップすると回転や移動ができます。' },
             { title: '様式と季節', body: '上部メニューから日・韓・中の様式や砂、時間・季節を切り替えられます。季節に合わせて天気も移ろいます。' },
             { title: '3D鑑賞とポラロイド', body: '左上の3Dアイコンで庭を立体的に眺められます。二本指（PCはホイール押しドラッグ）で視点を動かし、撮影モードでポラロイドを保存したり、友達と自分の庭を共有してみましょう。' },
@@ -7632,6 +7703,8 @@
           },
           stickTool: '棒',
           stickUnlockedToast: '✨ 隠しツール「棒」(1本熊手)が解放されました',
+          wideSmoothTool: '広幅ならし',
+          wideSmoothUnlockedToast: '✨ 隠しツール「広幅ならし」が解放されました',
           shareTooltip: '3D鑑賞・共有',
           shareAria: '共有する',
           showcaseDragHint: 'ドラッグして庭園を回転できます',
@@ -7682,7 +7755,7 @@
           narrowRake: '窄木耙',
           smoothTool: '抚平',
           smoothTooltip: '轻点：抚平工具 · 长按：抚平全部沙面',
-          undoTooltip: '撤销（长按5秒全部重置）',
+          undoTooltip: '撤销（长按3秒全部重置）',
           resetAllToast: '已将庭园全部重置',
           styles: { japan: '日式', korea: '韩式', china: '中式' },
           styleChangedToast: (name) => `已切换为${name}庭院`,
@@ -7713,7 +7786,7 @@
           guideNext: '下一步',
           guideDone: '开始体验',
           guideSteps: [
-            { title: '勾勒沙纹', body: '用耙子在沙面上画出专属纹路。长按平整可一键抹平沙面，长按撤销 5 秒可重置整座庭院。' },
+            { title: '勾勒沙纹', body: '用耙子在沙面上画出专属纹路。长按平整可一键抹平沙面，长按撤销 3 秒可重置整座庭院。' },
             { title: '摆放景物', body: '在下方选择石、树、石灯或水池放入庭院，轻点已摆放的景物即可旋转或移动。' },
             { title: '风格与四季', body: '在顶部菜单自由切换中、日、韩风格与沙质、时间及季节，天气也会随季节自然变化。' },
             { title: '3D 观赏与拍立得', body: '点击左上角 3D 图标即可立体游览庭院。双指拖动（电脑按住滚轮拖动）可平移视角，在拍照模式保存拍立得，或与朋友分享你的专属庭院。' },
@@ -7727,6 +7800,8 @@
           },
           stickTool: '木棒',
           stickUnlockedToast: '✨ 已解锁隐藏工具“木棒”（单齿耙）',
+          wideSmoothTool: '宽幅整平',
+          wideSmoothUnlockedToast: '✨ 已解锁隐藏工具“宽幅整平”',
           shareTooltip: '3D 欣赏与分享',
           shareAria: '分享',
           showcaseDragHint: '拖动即可自由旋转庭院',
@@ -9935,9 +10010,7 @@
           _lastStylusMoveMs = nowStylusMs;
           const rawApproach = Math.hypot(hit.pt.x - state.currentWorldPt.x, hit.pt.z - state.currentWorldPt.z);
           const defPos = deflectWorldCursor(hit.pt.x, hit.pt.z);
-          if (defPos.deflected) {
-            maybeTriggerToolBump(defPos, rawApproach / stylusDt, hit.xNorm);
-          }
+          maybeTriggerToolBump(defPos, rawApproach / stylusDt, hit.xNorm);
           const dWx = defPos.x - state.currentWorldPt.x;
           const dWz = defPos.z - state.currentWorldPt.z;
           const moveWorld = Math.hypot(dWx, dWz);
@@ -10479,9 +10552,7 @@
 
           const rawApproach = Math.hypot(nextWx - state.currentWorldPt.x, nextWz - state.currentWorldPt.z);
           const defPos = deflectWorldCursor(nextWx, nextWz);
-          if (defPos.deflected) {
-            maybeTriggerToolBump(defPos, rawApproach / Math.max(0.008, dt), state.currentXNorm);
-          }
+          maybeTriggerToolBump(defPos, rawApproach / Math.max(0.008, dt), state.currentXNorm);
           const moveWorld = Math.hypot(defPos.x - state.currentWorldPt.x, defPos.z - state.currentWorldPt.z);
 
           if (moveWorld > 0.010) {
@@ -10526,6 +10597,12 @@
             }
             if (state.hasStrokeYaw) {
               simulateStroke(state.lastSimPt, nextSim, state.currentXNorm, prevYaw, toolCursor.rotation.y);
+              if (state.tool === 'smooth' && !state.autoAsmr && !state.wideSmoothUnlocked) {
+                state.smoothUseSec = (state.smoothUseSec || 0) + dt;
+                if (state.smoothUseSec >= 10.0) {
+                  unlockWideSmoothTool();
+                }
+              }
             }
             state.lastSimPt = nextSim;
           } else {
@@ -11554,16 +11631,32 @@
       state.sameToolTapCount = 0;
       state.stickUnlocked = false;
       const btnStickTool = document.getElementById('btnStickTool');
+      const btnWideSmoothTool = document.getElementById('btnWideSmoothTool');
+
+      function unlockWideSmoothTool() {
+        if (state.wideSmoothUnlocked) return;
+        state.wideSmoothUnlocked = true;
+        if (btnWideSmoothTool) btnWideSmoothTool.classList.remove('hidden');
+        state.tool = 'smooth_wide';
+        state.lastSandTool = 'smooth_wide';
+        document.querySelectorAll('.main-tool').forEach(b => b.classList.remove('active'));
+        if (btnWideSmoothTool) btnWideSmoothTool.classList.add('active');
+        rebuildToolCursor();
+        selectItem(null);
+        audio.playChime(0, 0.72);
+        const tWide = getT();
+        showToast(tWide.wideSmoothUnlockedToast || '✨ 숨겨진 도구 "넓은 평탄화"가 열렸어요');
+      }
 
       let smoothHoldTriggered = false;
       document.querySelectorAll('.main-tool').forEach(btn => {
         btn.addEventListener('click', () => {
-          if (btn.id === 'btnSmoothTool' && smoothHoldTriggered) {
+          if ((btn.id === 'btnSmoothTool' || btn.id === 'btnWideSmoothTool') && smoothHoldTriggered) {
             smoothHoldTriggered = false;
             return;
           }
           if (state.autoAsmr) stopAutoAsmr(true);
-          if (btn.id !== 'btnStickTool' && !state.stickUnlocked) {
+          if (btn.id !== 'btnStickTool' && btn.id !== 'btnWideSmoothTool' && !state.stickUnlocked) {
             const tapKey = `${btn.dataset.tool || ''}:${btn.dataset.tines || ''}`;
             if (state.lastToolTapKey === tapKey) {
               state.sameToolTapCount = (state.sameToolTapCount || 0) + 1;
@@ -11695,7 +11788,7 @@
       const undoBtn = document.getElementById('btnUndo');
       const undoHoldRing = document.getElementById('undoHoldRing');
       const undoHoldProgress = document.getElementById('undoHoldProgress');
-      const UNDO_HOLD_MS = 5000;
+      const UNDO_HOLD_MS = 3140;
       const UNDO_RING_DELAY_MS = 320;
       const UNDO_RING_CIRC = 91.1;
       let undoHoldTimer = null;
@@ -11820,12 +11913,15 @@
         clearTimeout(smoothHoldTimer);
       };
 
-      smoothBtn.style.touchAction = 'none';
-      smoothBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-      smoothBtn.addEventListener('pointerdown', startSmoothHold);
-      smoothBtn.addEventListener('pointerup', cancelSmoothHold);
-      smoothBtn.addEventListener('pointerleave', cancelSmoothHold);
-      smoothBtn.addEventListener('pointercancel', cancelSmoothHold);
+      [smoothBtn, btnWideSmoothTool].forEach((b) => {
+        if (!b) return;
+        b.style.touchAction = 'none';
+        b.addEventListener('contextmenu', (e) => e.preventDefault());
+        b.addEventListener('pointerdown', startSmoothHold);
+        b.addEventListener('pointerup', cancelSmoothHold);
+        b.addEventListener('pointerleave', cancelSmoothHold);
+        b.addEventListener('pointercancel', cancelSmoothHold);
+      });
 
       document.getElementById('btnSound').addEventListener('click', () => {
         state.musicEnabled = !state.musicEnabled;
@@ -12790,6 +12886,7 @@
         state.draggingItem = null;
         state.targetWorldPt = null;
         state.smoothTargetPt = null;
+        _toolInContactItemId = null;
         if (typeof showcaseState !== 'undefined') {
           showcaseState.dragging = false;
           showcaseState.panning = false;
@@ -12909,6 +13006,8 @@
         setText('lblNarrowRake', t.narrowRake);
         setText('lblStickTool', t.stickTool);
         setText('lblSmoothTool', t.smoothTool);
+        setText('lblWideSmoothTool', t.wideSmoothTool);
+        setTitle('btnWideSmoothTool', t.smoothTooltip);
         setTitle('btnOpenShare', t.shareTooltip);
         setAria('btnOpenShare', t.shareAria);
         setAria('btnCloseShareShowcase', t.closeAria);
