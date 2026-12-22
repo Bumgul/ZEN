@@ -9249,15 +9249,42 @@
         dragging: false,
         lastX: 0,
         lastY: 0,
+        downX: 0,
+        downY: 0,
+        moved: false,
+        lastTapAt: 0,
+        lastTapX: 0,
+        lastTapY: 0,
+        pointers: new Map(),
+        pinchDist: 0,
         resumeAutoAt: 0,
         autoSpeed: 0.028
       };
 
+      function clampShowcaseRadius(r) {
+        return Math.max(
+          showcaseState.baseRadius * 0.50,
+          Math.min(showcaseState.baseRadius * 1.55, r)
+        );
+      }
+
       glCanvas.addEventListener('pointerdown', (e) => {
         if (showcaseState.active) {
-          showcaseState.dragging = true;
-          showcaseState.lastX = e.clientX;
-          showcaseState.lastY = e.clientY;
+          showcaseState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (showcaseState.pointers.size === 1) {
+            showcaseState.dragging = true;
+            showcaseState.lastX = e.clientX;
+            showcaseState.lastY = e.clientY;
+            showcaseState.downX = e.clientX;
+            showcaseState.downY = e.clientY;
+            showcaseState.moved = false;
+            showcaseState.pinchDist = 0;
+          } else if (showcaseState.pointers.size >= 2) {
+            showcaseState.dragging = false;
+            showcaseState.moved = true;
+            const pts = Array.from(showcaseState.pointers.values());
+            showcaseState.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+          }
           showcaseState.resumeAutoAt = performance.now() + 10000;
           try { if (glCanvas.setPointerCapture) glCanvas.setPointerCapture(e.pointerId); } catch (_) {}
           return;
@@ -9357,11 +9384,28 @@
 
       glCanvas.addEventListener('pointermove', (e) => {
         if (showcaseState.active) {
+          if (showcaseState.pointers.has(e.pointerId)) {
+            showcaseState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          }
+          if (showcaseState.pointers.size >= 2) {
+            const pts = Array.from(showcaseState.pointers.values());
+            const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            if (showcaseState.pinchDist > 4 && dist > 4) {
+              const ratio = showcaseState.pinchDist / dist;
+              showcaseState.targetRadius = clampShowcaseRadius(showcaseState.targetRadius * ratio);
+            }
+            showcaseState.pinchDist = dist;
+            showcaseState.resumeAutoAt = performance.now() + 10000;
+            return;
+          }
           if (!showcaseState.dragging) return;
           const dx = e.clientX - showcaseState.lastX;
           const dy = e.clientY - showcaseState.lastY;
           showcaseState.lastX = e.clientX;
           showcaseState.lastY = e.clientY;
+          if (!showcaseState.moved && Math.hypot(e.clientX - showcaseState.downX, e.clientY - showcaseState.downY) > 10) {
+            showcaseState.moved = true;
+          }
           showcaseState.azimuth -= dx * 0.0085;
           showcaseState.polar = Math.max(0.28, Math.min(1.38, showcaseState.polar - dy * 0.0065));
           showcaseState.resumeAutoAt = performance.now() + 10000;
@@ -9424,10 +9468,31 @@
       function endPointer(e) {
         try { if (glCanvas.hasPointerCapture && glCanvas.hasPointerCapture(e.pointerId)) glCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
         if (showcaseState.active) {
-          if (showcaseState.dragging) {
+          showcaseState.pointers.delete(e.pointerId);
+          if (showcaseState.pointers.size === 1) {
+            const rem = showcaseState.pointers.values().next().value;
+            showcaseState.lastX = rem.x;
+            showcaseState.lastY = rem.y;
+            showcaseState.dragging = true;
+            showcaseState.pinchDist = 0;
+            showcaseState.moved = true;
+          } else {
             showcaseState.dragging = false;
-            showcaseState.resumeAutoAt = performance.now() + 10000;
+            showcaseState.pinchDist = 0;
+            if (!showcaseState.moved && e.type === 'pointerup') {
+              const now = performance.now();
+              if (now - showcaseState.lastTapAt < 320 && Math.hypot(e.clientX - showcaseState.lastTapX, e.clientY - showcaseState.lastTapY) < 34) {
+                const isZoomedIn = showcaseState.targetRadius < showcaseState.baseRadius * 0.84;
+                showcaseState.targetRadius = clampShowcaseRadius(isZoomedIn ? showcaseState.baseRadius : showcaseState.baseRadius * 0.62);
+                showcaseState.lastTapAt = 0;
+              } else {
+                showcaseState.lastTapAt = now;
+                showcaseState.lastTapX = e.clientX;
+                showcaseState.lastTapY = e.clientY;
+              }
+            }
           }
+          showcaseState.resumeAutoAt = performance.now() + 10000;
           return;
         }
         if (state.draggingItem) {
@@ -9483,10 +9548,7 @@
         if (!showcaseState.active) return;
         e.preventDefault();
         const factor = e.deltaY > 0 ? 1.07 : 0.93;
-        showcaseState.targetRadius = Math.max(
-          showcaseState.baseRadius * 0.62,
-          Math.min(showcaseState.baseRadius * 1.48, showcaseState.targetRadius * factor)
-        );
+        showcaseState.targetRadius = clampShowcaseRadius(showcaseState.targetRadius * factor);
         showcaseState.resumeAutoAt = performance.now() + 10000;
       }, { passive: false });
 
@@ -12092,7 +12154,11 @@
         state.draggingItem = null;
         state.targetWorldPt = null;
         state.smoothTargetPt = null;
-        if (typeof showcaseState !== 'undefined') showcaseState.dragging = false;
+        if (typeof showcaseState !== 'undefined') {
+          showcaseState.dragging = false;
+          showcaseState.pointers.clear();
+          showcaseState.pinchDist = 0;
+        }
         if (typeof cropFrameState !== 'undefined') cropFrameState.dragging = false;
         state.lastFrameMs = 0;
         audio.stopRake();
@@ -12337,6 +12403,9 @@
         showcaseState.azimuth = 0.52;
         showcaseState.polar = 1.06;
         showcaseState.dragging = false;
+        showcaseState.pointers.clear();
+        showcaseState.pinchDist = 0;
+        showcaseState.lastTapAt = 0;
         showcaseState.resumeAutoAt = performance.now() + 200;
         showcaseState.active = true;
 
@@ -12359,6 +12428,8 @@
       function closeShareShowcase() {
         showcaseState.active = false;
         showcaseState.dragging = false;
+        showcaseState.pointers.clear();
+        showcaseState.pinchDist = 0;
         if (typeof cropFrameState !== 'undefined') cropFrameState.dragging = false;
         if (shareShowcaseOverlay) shareShowcaseOverlay.classList.add('hidden');
         if (shareSheetModal) shareSheetModal.classList.add('hidden');
