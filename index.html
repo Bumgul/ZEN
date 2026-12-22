@@ -7080,7 +7080,7 @@
         const worldDx = dx / Math.max(1e-4, simSx);
         const worldDy = dy / Math.max(1e-4, simSy);
         const worldDist = Math.hypot(worldDx, worldDy);
-        const stepDiv = (silent && state.batchSandUpdate) ? 0.80 : 0.30;
+        const stepDiv = state.tool === 'smooth' ? 1.65 : ((silent && state.batchSandUpdate) ? 0.80 : 0.55);
         const steps = Math.max(1, Math.ceil(Math.max(effectiveDist, worldDist + Math.abs(dYaw) * halfSpan) / stepDiv));
         const fallbackDirX = worldDist > 1e-4 ? worldDx / worldDist : Math.cos(toolCursor.rotation.y || 0);
         const fallbackDirY = worldDist > 1e-4 ? worldDy / worldDist : -Math.sin(toolCursor.rotation.y || 0);
@@ -7128,8 +7128,9 @@
           } else {
             relaxSand(state.dirtyBox, 1);
             syncSandMesh(state.dirtyBox);
-            state.relaxBox = expandBox(state.relaxBox, state.dirtyBox.minX, state.dirtyBox.minY, state.dirtyBox.maxX, state.dirtyBox.maxY);
-            state.relaxStepsLeft = 3;
+            state.didSyncSandThisFrame = true;
+            state.relaxBox = { minX: state.dirtyBox.minX, minY: state.dirtyBox.minY, maxX: state.dirtyBox.maxX, maxY: state.dirtyBox.maxY };
+            state.relaxStepsLeft = 2;
             state.dirtyBox = null;
           }
         }
@@ -10275,6 +10276,8 @@
                   const hm = state.heightMap;
                   for (let k = 0; k < hm.length; k++) hm[k] *= 0.12;
                   for (let ii = 0; ii < state.items.length; ii++) displaceSandForItem(state.items[ii]);
+                  state.relaxStepsLeft = 0;
+                  state.relaxBox = null;
                   syncSandMesh(null);
                   requestShadowUpdate();
                 }
@@ -10458,7 +10461,9 @@
           }
         }
 
-        if (state.relaxStepsLeft > 0 && state.relaxBox) {
+        if (state.didSyncSandThisFrame) {
+          state.didSyncSandThisFrame = false;
+        } else if (state.relaxStepsLeft > 0 && state.relaxBox) {
           relaxSand(state.relaxBox, 1);
           syncSandMesh(state.relaxBox);
           state.relaxStepsLeft--;
@@ -11441,6 +11446,7 @@
           state.sameToolTapCount = 0;
         }
         if (isObj) {
+          if (state.autoAsmr) stopAutoAsmr(true);
           state.tool = 'place';
           toolCursor.visible = false;
           showToast(getT().placeHintToast);
@@ -11462,6 +11468,7 @@
 
       document.querySelectorAll('.main-tool').forEach(btn => {
         btn.addEventListener('click', () => {
+          if (state.autoAsmr) stopAutoAsmr(true);
           if (btn.id !== 'btnStickTool' && !state.stickUnlocked) {
             const tapKey = `${btn.dataset.tool || ''}:${btn.dataset.tines || ''}`;
             if (state.lastToolTapKey === tapKey) {
@@ -12359,7 +12366,12 @@
           if (navigator.vibrate) navigator.vibrate(12);
         }, 550);
       });
-      const cancelBreathHold = () => clearTimeout(breathHoldTimer);
+      const cancelBreathHold = () => {
+        clearTimeout(breathHoldTimer);
+        if (breathHoldTriggered) {
+          setTimeout(() => { breathHoldTriggered = false; }, 120);
+        }
+      };
       breathBtn.addEventListener('pointerup', cancelBreathHold);
       breathBtn.addEventListener('pointerleave', cancelBreathHold);
       breathBtn.addEventListener('pointercancel', cancelBreathHold);
