@@ -775,8 +775,11 @@
         </button>
       </div>
 
-      <!-- Actual Digital Polaroid Print Frame -->
-      <div id="polaroidPrintFrame" data-frame="classic" class="relative w-full rounded-[14px] bg-[#faf9f5] text-[#23262b] p-3.5 pb-4 shadow-[0_24px_60px_rgba(0,0,0,0.48)] border border-black/10">
+      <!-- Actual Digital Polaroid Print Frame (Interactive 3D Tilt Stage) -->
+      <div id="polaroidTiltStage" class="w-full" style="perspective: 980px;">
+      <div id="polaroidPrintFrame" data-frame="classic" class="relative w-full rounded-[14px] bg-[#faf9f5] text-[#23262b] p-3.5 pb-4 shadow-[0_24px_60px_rgba(0,0,0,0.48)] border border-black/10 select-none" style="transform-style: preserve-3d; will-change: transform; touch-action: none;">
+        <!-- Dynamic 3D Specular Light Sheen Overlay -->
+        <div id="polaroidTiltSheen" class="pointer-events-none absolute inset-0 rounded-[14px] z-30 opacity-0 transition-opacity duration-200"></div>
         <!-- Decorative SVG Overlay for Special Rare-Sticker Frame Editions -->
         <div id="polaroidFrameArt" class="pointer-events-none absolute inset-0 rounded-[14px] overflow-hidden z-10"></div>
         <!-- Contextual Hand-Placed Stickers along the top edge -->
@@ -805,6 +808,7 @@
             <span id="polaroidDateStamp" class="font-mono text-[10px] tracking-[0.14em] tabular-nums opacity-85">2026. 12. 21</span>
           </div>
         </div>
+      </div>
       </div>
 
       <!-- Rare-Sticker Unlocked Special Polaroid Frame Picker (shown when 2+ rare stickers collected) -->
@@ -13245,6 +13249,28 @@
         c.imageSmoothingEnabled = true;
         c.imageSmoothingQuality = 'high';
 
+        const cardR = 44;  // Matches preview rounded-[14px] on 340px card
+        const photoR = 13; // Matches preview rounded-[4px] on 340px card
+        const roundedRectPath = (ctx, x, y, w, h, r) => {
+          const rr = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+          ctx.beginPath();
+          ctx.moveTo(x + rr, y);
+          ctx.lineTo(x + w - rr, y);
+          ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+          ctx.lineTo(x + w, y + h - rr);
+          ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+          ctx.lineTo(x + rr, y + h);
+          ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+          ctx.lineTo(x, y + rr);
+          ctx.quadraticCurveTo(x, y, x + rr, y);
+          ctx.closePath();
+        };
+
+        // Clip entire Polaroid card to smooth rounded corners (transparent outside)
+        c.save();
+        roundedRectPath(c, 0, 0, W, H, cardR);
+        c.clip();
+
         // 1. Frame background stock tailored to the active Polaroid edition
         if (frameId === 'washi_kintsugi') {
           const bg = c.createLinearGradient(0, 0, W, H);
@@ -13528,15 +13554,15 @@
           // Classic crisp warm-white matte digital Polaroid paper
           c.fillStyle = '#faf9f5';
           c.fillRect(0, 0, W, H);
-          c.strokeStyle = 'rgba(20, 22, 26, 0.08)';
+          c.strokeStyle = 'rgba(20, 22, 26, 0.10)';
           c.lineWidth = 4;
-          c.strokeRect(2, 2, W - 4, H - 4);
+          roundedRectPath(c, 2, 2, W - 4, H - 4, cardR - 2);
+          c.stroke();
         }
 
         // 2. Draw 1:1 garden photo inside recessed Polaroid window
         c.save();
-        c.beginPath();
-        c.rect(pad, pad, photoSize, photoSize);
+        roundedRectPath(c, pad, pad, photoSize, photoSize, photoR);
         c.clip();
         c.drawImage(photoCvs, 0, 0, photoCvs.width, photoCvs.height, pad, pad, photoSize, photoSize);
 
@@ -13551,7 +13577,7 @@
         c.fillRect(pad, pad, photoSize, photoSize);
         c.restore();
 
-        // Inner frame line around the photo window
+        // Inner frame line around the photo window (matching rounded corners)
         if (isNajeon) {
           const innerPearl = c.createLinearGradient(pad, pad, pad + photoSize, pad + photoSize);
           innerPearl.addColorStop(0, '#9cf0e6');
@@ -13560,7 +13586,8 @@
           innerPearl.addColorStop(1, '#96d6f8');
           c.strokeStyle = innerPearl;
           c.lineWidth = 4;
-          c.strokeRect(pad - 1.5, pad - 1.5, photoSize + 3, photoSize + 3);
+          roundedRectPath(c, pad - 1.5, pad - 1.5, photoSize + 3, photoSize + 3, photoR + 1.5);
+          c.stroke();
         } else if (isImperial) {
           const innerGold = c.createLinearGradient(pad, pad, pad + photoSize, pad + photoSize);
           innerGold.addColorStop(0, '#fae8a8');
@@ -13568,19 +13595,23 @@
           innerGold.addColorStop(1, '#f5de93');
           c.strokeStyle = innerGold;
           c.lineWidth = 3.5;
-          c.strokeRect(pad - 1, pad - 1, photoSize + 2, photoSize + 2);
+          roundedRectPath(c, pad - 1, pad - 1, photoSize + 2, photoSize + 2, photoR + 1);
+          c.stroke();
         } else if (frameId === 'washi_kintsugi') {
           c.strokeStyle = 'rgba(194, 152, 72, 0.42)';
           c.lineWidth = 2.4;
-          c.strokeRect(pad, pad, photoSize, photoSize);
+          roundedRectPath(c, pad, pad, photoSize, photoSize, photoR);
+          c.stroke();
         } else if (frameId === 'bamboo_celadon') {
           c.strokeStyle = 'rgba(54, 84, 66, 0.28)';
           c.lineWidth = 2.2;
-          c.strokeRect(pad, pad, photoSize, photoSize);
+          roundedRectPath(c, pad, pad, photoSize, photoSize, photoR);
+          c.stroke();
         } else {
           c.strokeStyle = 'rgba(24, 26, 30, 0.14)';
           c.lineWidth = 2;
-          c.strokeRect(pad, pad, photoSize, photoSize);
+          roundedRectPath(c, pad, pad, photoSize, photoSize, photoR);
+          c.stroke();
         }
 
         // 3. User's handwritten-style digital caption in the thick bottom chin
@@ -13706,8 +13737,68 @@
           });
         }
 
+        c.restore();
         return cvs;
       }
+
+      // Interactive 3D Tilt & Specular Sheen on the Polaroid Preview Card (PC hover/drag + Mobile touch drag)
+      (function initPolaroid3DTilt() {
+        const card = document.getElementById('polaroidPrintFrame');
+        const sheen = document.getElementById('polaroidTiltSheen');
+        if (!card) return;
+        let tiltDragging = false;
+
+        const applyTilt = (clientX, clientY) => {
+          const rect = card.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const nx = Math.max(-1, Math.min(1, ((clientX - rect.left) / rect.width - 0.5) * 2));
+          const ny = Math.max(-1, Math.min(1, ((clientY - rect.top) / rect.height - 0.5) * 2));
+          const rotY = nx * 16;
+          const rotX = -ny * 13;
+          card.style.transition = 'transform 0.08s ease-out';
+          card.style.transform = `rotateX(${rotX.toFixed(2)}deg) rotateY(${rotY.toFixed(2)}deg) scale3d(1.018, 1.018, 1.018)`;
+          if (sheen) {
+            const gx = (50 + nx * 38).toFixed(1);
+            const gy = (50 + ny * 38).toFixed(1);
+            const fId = card.getAttribute('data-frame') || 'classic';
+            if (fId === 'celestial_najeon') {
+              sheen.style.background = `radial-gradient(circle at ${gx}% ${gy}%, rgba(164,248,238,0.34), rgba(244,196,232,0.18) 38%, rgba(255,255,255,0) 72%)`;
+              sheen.style.opacity = '1';
+            } else if (fId === 'imperial_gold') {
+              sheen.style.background = `radial-gradient(circle at ${gx}% ${gy}%, rgba(252,232,164,0.32), rgba(212,168,78,0.12) 42%, rgba(255,255,255,0) 72%)`;
+              sheen.style.opacity = '1';
+            } else {
+              sheen.style.background = `radial-gradient(circle at ${gx}% ${gy}%, rgba(255,255,255,0.42), rgba(255,255,255,0) 68%)`;
+              sheen.style.opacity = '0.72';
+            }
+          }
+        };
+
+        const resetTilt = () => {
+          tiltDragging = false;
+          card.style.transition = 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)';
+          card.style.transform = 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+          if (sheen) sheen.style.opacity = '0';
+        };
+
+        card.addEventListener('pointerdown', (e) => {
+          if (e.target && e.target.id === 'polaroidCaptionInput') return;
+          tiltDragging = true;
+          applyTilt(e.clientX, e.clientY);
+          try { if (card.setPointerCapture) card.setPointerCapture(e.pointerId); } catch (_) {}
+        });
+        card.addEventListener('pointermove', (e) => {
+          if (e.target && e.target.id === 'polaroidCaptionInput' && !tiltDragging) return;
+          if (e.pointerType === 'mouse' || tiltDragging) {
+            applyTilt(e.clientX, e.clientY);
+          }
+        });
+        card.addEventListener('pointerup', resetTilt);
+        card.addEventListener('pointercancel', resetTilt);
+        card.addEventListener('pointerleave', () => {
+          if (!tiltDragging) resetTilt();
+        });
+      })();
 
       function openPolaroidStudio(mode = 'save') {
         _capturedPolaroidStickers = detectPolaroidStickers();
