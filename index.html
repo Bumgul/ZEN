@@ -1175,45 +1175,64 @@
           this.reverbSend.connect(this.convolver);
           this.convolver.connect(this.master);
 
-          // Rich pink + fine white noise buffer for close-mic sand & air textures
+          // Warm silky pink-brown noise buffer for soft close-mic sand & air textures (no harsh white hiss)
           const bufferSize = sr * 4;
           this.noiseBuffer = this.ctx.createBuffer(1, bufferSize, sr);
           const output = this.noiseBuffer.getChannelData(0);
           let b0 = 0, b1 = 0, b2 = 0;
           for (let i = 0; i < bufferSize; i++) {
             const white = Math.random() * 2 - 1;
-            b0 = 0.997 * b0 + white * 0.029;
-            b1 = 0.985 * b1 + white * 0.032;
-            b2 = 0.950 * b2 + white * 0.048;
-            output[i] = (b0 + b1 + b2 + white * 0.32) * 0.46;
+            b0 = 0.997 * b0 + white * 0.032;
+            b1 = 0.985 * b1 + white * 0.036;
+            b2 = 0.945 * b2 + white * 0.052;
+            output[i] = (b0 + b1 + b2 + white * 0.11) * 0.52;
           }
 
-          // Pure white noise buffer for crisp micro-granular sand ASMR tingles
+          // Pre-smoothed soft noise buffer for velvety micro-granular sand ASMR (no piercing static)
           const grainSize = Math.floor(sr * 0.5);
           this.grainNoiseBuffer = this.ctx.createBuffer(1, grainSize, sr);
           const gd = this.grainNoiseBuffer.getChannelData(0);
-          for (let i = 0; i < grainSize; i++) gd[i] = Math.random() * 2 - 1;
-
-          // Binaural stereo sand bus (dry close-mic + subtle gallery air)
-          this.sandPanner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
-          const sandDest = this.sandPanner || this.master;
-          if (this.sandPanner) {
-            this.sandPanner.pan.value = 0;
-            this.sandPanner.connect(this.master);
-            const sandWet = this.ctx.createGain();
-            sandWet.gain.value = 0.16;
-            this.sandPanner.connect(sandWet);
-            sandWet.connect(this.reverbSend);
+          let gPrev = 0;
+          for (let i = 0; i < grainSize; i++) {
+            const w = Math.random() * 2 - 1;
+            gPrev = gPrev * 0.58 + w * 0.42;
+            gd[i] = gPrev;
           }
 
-          // Layer 1: Close-mic high-frequency silica grain crispness (ASMR tingle)
+          // Warm de-harshing master sand bus (tames 2.2kHz+ sibilance & rolls off >2.6kHz shrillness)
+          this.sandWarmShelf = this.ctx.createBiquadFilter();
+          this.sandWarmShelf.type = 'highshelf';
+          this.sandWarmShelf.frequency.value = 2100;
+          this.sandWarmShelf.gain.value = -6.5;
+
+          this.sandLP = this.ctx.createBiquadFilter();
+          this.sandLP.type = 'lowpass';
+          this.sandLP.frequency.value = 2600;
+          this.sandLP.Q.value = 0.55;
+
+          this.sandWarmShelf.connect(this.sandLP);
+          this.sandLP.connect(this.master);
+          const sandWet = this.ctx.createGain();
+          sandWet.gain.value = 0.14;
+          this.sandLP.connect(sandWet);
+          sandWet.connect(this.reverbSend);
+
+          // Binaural stereo sand bus routed through the warm de-harshing filter chain
+          this.sandPanner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+          const sandDest = this.sandPanner || this.sandWarmShelf;
+          if (this.sandPanner) {
+            this.sandPanner.pan.value = 0;
+            this.sandPanner.connect(this.sandWarmShelf);
+          }
+
+          // Layer 1: Soft upper-mid silky sand sheen (warm & gentle, zero shrill hiss)
           const crispSrc = this.ctx.createBufferSource();
           crispSrc.buffer = this.noiseBuffer;
           crispSrc.loop = true;
           this.crispFilter = this.ctx.createBiquadFilter();
           this.crispFilter.type = 'bandpass';
-          this.crispFilter.frequency.value = 4600;
-          this.crispFilter.Q.value = 0.9;
+          this.crispFilter.frequency.value = 1750;
+          this.crispFilter.Q.value = 0.72;
           this.crispGain = this.ctx.createGain();
           this.crispGain.gain.value = 0;
           crispSrc.connect(this.crispFilter);
@@ -1227,8 +1246,8 @@
           fineSrc.loop = true;
           this.fineFilter = this.ctx.createBiquadFilter();
           this.fineFilter.type = 'bandpass';
-          this.fineFilter.frequency.value = 2100;
-          this.fineFilter.Q.value = 1.05;
+          this.fineFilter.frequency.value = 1250;
+          this.fineFilter.Q.value = 0.82;
           this.fineGain = this.ctx.createGain();
           this.fineGain.gain.value = 0;
           fineSrc.connect(this.fineFilter);
@@ -1242,8 +1261,8 @@
           deepSrc.loop = true;
           this.deepFilter = this.ctx.createBiquadFilter();
           this.deepFilter.type = 'bandpass';
-          this.deepFilter.frequency.value = 390;
-          this.deepFilter.Q.value = 0.8;
+          this.deepFilter.frequency.value = 340;
+          this.deepFilter.Q.value = 0.75;
           this.deepGain = this.ctx.createGain();
           this.deepGain.gain.value = 0;
           deepSrc.connect(this.deepFilter);
@@ -1257,8 +1276,8 @@
           wetSrc.loop = true;
           this.wetSandFilter = this.ctx.createBiquadFilter();
           this.wetSandFilter.type = 'bandpass';
-          this.wetSandFilter.frequency.value = 680;
-          this.wetSandFilter.Q.value = 2.4;
+          this.wetSandFilter.frequency.value = 580;
+          this.wetSandFilter.Q.value = 1.65;
           this.wetSandGain = this.ctx.createGain();
           this.wetSandGain.gain.value = 0;
           wetSrc.connect(this.wetSandFilter);
@@ -1272,8 +1291,8 @@
           snowSandSrc.loop = true;
           this.snowSandFilter = this.ctx.createBiquadFilter();
           this.snowSandFilter.type = 'bandpass';
-          this.snowSandFilter.frequency.value = 1520;
-          this.snowSandFilter.Q.value = 1.9;
+          this.snowSandFilter.frequency.value = 1120;
+          this.snowSandFilter.Q.value = 1.35;
           this.snowSandGain = this.ctx.createGain();
           this.snowSandGain.gain.value = 0;
           snowSandSrc.connect(this.snowSandFilter);
@@ -1620,169 +1639,169 @@
           this.snowAmbGain.gain.setTargetAtTime(target, now, 0.45);
         },
 
-        // Rich multi-texture binaural ASMR micro-sand cascade (dry quartz shimmer <-> rain-soaked wet-sand squelch & water-film pops)
+        // Warm silky binaural ASMR micro-sand cascade (soft velvety grains <-> rain-soaked wet-sand squelch & water-film pops)
         triggerGrain(pan, tool, intensity, displacedVolume = 0, wetMix = 0, snowMix = 0) {
           if (!this.ctx || !state.soundEnabled || !this.grainNoiseBuffer) return;
           const now = this.ctx.currentTime;
-          if (now - this.lastGrainTime < 0.015) return;
+          if (now - this.lastGrainTime < 0.020) return;
           this.lastGrainTime = now;
 
           const wet = Math.max(0, Math.min(1, wetMix));
           const snow = Math.max(0, Math.min(1, snowMix));
           const sp = SAND_PROFILES[state.sandType] || SAND_PROFILES.white;
-          const count = tool === 'smooth' ? 2 : (intensity > 0.5 ? 4 : 3);
-          const stereoSpread = tool === 'rake' && state.tines === 5 ? 0.56 : tool === 'smooth' ? 0.62 : 0.34;
+          const count = tool === 'smooth' ? 2 : (intensity > 0.5 ? 3 : 2);
+          const stereoSpread = tool === 'rake' && state.tines === 5 ? 0.52 : tool === 'smooth' ? 0.58 : 0.32;
+          const grainOut = this.sandWarmShelf || this.master;
 
           for (let i = 0; i < count; i++) {
-            const t = now + i * (0.004 + Math.random() * 0.007);
+            const t = now + i * (0.005 + Math.random() * 0.008);
             const roll = Math.random();
             const src = this.ctx.createBufferSource();
             src.buffer = this.grainNoiseBuffer;
-            const offset = Math.random() * 0.42;
+            const offset = Math.random() * 0.40;
 
             const bp = this.ctx.createBiquadFilter();
             bp.type = 'bandpass';
             const g = this.ctx.createGain();
             let peak, dur;
 
-            if (roll < 0.52) {
-              // Layer A: Dry fine quartz crystal ticks -> damped & heavier when rain-soaked
-              const baseHz = tool === 'stylus' ? 5400 : tool === 'smooth' ? 3200 : sp.grainBaseHz * 1.45;
-              const dampFreq = (baseHz + Math.random() * 3800) * (1 - wet * 0.56);
+            if (roll < 0.44) {
+              // Layer A: Soft fine mineral grain brush (warm mid-band, zero piercing high-Q spikes)
+              const baseHz = tool === 'stylus' ? 1680 : tool === 'smooth' ? 1180 : sp.grainBaseHz * 1.06;
+              const dampFreq = (baseHz + Math.random() * 720) * (1 - wet * 0.48);
               bp.frequency.setValueAtTime(dampFreq, t);
               if (wet > 0.15) {
-                // Subtle damp suction pitch glide as wet grains separate
-                bp.frequency.exponentialRampToValueAtTime(Math.max(420, dampFreq * (1 + wet * 0.32)), t + 0.018);
+                bp.frequency.exponentialRampToValueAtTime(Math.max(380, dampFreq * (1 + wet * 0.24)), t + 0.022);
               }
-              bp.Q.value = (4.2 + Math.random() * 3.4) * (1 - wet * 0.32);
-              peak = (0.026 + Math.random() * 0.036) * Math.min(1.4, intensity) * (1 - wet * 0.55);
-              dur = (0.005 + Math.random() * 0.010) * (1 + wet * 1.4);
-            } else if (roll < 0.84) {
-              // Layer B: Tumbling pebble roll -> dense cohesive wet-gravel squelch
-              const crunchBoost = Math.min(1.5, 0.75 + displacedVolume * 0.06);
-              const fStart = ((tool === 'smooth' ? 950 : 1250) + Math.random() * 1750) * (1 - wet * 0.46);
+              bp.Q.value = (1.35 + Math.random() * 1.05) * (1 - wet * 0.22);
+              peak = (0.011 + Math.random() * 0.015) * Math.min(1.25, intensity) * (1 - wet * 0.48);
+              dur = (0.012 + Math.random() * 0.016) * (1 + wet * 1.2);
+            } else if (roll < 0.80) {
+              // Layer B: Soft tumbling sand & pebble roll -> warm cohesive wet-gravel squelch
+              const crunchBoost = Math.min(1.35, 0.78 + displacedVolume * 0.05);
+              const fStart = ((tool === 'smooth' ? 680 : 820) + Math.random() * 640) * (1 - wet * 0.40);
               bp.frequency.setValueAtTime(fStart, t);
               if (wet > 0.15) {
-                bp.frequency.exponentialRampToValueAtTime(Math.max(320, fStart * (0.76 - wet * 0.14)), t + 0.028);
+                bp.frequency.exponentialRampToValueAtTime(Math.max(280, fStart * (0.78 - wet * 0.12)), t + 0.030);
               }
-              bp.Q.value = (2.4 + Math.random() * 2.2) * (1 + wet * 0.55);
-              peak = (0.034 + Math.random() * 0.044) * Math.min(1.35, intensity) * crunchBoost * (1 + wet * 0.25);
-              dur = (0.014 + Math.random() * 0.022) * (1 + wet * 0.85);
+              bp.Q.value = (1.25 + Math.random() * 1.0) * (1 + wet * 0.35);
+              peak = (0.020 + Math.random() * 0.024) * Math.min(1.25, intensity) * crunchBoost * (1 + wet * 0.22);
+              dur = (0.018 + Math.random() * 0.024) * (1 + wet * 0.8);
             } else {
-              // Layer C: Warm wooden tine rub -> deeper damp mud/sand drag
-              bp.frequency.value = ((tool === 'smooth' ? 340 : 480) + Math.random() * 360) * (1 - wet * 0.32);
-              bp.Q.value = 5.5 + Math.random() * 3.0;
-              peak = (0.022 + Math.random() * 0.026) * Math.min(1.25, intensity) * (1 + wet * 0.48);
-              dur = (0.018 + Math.random() * 0.024) * (1 + wet * 0.6);
+              // Layer C: Warm wooden hinoki tine rub -> deeper damp mud/sand drag
+              bp.frequency.value = ((tool === 'smooth' ? 280 : 360) + Math.random() * 240) * (1 - wet * 0.28);
+              bp.Q.value = 1.7 + Math.random() * 1.1;
+              peak = (0.020 + Math.random() * 0.022) * Math.min(1.2, intensity) * (1 + wet * 0.42);
+              dur = (0.022 + Math.random() * 0.026) * (1 + wet * 0.55);
             }
 
             g.gain.setValueAtTime(0.0001, t);
-            g.gain.linearRampToValueAtTime(peak, t + 0.002 + wet * 0.003);
+            g.gain.linearRampToValueAtTime(peak, t + 0.004 + wet * 0.003);
             g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
             src.connect(bp);
             bp.connect(g);
             if (this.ctx.createStereoPanner) {
               const p = this.ctx.createStereoPanner();
-              p.pan.value = Math.max(-0.96, Math.min(0.96, pan + (Math.random() - 0.5) * stereoSpread));
+              p.pan.value = Math.max(-0.94, Math.min(0.94, pan + (Math.random() - 0.5) * stereoSpread));
               g.connect(p);
-              p.connect(this.master);
+              p.connect(grainOut);
             } else {
-              g.connect(this.master);
+              g.connect(grainOut);
             }
-            src.start(t, offset, dur + 0.008);
+            src.start(t, offset, dur + 0.010);
           }
 
-          // Unmistakable powder-snow compression crunch & "뽀드득" ice-crystal squeak when raking snowy sand
-          if (snow > 0.08 && Math.random() < 0.55 + snow * 0.42) {
-            const tS = now + 0.004 + Math.random() * 0.016;
+          // Cushioned powder-snow compression crunch & gentle muffled "뽀드득" when raking snowy sand
+          if (snow > 0.08 && Math.random() < 0.52 + snow * 0.38) {
+            const tS = now + 0.005 + Math.random() * 0.016;
             const sSrc = this.ctx.createBufferSource();
             sSrc.buffer = this.grainNoiseBuffer;
             const sBp = this.ctx.createBiquadFilter();
             sBp.type = 'bandpass';
-            const fCrunch = 1380 + Math.random() * 980;
+            const fCrunch = 980 + Math.random() * 520;
             sBp.frequency.setValueAtTime(fCrunch, tS);
-            sBp.frequency.exponentialRampToValueAtTime(fCrunch * 0.58, tS + 0.048);
-            sBp.Q.value = 3.2 + Math.random() * 2.2;
+            sBp.frequency.exponentialRampToValueAtTime(fCrunch * 0.62, tS + 0.052);
+            sBp.Q.value = 1.65 + Math.random() * 1.1;
             const sG = this.ctx.createGain();
-            const sPeak = (0.078 + Math.random() * 0.048) * snow * Math.min(1.3, intensity);
+            const sPeak = (0.052 + Math.random() * 0.032) * snow * Math.min(1.2, intensity);
             sG.gain.setValueAtTime(0.0001, tS);
-            sG.gain.linearRampToValueAtTime(sPeak, tS + 0.007);
-            sG.gain.exponentialRampToValueAtTime(0.0001, tS + 0.056);
+            sG.gain.linearRampToValueAtTime(sPeak, tS + 0.009);
+            sG.gain.exponentialRampToValueAtTime(0.0001, tS + 0.060);
             sSrc.connect(sBp); sBp.connect(sG);
             if (this.ctx.createStereoPanner) {
               const p = this.ctx.createStereoPanner();
-              p.pan.value = Math.max(-0.95, Math.min(0.95, pan + (Math.random() - 0.5) * 0.54));
-              sG.connect(p); p.connect(this.master);
+              p.pan.value = Math.max(-0.92, Math.min(0.92, pan + (Math.random() - 0.5) * 0.50));
+              sG.connect(p); p.connect(grainOut);
             } else {
-              sG.connect(this.master);
+              sG.connect(grainOut);
             }
-            sSrc.start(tS, Math.random() * 0.35, 0.068);
+            sSrc.start(tS, Math.random() * 0.35, 0.072);
 
-            // Distinct soft "뽀드득" snow-crystal compression squeak
-            if (Math.random() < 0.68) {
+            // Soft cushioned sine snow-compression sigh (zero harsh triangle harmonics)
+            if (Math.random() < 0.55) {
               const sqOsc = this.ctx.createOscillator();
               const sqG = this.ctx.createGain();
-              sqOsc.type = 'triangle';
-              const fSq = 1850 + Math.random() * 720;
-              sqOsc.frequency.setValueAtTime(fSq, tS + 0.004);
-              sqOsc.frequency.exponentialRampToValueAtTime(fSq * 1.28, tS + 0.022);
-              sqOsc.frequency.exponentialRampToValueAtTime(fSq * 0.82, tS + 0.048);
-              sqG.gain.setValueAtTime(0.0001, tS + 0.004);
-              sqG.gain.linearRampToValueAtTime(0.028 * snow * Math.min(1.25, intensity), tS + 0.016);
-              sqG.gain.exponentialRampToValueAtTime(0.0001, tS + 0.052);
-              sqOsc.connect(sqG); sqG.connect(this.master);
-              sqOsc.start(tS + 0.004); sqOsc.stop(tS + 0.058);
+              sqOsc.type = 'sine';
+              const fSq = 980 + Math.random() * 340;
+              sqOsc.frequency.setValueAtTime(fSq, tS + 0.006);
+              sqOsc.frequency.exponentialRampToValueAtTime(fSq * 1.15, tS + 0.024);
+              sqOsc.frequency.exponentialRampToValueAtTime(fSq * 0.86, tS + 0.052);
+              sqG.gain.setValueAtTime(0.0001, tS + 0.006);
+              sqG.gain.linearRampToValueAtTime(0.013 * snow * Math.min(1.15, intensity), tS + 0.018);
+              sqG.gain.exponentialRampToValueAtTime(0.0001, tS + 0.056);
+              sqOsc.connect(sqG); sqG.connect(grainOut);
+              sqOsc.start(tS + 0.006); sqOsc.stop(tS + 0.062);
             }
           }
 
           // Micro water-film bubble ticks & damp wet-sand release pops when raking wet sand
-          if (wet > 0.14 && Math.random() < 0.28 + wet * 0.42) {
+          if (wet > 0.14 && Math.random() < 0.26 + wet * 0.38) {
             const tW = now + 0.008 + Math.random() * 0.024;
             const osc = this.ctx.createOscillator();
             const og = this.ctx.createGain();
             osc.type = 'sine';
-            const fStart = 580 + Math.random() * 520;
+            const fStart = 480 + Math.random() * 380;
             osc.frequency.setValueAtTime(fStart, tW);
-            osc.frequency.exponentialRampToValueAtTime(fStart * (1.45 + Math.random() * 0.45), tW + 0.022);
-            const wPeak = (0.012 + Math.random() * 0.014) * wet * Math.min(1.25, intensity);
+            osc.frequency.exponentialRampToValueAtTime(fStart * (1.35 + Math.random() * 0.35), tW + 0.024);
+            const wPeak = (0.010 + Math.random() * 0.011) * wet * Math.min(1.2, intensity);
             og.gain.setValueAtTime(0.0001, tW);
-            og.gain.linearRampToValueAtTime(wPeak, tW + 0.003);
-            og.gain.exponentialRampToValueAtTime(0.0001, tW + 0.026);
+            og.gain.linearRampToValueAtTime(wPeak, tW + 0.004);
+            og.gain.exponentialRampToValueAtTime(0.0001, tW + 0.028);
             osc.connect(og);
             if (this.ctx.createStereoPanner) {
               const p = this.ctx.createStereoPanner();
-              p.pan.value = Math.max(-0.95, Math.min(0.95, pan + (Math.random() - 0.5) * 0.58));
+              p.pan.value = Math.max(-0.92, Math.min(0.92, pan + (Math.random() - 0.5) * 0.54));
               og.connect(p);
-              p.connect(this.master);
+              p.connect(grainOut);
             } else {
-              og.connect(this.master);
+              og.connect(grainOut);
             }
             osc.start(tW);
-            osc.stop(tW + 0.032);
-          } else if (displacedVolume > 1.2 && Math.random() < 0.24 * (1 - wet * 0.7)) {
-            // Dry pebble double-click tumble
+            osc.stop(tW + 0.034);
+          } else if (displacedVolume > 1.5 && Math.random() < 0.16 * (1 - wet * 0.7)) {
+            // Soft muted dry pebble roll tap (warm sine, zero sharp metallic click)
             const t2 = now + 0.018 + Math.random() * 0.025;
             const osc = this.ctx.createOscillator();
             const og = this.ctx.createGain();
-            osc.type = 'triangle';
-            const f0 = 1400 + Math.random() * 1400;
+            osc.type = 'sine';
+            const f0 = 620 + Math.random() * 440;
             osc.frequency.setValueAtTime(f0, t2);
-            osc.frequency.exponentialRampToValueAtTime(f0 * 0.58, t2 + 0.012);
+            osc.frequency.exponentialRampToValueAtTime(f0 * 0.64, t2 + 0.015);
             og.gain.setValueAtTime(0.0001, t2);
-            og.gain.linearRampToValueAtTime(0.014 * Math.min(1.2, intensity), t2 + 0.0015);
-            og.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.013);
+            og.gain.linearRampToValueAtTime(0.0075 * Math.min(1.15, intensity), t2 + 0.003);
+            og.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.017);
             osc.connect(og);
             if (this.ctx.createStereoPanner) {
               const p = this.ctx.createStereoPanner();
-              p.pan.value = Math.max(-0.95, Math.min(0.95, pan + (Math.random() - 0.5) * 0.65));
+              p.pan.value = Math.max(-0.92, Math.min(0.92, pan + (Math.random() - 0.5) * 0.60));
               og.connect(p);
-              p.connect(this.master);
+              p.connect(grainOut);
             } else {
-              og.connect(this.master);
+              og.connect(grainOut);
             }
             osc.start(t2);
-            osc.stop(t2 + 0.018);
+            osc.stop(t2 + 0.022);
           }
         },
 
@@ -1795,61 +1814,61 @@
           // Blend overall rain saturation & local wet-sand patches, plus winter snow-cushion muffling
           const wet = Math.max(0, Math.min(1, Math.max((state.wetness || 0) * 0.95, localWet * 1.15)));
           const snow = Math.max(0, Math.min(1, Math.max(state.snowCover || 0, state.season === 'winter' ? 0.42 : 0)));
-          const crispWetFreq = (1 - wet * 0.54) * (1 - snow * 0.52);
-          const crispWetGain = (1 - wet * 0.68) * (1 - snow * 0.85);
-          const fineWetFreq  = (1 - wet * 0.42) * (1 - snow * 0.38);
-          const fineWetGain  = (1 - wet * 0.24) * (1 - snow * 0.65);
-          const deepWetFreq  = (1 - wet * 0.30) * (1 - snow * 0.32);
-          const deepWetGain  = (1 + wet * 0.58) * (1 - snow * 0.52);
+          const crispWetFreq = (1 - wet * 0.46) * (1 - snow * 0.48);
+          const crispWetGain = (1 - wet * 0.65) * (1 - snow * 0.82);
+          const fineWetFreq  = (1 - wet * 0.38) * (1 - snow * 0.36);
+          const fineWetGain  = (1 - wet * 0.22) * (1 - snow * 0.62);
+          const deepWetFreq  = (1 - wet * 0.26) * (1 - snow * 0.28);
+          const deepWetGain  = (1 + wet * 0.52) * (1 - snow * 0.45);
 
-          // Organic breathing drift so long raking strokes shimmer naturally instead of sounding static
-          const driftA = Math.sin(now * 2.1) * 0.14 + Math.sin(now * 5.3) * 0.06;
-          const driftB = Math.cos(now * 1.7) * 0.12;
+          // Organic breathing drift so long raking strokes flow naturally instead of sounding static
+          const driftA = Math.sin(now * 2.1) * 0.11 + Math.sin(now * 5.3) * 0.04;
+          const driftB = Math.cos(now * 1.7) * 0.10;
           const velNorm = Math.min(1, Math.max(0.14, speed / 7.5));
-          const volBoost = Math.min(1.55, 0.74 + displacedVolume * 0.06);
+          const volBoost = Math.min(1.45, 0.76 + displacedVolume * 0.05);
           const sp = SAND_PROFILES[state.sandType] || SAND_PROFILES.white;
-          this.fineFilter.Q.setTargetAtTime(sp.qVal * (1 + driftB * 0.25) * (1 + wet * 0.45), now, 0.05);
+          this.fineFilter.Q.setTargetAtTime(sp.qVal * (1 + driftB * 0.2) * (1 + wet * 0.35), now, 0.05);
 
           if (tool === 'smooth') {
             // Wide wooden trowel: warm velvety silk-brush -> smooth damp clay/wet-sand glide
-            this.crispFilter.frequency.setTargetAtTime((3100 + velNorm * 850) * (1 + driftA * 0.5) * crispWetFreq, now, 0.04);
-            this.fineFilter.frequency.setTargetAtTime((sp.fineHz * 0.62 + velNorm * 420) * (1 + driftB) * fineWetFreq, now, 0.05);
-            this.deepFilter.frequency.setTargetAtTime((sp.deepHz * 0.92 + velNorm * 160) * (1 + driftA * 0.4) * deepWetFreq, now, 0.05);
-            this.crispGain.gain.setTargetAtTime(velNorm * 0.15 * sp.fineMult * crispWetGain, now, 0.03);
-            this.fineGain.gain.setTargetAtTime(velNorm * 0.26 * sp.fineMult * fineWetGain, now, 0.03);
-            this.deepGain.gain.setTargetAtTime(velNorm * 0.28 * sp.deepMult * deepWetGain, now, 0.03);
+            this.crispFilter.frequency.setTargetAtTime((1350 + velNorm * 380) * (1 + driftA * 0.4) * crispWetFreq, now, 0.04);
+            this.fineFilter.frequency.setTargetAtTime((sp.fineHz * 0.72 + velNorm * 260) * (1 + driftB * 0.7) * fineWetFreq, now, 0.05);
+            this.deepFilter.frequency.setTargetAtTime((sp.deepHz * 0.88 + velNorm * 120) * (1 + driftA * 0.35) * deepWetFreq, now, 0.05);
+            this.crispGain.gain.setTargetAtTime(velNorm * 0.075 * sp.fineMult * crispWetGain, now, 0.035);
+            this.fineGain.gain.setTargetAtTime(velNorm * 0.24 * sp.fineMult * fineWetGain, now, 0.035);
+            this.deepGain.gain.setTargetAtTime(velNorm * 0.32 * sp.deepMult * deepWetGain, now, 0.035);
           } else if (tool === 'stylus') {
-            // Fine bamboo stylus: crisp quartz scratch -> damp wet-sand carving groove
-            this.crispFilter.frequency.setTargetAtTime((5400 + velNorm * 1600) * (1 + driftA) * crispWetFreq, now, 0.025);
-            this.fineFilter.frequency.setTargetAtTime((sp.fineHz * 1.32 + velNorm * 950) * (1 + driftB) * fineWetFreq, now, 0.03);
-            this.deepFilter.frequency.setTargetAtTime((sp.deepHz * 0.72 + velNorm * 180) * deepWetFreq, now, 0.04);
-            this.crispGain.gain.setTargetAtTime(velNorm * 0.34 * volBoost * sp.fineMult * crispWetGain, now, 0.02);
-            this.fineGain.gain.setTargetAtTime(velNorm * 0.22 * volBoost * sp.fineMult * fineWetGain, now, 0.02);
-            this.deepGain.gain.setTargetAtTime(velNorm * 0.11 * volBoost * sp.deepMult * deepWetGain, now, 0.025);
+            // Fine bamboo stylus: warm smooth carving whisper -> damp wet-sand carving groove
+            this.crispFilter.frequency.setTargetAtTime((1850 + velNorm * 520) * (1 + driftA * 0.5) * crispWetFreq, now, 0.03);
+            this.fineFilter.frequency.setTargetAtTime((sp.fineHz * 1.05 + velNorm * 420) * (1 + driftB * 0.7) * fineWetFreq, now, 0.035);
+            this.deepFilter.frequency.setTargetAtTime((sp.deepHz * 0.78 + velNorm * 140) * deepWetFreq, now, 0.04);
+            this.crispGain.gain.setTargetAtTime(velNorm * 0.13 * volBoost * sp.fineMult * crispWetGain, now, 0.025);
+            this.fineGain.gain.setTargetAtTime(velNorm * 0.22 * volBoost * sp.fineMult * fineWetGain, now, 0.025);
+            this.deepGain.gain.setTargetAtTime(velNorm * 0.18 * volBoost * sp.deepMult * deepWetGain, now, 0.03);
           } else {
-            // 5-tine Wide Rake vs 3-tine Narrow Rake -> heavy damp cohesive wet-sand drag when soaked
+            // 5-tine Wide Rake vs 3-tine Narrow Rake -> warm velvety sand sweep (zero ear-piercing hiss)
             const isWide = state.tines === 5;
-            const tineFactor = isWide ? 1.06 : 0.94;
-            this.crispFilter.frequency.setTargetAtTime(((isWide ? 4100 : 4750) * tineFactor * (1 + driftA) + velNorm * 1350) * crispWetFreq, now, 0.03);
-            this.fineFilter.frequency.setTargetAtTime(((sp.fineHz * (isWide ? 0.96 : 1.12)) * (1 + driftB) + velNorm * 1050) * fineWetFreq, now, 0.03);
-            this.deepFilter.frequency.setTargetAtTime(((sp.deepHz * (isWide ? 0.94 : 0.78)) + velNorm * 260) * deepWetFreq, now, 0.03);
-            this.crispGain.gain.setTargetAtTime(velNorm * (isWide ? 0.28 : 0.31) * volBoost * sp.fineMult * crispWetGain, now, 0.02);
-            this.fineGain.gain.setTargetAtTime(velNorm * (isWide ? 0.36 : 0.30) * volBoost * sp.fineMult * fineWetGain, now, 0.02);
-            this.deepGain.gain.setTargetAtTime(velNorm * (isWide ? 0.29 : 0.19) * volBoost * sp.deepMult * deepWetGain, now, 0.02);
+            const tineFactor = isWide ? 1.04 : 0.96;
+            this.crispFilter.frequency.setTargetAtTime(((isWide ? 1620 : 1780) * tineFactor * (1 + driftA * 0.5) + velNorm * 480) * crispWetFreq, now, 0.035);
+            this.fineFilter.frequency.setTargetAtTime(((sp.fineHz * (isWide ? 0.92 : 1.02)) * (1 + driftB * 0.7) + velNorm * 420) * fineWetFreq, now, 0.035);
+            this.deepFilter.frequency.setTargetAtTime(((sp.deepHz * (isWide ? 0.92 : 0.82)) + velNorm * 180) * deepWetFreq, now, 0.035);
+            this.crispGain.gain.setTargetAtTime(velNorm * (isWide ? 0.11 : 0.12) * volBoost * sp.fineMult * crispWetGain, now, 0.025);
+            this.fineGain.gain.setTargetAtTime(velNorm * (isWide ? 0.32 : 0.28) * volBoost * sp.fineMult * fineWetGain, now, 0.025);
+            this.deepGain.gain.setTargetAtTime(velNorm * (isWide ? 0.34 : 0.25) * volBoost * sp.deepMult * deepWetGain, now, 0.025);
           }
 
           // Dedicated wet-sand slurry & damp suction bed
           if (this.wetSandFilter && this.wetSandGain) {
-            const wetHz = (tool === 'smooth' ? 540 : tool === 'stylus' ? 860 : 660) + velNorm * 290 + driftA * 90;
+            const wetHz = (tool === 'smooth' ? 480 : tool === 'stylus' ? 720 : 580) + velNorm * 220 + driftA * 70;
             this.wetSandFilter.frequency.setTargetAtTime(wetHz, now, 0.035);
-            this.wetSandGain.gain.setTargetAtTime(wet * velNorm * volBoost * (tool === 'smooth' ? 0.32 : 0.38), now, 0.03);
+            this.wetSandGain.gain.setTargetAtTime(wet * velNorm * volBoost * (tool === 'smooth' ? 0.30 : 0.35), now, 0.03);
           }
 
           // Dedicated winter snow-powder crunch bed ("뽀드득" muffled compression)
           if (this.snowSandFilter && this.snowSandGain) {
-            const snowHz = (tool === 'smooth' ? 1180 : tool === 'stylus' ? 1720 : 1420) + velNorm * 480 + driftB * 160;
+            const snowHz = (tool === 'smooth' ? 980 : tool === 'stylus' ? 1280 : 1120) + velNorm * 280 + driftB * 120;
             this.snowSandFilter.frequency.setTargetAtTime(snowHz, now, 0.03);
-            this.snowSandGain.gain.setTargetAtTime(snow * velNorm * volBoost * (tool === 'smooth' ? 0.48 : 0.62), now, 0.025);
+            this.snowSandGain.gain.setTargetAtTime(snow * velNorm * volBoost * (tool === 'smooth' ? 0.42 : 0.52), now, 0.025);
           }
 
           if (velNorm > 0.04) this.triggerGrain(pan, tool, velNorm * volBoost, displacedVolume, wet, snow);
@@ -3294,12 +3313,12 @@
           tintAfternoon: 0xdcd1bf,
           tintDusk: 0xb6927c,
           tintNight: 0x626c7b,
-          fineHz: 3400,
-          deepHz: 750,
-          fineMult: 1.15,
-          deepMult: 0.45,
-          grainBaseHz: 3200,
-          qVal: 1.1
+          fineHz: 1420,
+          deepHz: 440,
+          fineMult: 0.85,
+          deepMult: 0.95,
+          grainBaseHz: 1320,
+          qVal: 0.82
         },
         gravel: {
           label: '교토 금사',
@@ -3313,12 +3332,12 @@
           tintAfternoon: 0xe6dac5,
           tintDusk: 0xd4b193,
           tintNight: 0x827c77,
-          fineHz: 2250,
-          deepHz: 490,
-          fineMult: 1.0,
-          deepMult: 1.25,
-          grainBaseHz: 1850,
-          qVal: 1.05
+          fineHz: 1180,
+          deepHz: 370,
+          fineMult: 0.82,
+          deepMult: 1.28,
+          grainBaseHz: 1050,
+          qVal: 0.80
         },
         black: {
           label: '화산 흑사',
@@ -3332,12 +3351,12 @@
           tintAfternoon: 0xd4dae3,
           tintDusk: 0xc2a89c,
           tintNight: 0x7c8699,
-          fineHz: 2800,
-          deepHz: 560,
-          fineMult: 1.1,
-          deepMult: 0.9,
-          grainBaseHz: 2500,
-          qVal: 1.9
+          fineHz: 1320,
+          deepHz: 410,
+          fineMult: 0.86,
+          deepMult: 1.05,
+          grainBaseHz: 1180,
+          qVal: 1.02
         }
       };
 
@@ -9814,8 +9833,15 @@
       };
       state.meteorWishTimer = 0;
 
+      function getGardenClockHour() {
+        const p = ((state.timePhase % 4) + 4) % 4;
+        return (p * 6 + 6) % 24;
+      }
+
+      // Night shooting star strictly allowed only between 22:00 and 05:00 (in-game clock)
       function isNightSkyPhase() {
-        return state.timePhase >= 2.55 || state.timePhase < 0.25;
+        const hr = getGardenClockHour();
+        return hr >= 22 || hr < 5;
       }
 
       function emitMeteorSparkle(pos, vx, vy, vz, maxLife = 0.85) {
@@ -10742,6 +10768,11 @@
           meteorState.catchWindow = Math.max(0, meteorState.catchWindow - mDt);
         }
         const nightNow = isNightSkyPhase();
+        if (!nightNow && meteorState.active) {
+          meteorState.active = false;
+          meteorGroup.visible = false;
+          meteorState.catchWindow = 0;
+        }
         if (meteorState.active) {
           meteorState.progress += mDt / Math.max(0.5, meteorState.dur);
           if (meteorState.progress >= 1) {
