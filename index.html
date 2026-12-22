@@ -27,8 +27,9 @@
   <meta name="twitter:title" content="ZEN" />
   <meta name="twitter:description" content="손끝으로 모래결을 그리며, 당신만의 ZEN 정원을 만들어보세요." />
   <meta name="twitter:image" content="https://bumgul.github.io/ZEN/ZEN.png" />
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://bumgul.github.io; media-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <script src="https://cdn.tailwindcss.com/3.4.17" referrerpolicy="no-referrer"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Serif+KR:wght@400;600&display=swap" rel="stylesheet" />
@@ -1665,34 +1666,38 @@
             const g = this.ctx.createGain();
             let peak, dur;
 
-            if (roll < 0.44) {
-              // Layer A: Soft fine mineral grain brush (warm mid-band, zero piercing high-Q spikes)
-              const baseHz = tool === 'stylus' ? 1680 : tool === 'smooth' ? 1180 : sp.grainBaseHz * 1.06;
-              const dampFreq = (baseHz + Math.random() * 720) * (1 - wet * 0.48);
+            const durMult = sp.grainDurMult || 1.0;
+            const fineCut = state.sandType === 'white' ? 0.56 : state.sandType === 'gravel' ? 0.30 : 0.44;
+            if (roll < fineCut) {
+              // Layer A: Soft fine mineral grain brush (silky on white sand, denser on black, warmer on gravel)
+              const baseHz = tool === 'stylus' ? (sp.grainBaseHz * 1.18) : tool === 'smooth' ? (sp.grainBaseHz * 0.86) : sp.grainBaseHz * 1.04;
+              const dampFreq = (baseHz + Math.random() * 620) * (1 - wet * 0.48);
               bp.frequency.setValueAtTime(dampFreq, t);
               if (wet > 0.15) {
                 bp.frequency.exponentialRampToValueAtTime(Math.max(380, dampFreq * (1 + wet * 0.24)), t + 0.022);
               }
-              bp.Q.value = (1.35 + Math.random() * 1.05) * (1 - wet * 0.22);
-              peak = (0.011 + Math.random() * 0.015) * Math.min(1.25, intensity) * (1 - wet * 0.48);
-              dur = (0.012 + Math.random() * 0.016) * (1 + wet * 1.2);
-            } else if (roll < 0.80) {
-              // Layer B: Soft tumbling sand & pebble roll -> warm cohesive wet-gravel squelch
-              const crunchBoost = Math.min(1.35, 0.78 + displacedVolume * 0.05);
-              const fStart = ((tool === 'smooth' ? 680 : 820) + Math.random() * 640) * (1 - wet * 0.40);
+              bp.Q.value = (1.25 + Math.random() * 0.95) * (sp.qVal / 0.85) * (1 - wet * 0.22);
+              peak = (0.011 + Math.random() * 0.015) * (sp.crispMult || 1.0) * Math.min(1.25, intensity) * (1 - wet * 0.48);
+              dur = (0.012 + Math.random() * 0.015) * durMult * (1 + wet * 1.2);
+            } else if (roll < 0.82) {
+              // Layer B: Tumbling sand & coarse gravel roll -> richer low-mid warmth on Kyoto golden gravel
+              const crunchBoost = Math.min(1.38, 0.78 + displacedVolume * 0.05);
+              const gravelBase = state.sandType === 'gravel' ? 580 : state.sandType === 'black' ? 760 : 860;
+              const fStart = ((tool === 'smooth' ? gravelBase * 0.84 : gravelBase) + Math.random() * 540) * (1 - wet * 0.40);
               bp.frequency.setValueAtTime(fStart, t);
               if (wet > 0.15) {
-                bp.frequency.exponentialRampToValueAtTime(Math.max(280, fStart * (0.78 - wet * 0.12)), t + 0.030);
+                bp.frequency.exponentialRampToValueAtTime(Math.max(260, fStart * (0.78 - wet * 0.12)), t + 0.030);
               }
-              bp.Q.value = (1.25 + Math.random() * 1.0) * (1 + wet * 0.35);
-              peak = (0.020 + Math.random() * 0.024) * Math.min(1.25, intensity) * crunchBoost * (1 + wet * 0.22);
-              dur = (0.018 + Math.random() * 0.024) * (1 + wet * 0.8);
+              bp.Q.value = (1.2 + Math.random() * 0.95) * (1 + wet * 0.35);
+              peak = (0.019 + Math.random() * 0.023) * (state.sandType === 'gravel' ? 1.22 : state.sandType === 'black' ? 1.06 : 0.88) * Math.min(1.25, intensity) * crunchBoost * (1 + wet * 0.22);
+              dur = (0.018 + Math.random() * 0.023) * durMult * (1 + wet * 0.8);
             } else {
-              // Layer C: Warm wooden hinoki tine rub -> deeper damp mud/sand drag
-              bp.frequency.value = ((tool === 'smooth' ? 280 : 360) + Math.random() * 240) * (1 - wet * 0.28);
-              bp.Q.value = 1.7 + Math.random() * 1.1;
-              peak = (0.020 + Math.random() * 0.022) * Math.min(1.2, intensity) * (1 + wet * 0.42);
-              dur = (0.022 + Math.random() * 0.026) * (1 + wet * 0.55);
+              // Layer C: Warm wooden hinoki tine rub -> deeper earth body on gravel & basalt
+              const bodyBase = state.sandType === 'gravel' ? 270 : state.sandType === 'black' ? 320 : 380;
+              bp.frequency.value = ((tool === 'smooth' ? bodyBase * 0.84 : bodyBase) + Math.random() * 210) * (1 - wet * 0.28);
+              bp.Q.value = 1.65 + Math.random() * 1.05;
+              peak = (0.019 + Math.random() * 0.021) * (sp.deepMult || 1.0) * 0.85 * Math.min(1.2, intensity) * (1 + wet * 0.42);
+              dur = (0.022 + Math.random() * 0.025) * durMult * (1 + wet * 0.55);
             }
 
             g.gain.setValueAtTime(0.0001, t);
@@ -1701,14 +1706,18 @@
 
             src.connect(bp);
             bp.connect(g);
+            let pNode = null;
             if (this.ctx.createStereoPanner) {
-              const p = this.ctx.createStereoPanner();
-              p.pan.value = Math.max(-0.94, Math.min(0.94, pan + (Math.random() - 0.5) * stereoSpread));
-              g.connect(p);
-              p.connect(grainOut);
+              pNode = this.ctx.createStereoPanner();
+              pNode.pan.value = Math.max(-0.94, Math.min(0.94, pan + (Math.random() - 0.5) * stereoSpread));
+              g.connect(pNode);
+              pNode.connect(grainOut);
             } else {
               g.connect(grainOut);
             }
+            src.onended = () => {
+              try { src.disconnect(); bp.disconnect(); g.disconnect(); if (pNode) pNode.disconnect(); } catch (_) {}
+            };
             src.start(t, offset, dur + 0.010);
           }
 
@@ -1729,13 +1738,17 @@
             sG.gain.linearRampToValueAtTime(sPeak, tS + 0.009);
             sG.gain.exponentialRampToValueAtTime(0.0001, tS + 0.060);
             sSrc.connect(sBp); sBp.connect(sG);
+            let spNode = null;
             if (this.ctx.createStereoPanner) {
-              const p = this.ctx.createStereoPanner();
-              p.pan.value = Math.max(-0.92, Math.min(0.92, pan + (Math.random() - 0.5) * 0.50));
-              sG.connect(p); p.connect(grainOut);
+              spNode = this.ctx.createStereoPanner();
+              spNode.pan.value = Math.max(-0.92, Math.min(0.92, pan + (Math.random() - 0.5) * 0.50));
+              sG.connect(spNode); spNode.connect(grainOut);
             } else {
               sG.connect(grainOut);
             }
+            sSrc.onended = () => {
+              try { sSrc.disconnect(); sBp.disconnect(); sG.disconnect(); if (spNode) spNode.disconnect(); } catch (_) {}
+            };
             sSrc.start(tS, Math.random() * 0.35, 0.072);
 
             // Soft cushioned sine snow-compression sigh (zero harsh triangle harmonics)
@@ -1779,27 +1792,31 @@
             }
             osc.start(tW);
             osc.stop(tW + 0.034);
-          } else if (displacedVolume > 1.5 && Math.random() < 0.16 * (1 - wet * 0.7)) {
-            // Soft muted dry pebble roll tap (warm sine, zero sharp metallic click)
+          } else if (displacedVolume > 1.3 && Math.random() < (sp.pebbleRate || 0.15) * (1 - wet * 0.7)) {
+            // Soft muted dry pebble roll tap tailored to each sand's grain size
             const t2 = now + 0.018 + Math.random() * 0.025;
             const osc = this.ctx.createOscillator();
             const og = this.ctx.createGain();
             osc.type = 'sine';
-            const f0 = 620 + Math.random() * 440;
+            const f0 = (sp.pebbleHz || 620) + Math.random() * 340;
             osc.frequency.setValueAtTime(f0, t2);
             osc.frequency.exponentialRampToValueAtTime(f0 * 0.64, t2 + 0.015);
             og.gain.setValueAtTime(0.0001, t2);
             og.gain.linearRampToValueAtTime(0.0075 * Math.min(1.15, intensity), t2 + 0.003);
             og.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.017);
             osc.connect(og);
+            let pebP = null;
             if (this.ctx.createStereoPanner) {
-              const p = this.ctx.createStereoPanner();
-              p.pan.value = Math.max(-0.92, Math.min(0.92, pan + (Math.random() - 0.5) * 0.60));
-              og.connect(p);
-              p.connect(grainOut);
+              pebP = this.ctx.createStereoPanner();
+              pebP.pan.value = Math.max(-0.92, Math.min(0.92, pan + (Math.random() - 0.5) * 0.60));
+              og.connect(pebP);
+              pebP.connect(grainOut);
             } else {
               og.connect(grainOut);
             }
+            osc.onended = () => {
+              try { osc.disconnect(); og.disconnect(); if (pebP) pebP.disconnect(); } catch (_) {}
+            };
             osc.start(t2);
             osc.stop(t2 + 0.022);
           }
@@ -1827,32 +1844,37 @@
           const velNorm = Math.min(1, Math.max(0.14, speed / 7.5));
           const volBoost = Math.min(1.45, 0.76 + displacedVolume * 0.05);
           const sp = SAND_PROFILES[state.sandType] || SAND_PROFILES.white;
+          const crispMult = sp.crispMult || 1.0;
+          const sandToneRatio = sp.fineHz / 1320;
+          if (this.sandLP) {
+            this.sandLP.frequency.setTargetAtTime((sp.sandLpHz || 2550) * (1 - wet * 0.25) * (1 - snow * 0.22), now, 0.08);
+          }
           this.fineFilter.Q.setTargetAtTime(sp.qVal * (1 + driftB * 0.2) * (1 + wet * 0.35), now, 0.05);
 
           if (tool === 'smooth') {
             // Wide wooden trowel: warm velvety silk-brush -> smooth damp clay/wet-sand glide
-            this.crispFilter.frequency.setTargetAtTime((1350 + velNorm * 380) * (1 + driftA * 0.4) * crispWetFreq, now, 0.04);
-            this.fineFilter.frequency.setTargetAtTime((sp.fineHz * 0.72 + velNorm * 260) * (1 + driftB * 0.7) * fineWetFreq, now, 0.05);
+            this.crispFilter.frequency.setTargetAtTime((1320 * sandToneRatio + velNorm * 360) * (1 + driftA * 0.4) * crispWetFreq, now, 0.04);
+            this.fineFilter.frequency.setTargetAtTime((sp.fineHz * 0.72 + velNorm * 250) * (1 + driftB * 0.7) * fineWetFreq, now, 0.05);
             this.deepFilter.frequency.setTargetAtTime((sp.deepHz * 0.88 + velNorm * 120) * (1 + driftA * 0.35) * deepWetFreq, now, 0.05);
-            this.crispGain.gain.setTargetAtTime(velNorm * 0.075 * sp.fineMult * crispWetGain, now, 0.035);
+            this.crispGain.gain.setTargetAtTime(velNorm * 0.075 * sp.fineMult * crispMult * crispWetGain, now, 0.035);
             this.fineGain.gain.setTargetAtTime(velNorm * 0.24 * sp.fineMult * fineWetGain, now, 0.035);
             this.deepGain.gain.setTargetAtTime(velNorm * 0.32 * sp.deepMult * deepWetGain, now, 0.035);
           } else if (tool === 'stylus') {
             // Fine bamboo stylus: warm smooth carving whisper -> damp wet-sand carving groove
-            this.crispFilter.frequency.setTargetAtTime((1850 + velNorm * 520) * (1 + driftA * 0.5) * crispWetFreq, now, 0.03);
-            this.fineFilter.frequency.setTargetAtTime((sp.fineHz * 1.05 + velNorm * 420) * (1 + driftB * 0.7) * fineWetFreq, now, 0.035);
+            this.crispFilter.frequency.setTargetAtTime((1780 * sandToneRatio + velNorm * 480) * (1 + driftA * 0.5) * crispWetFreq, now, 0.03);
+            this.fineFilter.frequency.setTargetAtTime((sp.fineHz * 1.04 + velNorm * 400) * (1 + driftB * 0.7) * fineWetFreq, now, 0.035);
             this.deepFilter.frequency.setTargetAtTime((sp.deepHz * 0.78 + velNorm * 140) * deepWetFreq, now, 0.04);
-            this.crispGain.gain.setTargetAtTime(velNorm * 0.13 * volBoost * sp.fineMult * crispWetGain, now, 0.025);
+            this.crispGain.gain.setTargetAtTime(velNorm * 0.13 * volBoost * sp.fineMult * crispMult * crispWetGain, now, 0.025);
             this.fineGain.gain.setTargetAtTime(velNorm * 0.22 * volBoost * sp.fineMult * fineWetGain, now, 0.025);
             this.deepGain.gain.setTargetAtTime(velNorm * 0.18 * volBoost * sp.deepMult * deepWetGain, now, 0.03);
           } else {
-            // 5-tine Wide Rake vs 3-tine Narrow Rake -> warm velvety sand sweep (zero ear-piercing hiss)
+            // 5-tine Wide Rake vs 3-tine Narrow Rake -> distinct tonal character per sand type
             const isWide = state.tines === 5;
             const tineFactor = isWide ? 1.04 : 0.96;
-            this.crispFilter.frequency.setTargetAtTime(((isWide ? 1620 : 1780) * tineFactor * (1 + driftA * 0.5) + velNorm * 480) * crispWetFreq, now, 0.035);
-            this.fineFilter.frequency.setTargetAtTime(((sp.fineHz * (isWide ? 0.92 : 1.02)) * (1 + driftB * 0.7) + velNorm * 420) * fineWetFreq, now, 0.035);
+            this.crispFilter.frequency.setTargetAtTime(((isWide ? 1580 : 1720) * sandToneRatio * tineFactor * (1 + driftA * 0.5) + velNorm * 440) * crispWetFreq, now, 0.035);
+            this.fineFilter.frequency.setTargetAtTime(((sp.fineHz * (isWide ? 0.92 : 1.02)) * (1 + driftB * 0.7) + velNorm * 400) * fineWetFreq, now, 0.035);
             this.deepFilter.frequency.setTargetAtTime(((sp.deepHz * (isWide ? 0.92 : 0.82)) + velNorm * 180) * deepWetFreq, now, 0.035);
-            this.crispGain.gain.setTargetAtTime(velNorm * (isWide ? 0.11 : 0.12) * volBoost * sp.fineMult * crispWetGain, now, 0.025);
+            this.crispGain.gain.setTargetAtTime(velNorm * (isWide ? 0.11 : 0.12) * volBoost * sp.fineMult * crispMult * crispWetGain, now, 0.025);
             this.fineGain.gain.setTargetAtTime(velNorm * (isWide ? 0.32 : 0.28) * volBoost * sp.fineMult * fineWetGain, now, 0.025);
             this.deepGain.gain.setTargetAtTime(velNorm * (isWide ? 0.34 : 0.25) * volBoost * sp.deepMult * deepWetGain, now, 0.025);
           }
@@ -2845,7 +2867,7 @@
           this._playAsmrWhisper(bus, now, 3400, 1.8, 0.032, 0.42);
         },
 
-        // Tactile bump sound when a moving tool firmly hits a stone, tree, lantern, or bridge
+        // Natural physical-acoustic bump when a wooden tool touches a stone, tree, lantern, or bridge
         playToolBump(itemType = 'rock', intensity = 0.65, xNorm = 0.5) {
           if (!this.ctx || !state.soundEnabled) return;
           if (this.ctx.state === 'suspended') {
@@ -2853,96 +2875,120 @@
           }
           const now = this.ctx.currentTime;
           const pan = Math.max(-0.9, Math.min(0.9, xNorm * 2 - 1));
-          const bus = this._makePanBus(pan);
-          const amp = Math.max(0.32, Math.min(1.0, intensity));
+          const panBus = this._makePanBus(pan);
+          // Warm acoustic lowpass so impacts sound natural & grounded, never synthetic or harsh
+          const lp = this.ctx.createBiquadFilter();
+          lp.type = 'lowpass';
+          lp.frequency.value = 1850;
+          lp.Q.value = 0.55;
+          lp.connect(panBus);
+          const bus = lp;
+
+          const amp = Math.max(0.28, Math.min(0.92, intensity));
           const isWood = itemType === 'pine' || itemType === 'maple' || itemType === 'bridge' ||
             itemType === 'rare_sakura' || itemType === 'rare_golden_maple' || itemType === 'rare_xmas_tree';
           const isTree = isWood && itemType !== 'bridge';
 
           if (isWood) {
-            // Warm hollow wooden knock ("툭/텅") + subtle foliage rustle for trees
+            // Soft hollow wooden knock ("툭") + gentle foliage rustle for trees
             const osc = this.ctx.createOscillator();
             const g = this.ctx.createGain();
-            osc.type = 'triangle';
-            const f0 = 185 + Math.random() * 32;
+            osc.type = 'sine';
+            const f0 = 152 + Math.random() * 22;
             osc.frequency.setValueAtTime(f0, now);
-            osc.frequency.exponentialRampToValueAtTime(78, now + 0.11);
+            osc.frequency.exponentialRampToValueAtTime(f0 * 0.72, now + 0.055);
             g.gain.setValueAtTime(0.0001, now);
-            g.gain.linearRampToValueAtTime(0.16 * amp, now + 0.005);
-            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+            g.gain.linearRampToValueAtTime(0.11 * amp, now + 0.004);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
             osc.connect(g);
             g.connect(bus);
             osc.start(now);
-            osc.stop(now + 0.15);
+            osc.stop(now + 0.09);
 
             if (this.noiseBuffer) {
               const tapSrc = this.ctx.createBufferSource();
               tapSrc.buffer = this.noiseBuffer;
               const tapBp = this.ctx.createBiquadFilter();
               tapBp.type = 'bandpass';
-              tapBp.frequency.setValueAtTime(680 + Math.random() * 140, now);
-              tapBp.Q.value = 3.0;
+              tapBp.frequency.setValueAtTime(520 + Math.random() * 110, now);
+              tapBp.Q.value = 2.0;
               const tapG = this.ctx.createGain();
               tapG.gain.setValueAtTime(0.0001, now);
-              tapG.gain.linearRampToValueAtTime(0.12 * amp, now + 0.004);
-              tapG.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+              tapG.gain.linearRampToValueAtTime(0.095 * amp, now + 0.003);
+              tapG.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
               tapSrc.connect(tapBp); tapBp.connect(tapG); tapG.connect(bus);
-              tapSrc.start(now, Math.random() * 0.4, 0.07);
+              tapSrc.start(now, Math.random() * 0.4, 0.05);
 
               if (isTree) {
                 const leafSrc = this.ctx.createBufferSource();
                 leafSrc.buffer = this.noiseBuffer;
                 const leafBp = this.ctx.createBiquadFilter();
                 leafBp.type = 'bandpass';
-                leafBp.frequency.setValueAtTime(2600 + Math.random() * 500, now);
-                leafBp.Q.value = 1.6;
+                leafBp.frequency.setValueAtTime(1450 + Math.random() * 320, now);
+                leafBp.Q.value = 1.2;
                 const leafG = this.ctx.createGain();
                 leafG.gain.setValueAtTime(0.0001, now);
-                leafG.gain.linearRampToValueAtTime(0.055 * amp, now + 0.018);
-                leafG.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+                leafG.gain.linearRampToValueAtTime(0.045 * amp, now + 0.018);
+                leafG.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
                 leafSrc.connect(leafBp); leafBp.connect(leafG); leafG.connect(bus);
-                leafSrc.start(now, Math.random() * 0.4, 0.16);
+                leafSrc.start(now, Math.random() * 0.4, 0.15);
               }
             }
           } else {
-            // Crisp wooden-tool-against-stone clack ("딱/톡")
-            const osc1 = this.ctx.createOscillator();
-            const g1 = this.ctx.createGain();
-            osc1.type = 'triangle';
-            const f1 = 580 + Math.random() * 90;
-            osc1.frequency.setValueAtTime(f1, now);
-            osc1.frequency.exponentialRampToValueAtTime(f1 * 0.62, now + 0.065);
-            g1.gain.setValueAtTime(0.0001, now);
-            g1.gain.linearRampToValueAtTime(0.14 * amp, now + 0.003);
-            g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
-            osc1.connect(g1); g1.connect(bus);
-            osc1.start(now); osc1.stop(now + 0.085);
+            // Natural dry hinoki-wood-against-granite tap: muted wooden body + dry granite impulse + grounded stone weight (zero synth chirp)
+            // 1. Grounded heavy stone thump in sand (very short, subtle weight)
+            const weightOsc = this.ctx.createOscillator();
+            const weightG = this.ctx.createGain();
+            weightOsc.type = 'sine';
+            const fW = 98 + Math.random() * 16;
+            weightOsc.frequency.setValueAtTime(fW, now);
+            weightOsc.frequency.exponentialRampToValueAtTime(fW * 0.78, now + 0.028);
+            weightG.gain.setValueAtTime(0.0001, now);
+            weightG.gain.linearRampToValueAtTime(0.068 * amp, now + 0.0025);
+            weightG.gain.exponentialRampToValueAtTime(0.0001, now + 0.036);
+            weightOsc.connect(weightG); weightG.connect(bus);
+            weightOsc.start(now); weightOsc.stop(now + 0.045);
 
-            const osc2 = this.ctx.createOscillator();
-            const g2 = this.ctx.createGain();
-            osc2.type = 'sine';
-            const f2 = 1320 + Math.random() * 190;
-            osc2.frequency.setValueAtTime(f2, now);
-            osc2.frequency.exponentialRampToValueAtTime(f2 * 0.72, now + 0.045);
-            g2.gain.setValueAtTime(0.0001, now);
-            g2.gain.linearRampToValueAtTime(0.075 * amp, now + 0.002);
-            g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.052);
-            osc2.connect(g2); g2.connect(bus);
-            osc2.start(now); osc2.stop(now + 0.06);
+            // 2. Damped hinoki wooden tine resonance (no downward laser sweep)
+            const woodOsc = this.ctx.createOscillator();
+            const woodG = this.ctx.createGain();
+            woodOsc.type = 'sine';
+            const fWood = 255 + Math.random() * 38;
+            woodOsc.frequency.setValueAtTime(fWood, now);
+            woodOsc.frequency.exponentialRampToValueAtTime(fWood * 0.91, now + 0.024);
+            woodG.gain.setValueAtTime(0.0001, now);
+            woodG.gain.linearRampToValueAtTime(0.072 * amp, now + 0.002);
+            woodG.gain.exponentialRampToValueAtTime(0.0001, now + 0.038);
+            woodOsc.connect(woodG); woodG.connect(bus);
+            woodOsc.start(now); woodOsc.stop(now + 0.048);
 
+            // 3. Dry physical wood-on-stone contact transient (bandpass-sculpted noise)
             if (this.noiseBuffer) {
-              const clkSrc = this.ctx.createBufferSource();
-              clkSrc.buffer = this.noiseBuffer;
-              const clkBp = this.ctx.createBiquadFilter();
-              clkBp.type = 'bandpass';
-              clkBp.frequency.setValueAtTime(2150 + Math.random() * 350, now);
-              clkBp.Q.value = 2.4;
-              const clkG = this.ctx.createGain();
-              clkG.gain.setValueAtTime(0.0001, now);
-              clkG.gain.linearRampToValueAtTime(0.14 * amp, now + 0.002);
-              clkG.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
-              clkSrc.connect(clkBp); clkBp.connect(clkG); clkG.connect(bus);
-              clkSrc.start(now, Math.random() * 0.4, 0.045);
+              const bodySrc = this.ctx.createBufferSource();
+              bodySrc.buffer = this.noiseBuffer;
+              const bodyBp = this.ctx.createBiquadFilter();
+              bodyBp.type = 'bandpass';
+              bodyBp.frequency.setValueAtTime(760 + Math.random() * 150, now);
+              bodyBp.Q.value = 2.6;
+              const bodyG = this.ctx.createGain();
+              bodyG.gain.setValueAtTime(0.0001, now);
+              bodyG.gain.linearRampToValueAtTime(0.14 * amp, now + 0.0018);
+              bodyG.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+              bodySrc.connect(bodyBp); bodyBp.connect(bodyG); bodyG.connect(bus);
+              bodySrc.start(now, Math.random() * 1.2, 0.032);
+
+              const gritSrc = this.ctx.createBufferSource();
+              gritSrc.buffer = this.noiseBuffer;
+              const gritBp = this.ctx.createBiquadFilter();
+              gritBp.type = 'bandpass';
+              gritBp.frequency.setValueAtTime(1380 + Math.random() * 220, now);
+              gritBp.Q.value = 1.9;
+              const gritG = this.ctx.createGain();
+              gritG.gain.setValueAtTime(0.0001, now);
+              gritG.gain.linearRampToValueAtTime(0.062 * amp, now + 0.0015);
+              gritG.gain.exponentialRampToValueAtTime(0.0001, now + 0.015);
+              gritSrc.connect(gritBp); gritBp.connect(gritG); gritG.connect(bus);
+              gritSrc.start(now, Math.random() * 1.2, 0.024);
             }
           }
         },
@@ -2974,8 +3020,8 @@
             sSrc.buffer = this.noiseBuffer;
             const bp = this.ctx.createBiquadFilter();
             bp.type = 'bandpass';
-            bp.frequency.value = 2400;
-            bp.Q.value = 1.1;
+            bp.frequency.value = 1350;
+            bp.Q.value = 0.9;
             const sg = this.ctx.createGain();
             sg.gain.setValueAtTime(0.0001, now);
             sg.gain.linearRampToValueAtTime(0.11, now + 0.02);
@@ -3313,12 +3359,17 @@
           tintAfternoon: 0xdcd1bf,
           tintDusk: 0xb6927c,
           tintNight: 0x626c7b,
-          fineHz: 1420,
-          deepHz: 440,
-          fineMult: 0.85,
-          deepMult: 0.95,
-          grainBaseHz: 1320,
-          qVal: 0.82
+          fineHz: 1620,
+          deepHz: 480,
+          fineMult: 0.92,
+          deepMult: 0.72,
+          crispMult: 1.15,
+          sandLpHz: 2850,
+          grainBaseHz: 1520,
+          grainDurMult: 0.92,
+          pebbleRate: 0.05,
+          pebbleHz: 780,
+          qVal: 0.74
         },
         gravel: {
           label: '교토 금사',
@@ -3332,12 +3383,17 @@
           tintAfternoon: 0xe6dac5,
           tintDusk: 0xd4b193,
           tintNight: 0x827c77,
-          fineHz: 1180,
-          deepHz: 370,
-          fineMult: 0.82,
-          deepMult: 1.28,
-          grainBaseHz: 1050,
-          qVal: 0.80
+          fineHz: 960,
+          deepHz: 310,
+          fineMult: 0.78,
+          deepMult: 1.48,
+          crispMult: 0.72,
+          sandLpHz: 2150,
+          grainBaseHz: 880,
+          grainDurMult: 1.28,
+          pebbleRate: 0.28,
+          pebbleHz: 520,
+          qVal: 0.88
         },
         black: {
           label: '화산 흑사',
@@ -3351,12 +3407,17 @@
           tintAfternoon: 0xd4dae3,
           tintDusk: 0xc2a89c,
           tintNight: 0x7c8699,
-          fineHz: 1320,
-          deepHz: 410,
-          fineMult: 0.86,
-          deepMult: 1.05,
-          grainBaseHz: 1180,
-          qVal: 1.02
+          fineHz: 1280,
+          deepHz: 385,
+          fineMult: 0.88,
+          deepMult: 1.12,
+          crispMult: 0.96,
+          sandLpHz: 2450,
+          grainBaseHz: 1200,
+          grainDurMult: 0.86,
+          pebbleRate: 0.16,
+          pebbleHz: 680,
+          qVal: 1.18
         }
       };
 
@@ -4123,14 +4184,7 @@
       const dancheongCornerMat = new THREE.MeshStandardMaterial({ map: makeDancheongCornerTexture(), roughness: 0.60, metalness: 0.04 });
       const hanokGiwaMat = new THREE.MeshStandardMaterial({ color: 0x353a42, roughness: 0.76, metalness: 0.06 });
 
-      const suzhouTexH = makeSuzhouWallBeamTexture(true);
-      suzhouTexH.repeat.set(4.0, 1.0);
-      const suzhouTexV = makeSuzhouWallBeamTexture(false);
-      suzhouTexV.repeat.set(1.0, 3.0);
-      const suzhouRimMatH = new THREE.MeshStandardMaterial({ map: suzhouTexH, roughness: 0.56, metalness: 0.05 });
-      const suzhouRimMatV = new THREE.MeshStandardMaterial({ map: suzhouTexV, roughness: 0.56, metalness: 0.05 });
       const suzhouCornerMat = new THREE.MeshStandardMaterial({ map: makeChineseHuiwenCornerTexture(), roughness: 0.46, metalness: 0.14 });
-      const suzhouGoldMat = new THREE.MeshStandardMaterial({ color: 0xdfb95c, roughness: 0.32, metalness: 0.55 });
 
       const borderDynamicGroup = new THREE.Group();
       gardenBorderGroup.add(borderDynamicGroup);
@@ -4540,6 +4594,7 @@
           }
           for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - minY);
           const nonIdx = geo.toNonIndexed();
+          geo.dispose();
           nonIdx.computeVertexNormals();
           return nonIdx;
         };
@@ -4566,6 +4621,7 @@
           }
           for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - minY);
           const nonIdx = geo.toNonIndexed();
+          geo.dispose();
           nonIdx.computeVertexNormals();
           return nonIdx;
         };
@@ -4584,7 +4640,7 @@
               n = 0.82 + rng() * 0.34;
               vMap.set(key, n);
             }
-            const t = (y + height * 0.5) / Math.max(0.001, height);
+            const t = Math.max(0, Math.min(1, (y + height * 0.5) / Math.max(0.001, height)));
             // Narrow sculpted waist around t=0.35, billowing wide cloud-crest at t=0.75..1.0
             const waist = 1.0 - 0.36 * Math.sin(Math.min(1, t * 1.35) * Math.PI) + (t > 0.55 ? (t - 0.55) * 0.95 : 0);
             const bendX = Math.pow(t, 1.5) * overhangX;
@@ -4597,6 +4653,7 @@
           }
           for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - minY);
           const nonIdx = geo.toNonIndexed();
+          geo.dispose();
           nonIdx.computeVertexNormals();
           return nonIdx;
         };
@@ -4606,12 +4663,12 @@
           const positions = [];
           const indices = [];
           for (let iy = 0; iy <= segsY; iy++) {
-            const v = iy / segsY;
+            const v = Math.max(0, Math.min(1, iy / Math.max(1, segsY)));
             const rProfile = bottomR + (topR - bottomR) * Math.pow(v, 0.72);
             const yBase = height * (Math.pow(v, 1.38) * (1 - scoop) + v * scoop);
             for (let ix = 0; ix < sides; ix++) {
               const a = (ix / sides) * Math.PI * 2;
-              const lift = cornerLift * Math.pow(1 - v, 2.2);
+              const lift = cornerLift * Math.pow(Math.max(0, 1 - v), 2.2);
               positions.push(Math.cos(a) * rProfile, yBase + lift, Math.sin(a) * rProfile);
             }
           }
@@ -4629,6 +4686,7 @@
           geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
           geo.setIndex(indices);
           const nonIdx = geo.toNonIndexed();
+          geo.dispose();
           nonIdx.computeVertexNormals();
           return nonIdx;
         };
@@ -9835,7 +9893,7 @@
 
       function getGardenClockHour() {
         const p = ((state.timePhase % 4) + 4) % 4;
-        return (p * 6 + 6) % 24;
+        return (p * 6 + 6 + 1e-6) % 24;
       }
 
       // Night shooting star strictly allowed only between 22:00 and 05:00 (in-game clock)
@@ -10727,11 +10785,17 @@
           }
         }
 
-        if (state.draggingItem || state.isDrawing || state.autoAsmr || showcaseState.active) {
+        if (state.draggingItem || showcaseState.active) {
           requestShadowUpdate();
+        } else if (state.isDrawing || state.autoAsmr) {
+          _shadowThrottleAcc += dt;
+          if (_shadowThrottleAcc >= 0.033) {
+            _shadowThrottleAcc = 0;
+            requestShadowUpdate();
+          }
         }
 
-        // Update night fireflies (zero-closure indexed loop)
+        // Update night fireflies (zero-closure indexed loop + squared-distance early-out)
         const isNightVis = state.timePhase > 1.8 && state.timePhase < 3.85;
         for (let fi = 0; fi < fireflies.length; fi++) {
           const f = fireflies[fi];
@@ -10745,10 +10809,13 @@
           for (let ii = 0; ii < state.items.length; ii++) {
             const it = state.items[ii];
             const b = getObjectBounds(it);
+            if (f.position.y >= b.h + 0.15) continue;
             const fdx = f.position.x - it.x;
             const fdz = f.position.z - it.z;
-            const fd = Math.hypot(fdx, fdz);
-            if (fd < b.r + 0.18 && f.position.y < b.h + 0.15) {
+            const thr = b.r + 0.18;
+            const d2 = fdx * fdx + fdz * fdz;
+            if (d2 < thr * thr) {
+              const fd = Math.sqrt(d2);
               const push = (b.r + 0.20) / (fd || 0.01);
               f.position.x = it.x + (fd > 0.01 ? fdx * push : b.r + 0.20);
               f.position.z = it.z + (fd > 0.01 ? fdz * push : 0);
@@ -13431,12 +13498,14 @@
           const data = JSON.parse(raw);
           if (!data || data.v !== 1 || !Array.isArray(data.items)) return false;
 
-          if (data.lang && I18N[data.lang]) {
+          const hasOwn = (obj, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(obj, k);
+
+          if (hasOwn(I18N, data.lang)) {
             state.lang = data.lang;
           }
 
           // Restore style & border
-          if (STYLE_LABELS[data.gardenStyle]) {
+          if (hasOwn(STYLE_LABELS, data.gardenStyle)) {
             state.gardenStyle = data.gardenStyle;
             document.querySelectorAll('.style-opt').forEach(b => {
               b.classList.toggle('active', b.dataset.setStyle === data.gardenStyle);
@@ -13446,7 +13515,7 @@
           }
 
           // Restore sand material & swatch
-          if (SAND_PROFILES[data.sandType]) {
+          if (hasOwn(SAND_PROFILES, data.sandType)) {
             state.sandType = data.sandType;
             const sp = SAND_PROFILES[state.sandType];
             const sandSw = document.getElementById('sandSwatch');
@@ -13467,26 +13536,38 @@
           } else {
             applySeason('spring', false);
           }
-          if (typeof data.dayCount === 'number' && data.dayCount >= 1) state.dayCount = data.dayCount;
-          if (typeof data.timeSpeed === 'number') state.timeSpeed = data.timeSpeed;
+          if (typeof data.dayCount === 'number' && Number.isFinite(data.dayCount) && data.dayCount >= 1) {
+            state.dayCount = Math.min(99999, Math.floor(data.dayCount));
+          }
+          if (typeof data.timeSpeed === 'number' && Number.isFinite(data.timeSpeed) && data.timeSpeed >= 0 && data.timeSpeed <= 10) {
+            state.timeSpeed = data.timeSpeed;
+          }
           if (typeof data.timeFlowing === 'boolean') state.timeFlowing = data.timeFlowing;
           syncTimeSpeedUI();
           if (typeof data.timePhase === 'number' && Number.isFinite(data.timePhase)) {
             state.timePhase = ((data.timePhase % 4) + 4) % 4;
           }
 
-          // Restore placed 3D items (proportionally mapped to current viewport garden dimensions)
+          // Restore placed 3D items (capped, type-whitelisted, and proportionally mapped to current viewport)
           state.batchSandUpdate = true;
           clearAllItems();
-          const rx = data.savedW > 4 ? state.worldW / data.savedW : 1;
-          const rz = data.savedD > 4 ? state.worldD / data.savedD : 1;
+          const savedWOk = typeof data.savedW === 'number' && Number.isFinite(data.savedW) && data.savedW > 4;
+          const savedDOk = typeof data.savedD === 'number' && Number.isFinite(data.savedD) && data.savedD > 4;
+          const rx = savedWOk ? state.worldW / data.savedW : 1;
+          const rz = savedDOk ? state.worldD / data.savedD : 1;
           const maxLimX = state.worldW * 0.5 - 0.62;
           const maxLimZ = state.worldD * 0.5 - 0.62;
-          data.items.forEach(it => {
-            if (!it || !it.type) return;
-            const x = Math.max(-maxLimX, Math.min(maxLimX, (Number(it.x) || 0) * rx));
-            const z = Math.max(-maxLimZ, Math.min(maxLimZ, (Number(it.z) || 0) * rz));
-            addGardenItem(it.type, x, z, Number(it.rotY) || 0, it.seed);
+          data.items.slice(0, 200).forEach(it => {
+            if (!it || typeof it !== 'object' || !hasOwn(ITEM_SCALES, it.type)) return;
+            const rawX = Number(it.x);
+            const rawZ = Number(it.z);
+            const rawRot = Number(it.rotY);
+            const rawSeed = Number(it.seed);
+            const x = Math.max(-maxLimX, Math.min(maxLimX, (Number.isFinite(rawX) ? rawX : 0) * rx));
+            const z = Math.max(-maxLimZ, Math.min(maxLimZ, (Number.isFinite(rawZ) ? rawZ : 0) * rz));
+            const rotY = Number.isFinite(rawRot) ? rawRot : 0;
+            const seed = Number.isFinite(rawSeed) ? Math.floor(Math.abs(rawSeed)) % 1000000 : undefined;
+            addGardenItem(it.type, x, z, rotY, seed);
           });
           state.batchSandUpdate = false;
 
@@ -13957,7 +14038,10 @@
       function getShareUrl() {
         try {
           const href = window.location.href;
-          if (href && /^https?:\/\//i.test(href)) return href;
+          if (href && /^https?:\/\//i.test(href)) {
+            const u = new URL(href);
+            return u.origin + u.pathname;
+          }
         } catch (_) {}
         return 'https://bumgul.github.io/ZEN/';
       }
@@ -14538,6 +14622,8 @@
 
           const img = document.createElement('img');
           img.src = mini.toDataURL('image/png');
+          mini.width = 0;
+          mini.height = 0;
           img.alt = st.id;
           img.className = `w-10 h-10 -mx-0.5 select-none ${st.rare ? 'polaroid-sticker-rare' : 'polaroid-sticker-std'}`;
           img.style.transform = `translateY(${jy}px)`;
@@ -15752,48 +15838,68 @@
 
       function buildShareMessageText() {
         const t = getT();
-        const caption = (polaroidCaptionInput ? polaroidCaptionInput.value : '').trim();
+        const rawCaption = (polaroidCaptionInput ? polaroidCaptionInput.value : '');
+        // Strip control characters and cap length for safe share/URL payloads
+        const caption = rawCaption.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 140);
         const baseCta = t.shareCtaText || '오늘의 ZEN 정원';
         return caption ? `${caption} — ZEN` : baseCta;
       }
 
-      async function triggerNativePolaroidShare() {
+      function isMobileShareEnv() {
+        if (typeof navigator === 'undefined') return false;
+        const ua = navigator.userAgent || '';
+        return _isCoarsePtr || /Android|iPhone|iPad|iPod/i.test(ua);
+      }
+
+      async function tryNativeWebShare(preferFiles = true) {
+        if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') return 'unavailable';
         const url = getShareUrl();
         const shareTitle = 'ZEN';
         const shareText = buildShareMessageText();
+        const combinedText = `${shareText}
+${url}`;
 
         let imageFile = null;
-        try {
-          const cvs = renderPolaroidCanvas(true);
-          const blob = await new Promise((resolve) => cvs.toBlob(resolve, 'image/png'));
-          if (blob && typeof File !== 'undefined') {
-            imageFile = new File([blob], 'zen-polaroid.png', { type: 'image/png' });
-          }
-        } catch (_) {}
-
-        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+        if (preferFiles && typeof File !== 'undefined' && typeof navigator.canShare === 'function') {
+          let cvs = null;
           try {
-            if (imageFile && typeof navigator.canShare === 'function' && navigator.canShare({ files: [imageFile] })) {
-              await navigator.share({
-                title: shareTitle,
-                text: `${shareText}
-${url}`,
-                url: url,
-                files: [imageFile]
-              });
-              return;
+            cvs = renderPolaroidCanvas(true);
+            const blob = await new Promise((resolve) => cvs.toBlob(resolve, 'image/png'));
+            if (blob) {
+              imageFile = new File([blob], 'zen-polaroid.png', { type: 'image/png' });
             }
-            await navigator.share({
-              title: shareTitle,
-              text: `${shareText}
-${url}`,
-              url: url
-            });
-            return;
-          } catch (err) {
-            if (err && err.name === 'AbortError') return;
+          } catch (_) {
+          } finally {
+            if (cvs) {
+              try { cvs.width = 0; cvs.height = 0; } catch (_) {}
+            }
           }
         }
+
+        try {
+          if (imageFile && navigator.canShare({ files: [imageFile] })) {
+            await navigator.share({
+              title: shareTitle,
+              text: combinedText,
+              files: [imageFile]
+            });
+            return 'shared';
+          }
+          await navigator.share({
+            title: shareTitle,
+            text: shareText,
+            url: url
+          });
+          return 'shared';
+        } catch (err) {
+          if (err && err.name === 'AbortError') return 'aborted';
+          return 'failed';
+        }
+      }
+
+      async function triggerNativePolaroidShare() {
+        const res = await tryNativeWebShare(true);
+        if (res === 'shared' || res === 'aborted') return;
 
         // If native OS Web Share API is unavailable, copy link + save Polaroid cleanly
         try {
@@ -15858,26 +15964,55 @@ ${url}`,
           } catch (_) {}
         });
       }
+      function copyTextSilently(text) {
+        if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+          return;
+        }
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        } catch (_) {}
+      }
+
       if (btnSheetShareX) {
-        btnSheetShareX.addEventListener('click', () => {
+        btnSheetShareX.addEventListener('click', async () => {
           const url = getShareUrl();
-          const txt = encodeURIComponent(buildShareMessageText());
-          window.open(`https://x.com/intent/post?text=${txt}&url=${encodeURIComponent(url)}`, '_blank', 'noopener,noreferrer');
+          const text = buildShareMessageText();
+          if (isMobileShareEnv() && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            const res = await tryNativeWebShare(true);
+            if (res === 'shared' || res === 'aborted') return;
+          }
+          const shareTarget = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+          window.open(shareTarget, '_blank', 'noopener,noreferrer');
         });
       }
       if (btnSheetShareInsta) {
         btnSheetShareInsta.addEventListener('click', async () => {
           const t = getT();
           const url = getShareUrl();
-          const payload = `${buildShareMessageText()}\n${url}`;
+          const payload = `${buildShareMessageText()}
+${url}`;
+          if (isMobileShareEnv() && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+            const res = await tryNativeWebShare(true);
+            if (res === 'shared' || res === 'aborted') return;
+          }
+          // Open Instagram FIRST synchronously within the click gesture so mobile/desktop browsers don't block the popup
+          const instaPopup = window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
           downloadPolaroidPhoto(true);
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(payload);
-            }
-          } catch (_) {}
-          showToast(t.instaShareToast || '폴라로이드 사진을 저장하고 링크를 복사했어요 · 인스타그램에 올려보세요!');
-          window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+          copyTextSilently(payload);
+          if (instaPopup === null && isInAppBrowser()) {
+            showToast('사진을 저장하고 문구를 복사했어요 · 인스타그램 앱에서 바로 올려보세요!');
+          } else {
+            showToast(t.instaShareToast || '폴라로이드 사진을 저장하고 링크를 복사했어요 · 인스타그램에 올려보세요!');
+          }
         });
       }
       window.addEventListener('keydown', (e) => {
@@ -15891,7 +16026,7 @@ ${url}`,
             return;
           }
           if (shareSheetModal && !shareSheetModal.classList.contains('hidden')) {
-            shareSheetModal.classList.add('hidden');
+            closePolaroidStudio();
           } else if (showcaseState.active) {
             closeShareShowcase();
           } else {
