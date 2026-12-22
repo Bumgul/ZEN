@@ -9246,7 +9246,12 @@
         radius: 25,
         targetRadius: 25,
         baseRadius: 25,
+        panX: 0,
+        panZ: 0,
+        targetPanX: 0,
+        targetPanZ: 0,
         dragging: false,
+        panning: false,
         lastX: 0,
         lastY: 0,
         downX: 0,
@@ -9257,6 +9262,8 @@
         lastTapY: 0,
         pointers: new Map(),
         pinchDist: 0,
+        pinchMidX: 0,
+        pinchMidY: 0,
         resumeAutoAt: 0,
         autoSpeed: 0.028
       };
@@ -9268,11 +9275,46 @@
         );
       }
 
+      function panShowcasePlane(dx, dy) {
+        if (!dx && !dy) return;
+        const panScale = (showcaseState.radius / Math.max(320, Math.min(window.innerWidth || 800, window.innerHeight || 600))) * 0.95;
+        const rightX = Math.cos(showcaseState.azimuth);
+        const rightZ = -Math.sin(showcaseState.azimuth);
+        const fwdX = -Math.sin(showcaseState.azimuth);
+        const fwdZ = -Math.cos(showcaseState.azimuth);
+        const limX = state.worldW * 0.48;
+        const limZ = state.worldD * 0.48;
+        const nextX = showcaseState.targetPanX + (-rightX * dx + fwdX * dy) * panScale;
+        const nextZ = showcaseState.targetPanZ + (-rightZ * dx + fwdZ * dy) * panScale;
+        showcaseState.targetPanX = Math.max(-limX, Math.min(limX, nextX));
+        showcaseState.targetPanZ = Math.max(-limZ, Math.min(limZ, nextZ));
+      }
+
+      glCanvas.addEventListener('mousedown', (e) => {
+        if (showcaseState.active && e.button === 1) e.preventDefault();
+      });
+      glCanvas.addEventListener('auxclick', (e) => {
+        if (showcaseState.active && e.button === 1) e.preventDefault();
+      });
+
       glCanvas.addEventListener('pointerdown', (e) => {
         if (showcaseState.active) {
+          if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+          if (e.button === 1) {
+            e.preventDefault();
+            showcaseState.panning = true;
+            showcaseState.dragging = false;
+            showcaseState.lastX = e.clientX;
+            showcaseState.lastY = e.clientY;
+            showcaseState.moved = true;
+            showcaseState.resumeAutoAt = performance.now() + 10000;
+            try { if (glCanvas.setPointerCapture) glCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+            return;
+          }
           showcaseState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           if (showcaseState.pointers.size === 1) {
             showcaseState.dragging = true;
+            showcaseState.panning = false;
             showcaseState.lastX = e.clientX;
             showcaseState.lastY = e.clientY;
             showcaseState.downX = e.clientX;
@@ -9281,9 +9323,14 @@
             showcaseState.pinchDist = 0;
           } else if (showcaseState.pointers.size >= 2) {
             showcaseState.dragging = false;
+            showcaseState.panning = false;
             showcaseState.moved = true;
-            const pts = Array.from(showcaseState.pointers.values());
-            showcaseState.pinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            const it = showcaseState.pointers.values();
+            const p0 = it.next().value;
+            const p1 = it.next().value;
+            showcaseState.pinchDist = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+            showcaseState.pinchMidX = (p0.x + p1.x) * 0.5;
+            showcaseState.pinchMidY = (p0.y + p1.y) * 0.5;
           }
           showcaseState.resumeAutoAt = performance.now() + 10000;
           try { if (glCanvas.setPointerCapture) glCanvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -9384,17 +9431,39 @@
 
       glCanvas.addEventListener('pointermove', (e) => {
         if (showcaseState.active) {
+          if (showcaseState.panning) {
+            if (e.pointerType === 'mouse' && (e.buttons & 4) === 0) {
+              showcaseState.panning = false;
+              return;
+            }
+            const dx = e.clientX - showcaseState.lastX;
+            const dy = e.clientY - showcaseState.lastY;
+            showcaseState.lastX = e.clientX;
+            showcaseState.lastY = e.clientY;
+            panShowcasePlane(dx, dy);
+            showcaseState.resumeAutoAt = performance.now() + 10000;
+            return;
+          }
           if (showcaseState.pointers.has(e.pointerId)) {
             showcaseState.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
           }
           if (showcaseState.pointers.size >= 2) {
-            const pts = Array.from(showcaseState.pointers.values());
-            const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+            const it = showcaseState.pointers.values();
+            const p0 = it.next().value;
+            const p1 = it.next().value;
+            const dist = Math.hypot(p0.x - p1.x, p0.y - p1.y);
+            const midX = (p0.x + p1.x) * 0.5;
+            const midY = (p0.y + p1.y) * 0.5;
             if (showcaseState.pinchDist > 4 && dist > 4) {
               const ratio = showcaseState.pinchDist / dist;
               showcaseState.targetRadius = clampShowcaseRadius(showcaseState.targetRadius * ratio);
             }
+            const dMidX = midX - showcaseState.pinchMidX;
+            const dMidY = midY - showcaseState.pinchMidY;
+            panShowcasePlane(dMidX, dMidY);
             showcaseState.pinchDist = dist;
+            showcaseState.pinchMidX = midX;
+            showcaseState.pinchMidY = midY;
             showcaseState.resumeAutoAt = performance.now() + 10000;
             return;
           }
@@ -9468,6 +9537,11 @@
       function endPointer(e) {
         try { if (glCanvas.hasPointerCapture && glCanvas.hasPointerCapture(e.pointerId)) glCanvas.releasePointerCapture(e.pointerId); } catch (_) {}
         if (showcaseState.active) {
+          if (showcaseState.panning && (e.button === 1 || e.type === 'pointercancel')) {
+            showcaseState.panning = false;
+            showcaseState.resumeAutoAt = performance.now() + 10000;
+            return;
+          }
           showcaseState.pointers.delete(e.pointerId);
           if (showcaseState.pointers.size === 1) {
             const rem = showcaseState.pointers.values().next().value;
@@ -10887,19 +10961,22 @@
         });
 
         if (showcaseState.active) {
-          if (!showcaseState.dragging && nowMs >= showcaseState.resumeAutoAt) {
+          const isInteracting = showcaseState.dragging || showcaseState.panning || showcaseState.pointers.size >= 2;
+          if (!isInteracting && nowMs >= showcaseState.resumeAutoAt) {
             showcaseState.azimuth += showcaseState.autoSpeed * dt;
           }
           showcaseState.radius += (showcaseState.targetRadius - showcaseState.radius) * Math.min(1, dt * 8);
+          showcaseState.panX += (showcaseState.targetPanX - showcaseState.panX) * Math.min(1, dt * 12);
+          showcaseState.panZ += (showcaseState.targetPanZ - showcaseState.panZ) * Math.min(1, dt * 12);
           const sinP = Math.sin(showcaseState.polar);
-          const tx = showcaseState.radius * sinP * Math.sin(showcaseState.azimuth);
+          const tx = showcaseState.panX + showcaseState.radius * sinP * Math.sin(showcaseState.azimuth);
           const ty = showcaseState.radius * Math.cos(showcaseState.polar);
-          const tz = showcaseState.radius * sinP * Math.cos(showcaseState.azimuth);
-          const lerpK = showcaseState.dragging ? Math.min(1, dt * 18) : Math.min(1, dt * 6.5);
+          const tz = showcaseState.panZ + showcaseState.radius * sinP * Math.cos(showcaseState.azimuth);
+          const lerpK = isInteracting ? Math.min(1, dt * 18) : Math.min(1, dt * 6.5);
           camera.position.x += (tx - camera.position.x) * lerpK;
           camera.position.y += (ty - camera.position.y) * lerpK;
           camera.position.z += (tz - camera.position.z) * lerpK;
-          camera.lookAt(0, 0.25, 0);
+          camera.lookAt(showcaseState.panX, 0.25, showcaseState.panZ);
         }
 
         hdriSkyUniforms.uTime.value = nowMs * 0.001;
@@ -12156,6 +12233,7 @@
         state.smoothTargetPt = null;
         if (typeof showcaseState !== 'undefined') {
           showcaseState.dragging = false;
+          showcaseState.panning = false;
           showcaseState.pointers.clear();
           showcaseState.pinchDist = 0;
         }
@@ -12402,9 +12480,16 @@
         showcaseState.targetRadius = r;
         showcaseState.azimuth = 0.52;
         showcaseState.polar = 1.06;
+        showcaseState.panX = 0;
+        showcaseState.panZ = 0;
+        showcaseState.targetPanX = 0;
+        showcaseState.targetPanZ = 0;
         showcaseState.dragging = false;
+        showcaseState.panning = false;
         showcaseState.pointers.clear();
         showcaseState.pinchDist = 0;
+        showcaseState.pinchMidX = 0;
+        showcaseState.pinchMidY = 0;
         showcaseState.lastTapAt = 0;
         showcaseState.resumeAutoAt = performance.now() + 200;
         showcaseState.active = true;
@@ -12427,9 +12512,16 @@
 
       function closeShareShowcase() {
         showcaseState.active = false;
+        showcaseState.panX = 0;
+        showcaseState.panZ = 0;
+        showcaseState.targetPanX = 0;
+        showcaseState.targetPanZ = 0;
         showcaseState.dragging = false;
+        showcaseState.panning = false;
         showcaseState.pointers.clear();
         showcaseState.pinchDist = 0;
+        showcaseState.pinchMidX = 0;
+        showcaseState.pinchMidY = 0;
         if (typeof cropFrameState !== 'undefined') cropFrameState.dragging = false;
         if (shareShowcaseOverlay) shareShowcaseOverlay.classList.add('hidden');
         if (shareSheetModal) shareSheetModal.classList.add('hidden');
@@ -12553,10 +12645,12 @@
           const cRect = glCanvas.getBoundingClientRect();
           const sx = cRect.left + (p.x * 0.5 + 0.5) * cRect.width;
           const sy = cRect.top + (-p.y * 0.5 + 0.5) * cRect.height;
-          if (showcaseCropFrame && showcaseState.active) {
+          if (showcaseCropFrame && showcaseState.active && !showcaseCropFrame.classList.contains('hidden')) {
             const fRect = showcaseCropFrame.getBoundingClientRect();
-            const margin = 16;
-            return sx >= fRect.left - margin && sx <= fRect.right + margin && sy >= fRect.top - margin && sy <= fRect.bottom + margin;
+            if (fRect.width > 0 && fRect.height > 0) {
+              const margin = 16;
+              return sx >= fRect.left - margin && sx <= fRect.right + margin && sy >= fRect.top - margin && sy <= fRect.bottom + margin;
+            }
           }
           return Math.abs(p.x) <= 1.05 && Math.abs(p.y) <= 1.05;
         } catch (_) {
