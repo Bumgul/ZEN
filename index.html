@@ -85,8 +85,8 @@
 
     .glass-panel {
       background: var(--panel-bg);
-      backdrop-filter: blur(22px) saturate(1.25);
-      -webkit-backdrop-filter: blur(22px) saturate(1.25);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid var(--panel-border);
       box-shadow:
         0 10px 30px -8px rgba(0, 0, 0, 0.55),
@@ -570,7 +570,7 @@
 
       <!-- Hidden Creator / About ZEN Modal (opens only when clicking top-left ZEN) -->
       <div id="aboutZenModal" role="dialog" aria-modal="true" aria-labelledby="aboutZenTitle" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[3px]">
-        <div id="aboutZenCard" class="glass-panel relative w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-white/20 space-y-4 text-left">
+        <div id="aboutZenCard" class="glass-panel relative w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-3xl p-6 shadow-2xl border border-white/20 space-y-4 text-left">
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-2.5">
               <div class="w-8 h-8 rounded-full bg-current/10 flex items-center justify-center shrink-0">
@@ -637,8 +637,8 @@
 
       <!-- Step-by-Step Startup Usage Guide Modal -->
       <div id="guideZenModal" role="dialog" aria-modal="true" aria-labelledby="guideStepTitle" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[3px]">
-        <div id="guideZenCard" class="glass-panel relative w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-white/20 space-y-5 text-left">
-          <div class="flex items-center justify-between gap-3">
+        <div id="guideZenCard" class="glass-panel relative w-full max-w-sm max-h-[85dvh] flex flex-col rounded-3xl p-6 shadow-2xl border border-white/20 gap-4 text-left">
+          <div class="flex items-center justify-between gap-3 shrink-0">
             <div class="flex items-center gap-2">
               <span id="guideModalLabel" class="serif-kr text-xs font-semibold tracking-[0.14em] opacity-80">ZEN 정원 가꾸는법</span>
               <span id="guideStepCounter" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-current/[0.08] opacity-70">1 / 5</span>
@@ -651,8 +651,8 @@
             </button>
           </div>
 
-          <div class="space-y-3.5 pt-1">
-            <div id="guideStepIcon" class="w-12 h-12 rounded-2xl bg-current/[0.07] border border-current/10 flex items-center justify-center opacity-90"></div>
+          <div class="space-y-3.5 pt-1 overflow-y-auto min-h-0 flex-1 pr-0.5">
+            <div id="guideStepIcon" class="w-12 h-12 rounded-2xl bg-current/[0.07] border border-current/10 flex items-center justify-center opacity-90 shrink-0"></div>
             <div class="space-y-2">
               <h2 id="guideStepTitle" class="serif-kr text-base font-semibold tracking-tight"></h2>
               <p id="guideStepBody" class="text-[13px] leading-relaxed opacity-85 min-h-[4.25rem]"></p>
@@ -665,9 +665,9 @@
             </div>
           </div>
 
-          <div id="guideStepDots" class="flex items-center justify-center gap-1.5 pt-0.5" aria-hidden="true"></div>
+          <div id="guideStepDots" class="flex items-center justify-center gap-1.5 pt-0.5 shrink-0" aria-hidden="true"></div>
 
-          <div class="flex items-center justify-between gap-2 pt-2 border-t border-current/10">
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-current/10 shrink-0">
             <button id="btnGuidePrev" type="button" class="tool-btn px-3.5 py-2 rounded-xl text-xs font-medium opacity-75 hover:opacity-100">이전</button>
             <button id="btnGuideNext" type="button" class="tool-btn active px-4 py-2 rounded-xl text-xs font-semibold">다음</button>
           </div>
@@ -742,7 +742,7 @@
           <span id="lblNarrowRake">좁은 갈퀴</span>
         </button>
 
-        <button id="btnStickTool" type="button" data-tool="rake" data-tines="1" class="hidden main-tool tool-btn h-11 px-3 sm:px-3.5 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0">
+        <button id="btnStickTool" type="button" data-tool="stylus" data-tines="1" class="hidden main-tool tool-btn h-11 px-3 sm:px-3.5 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
             <path d="M12 4v15" />
             <circle cx="12" cy="19.5" r="1.3" fill="currentColor" stroke="none" />
@@ -2736,6 +2736,108 @@
           osc.stop(now + 0.18);
         },
 
+        // Tactile bump sound when a moving tool firmly hits a stone, tree, lantern, or bridge
+        playToolBump(itemType = 'rock', intensity = 0.65, xNorm = 0.5) {
+          if (!this.ctx || !state.soundEnabled) return;
+          if (this.ctx.state === 'suspended') {
+            try { this.ctx.resume(); } catch (_) {}
+          }
+          const now = this.ctx.currentTime;
+          const pan = Math.max(-0.9, Math.min(0.9, xNorm * 2 - 1));
+          const bus = this._makePanBus(pan);
+          const amp = Math.max(0.32, Math.min(1.0, intensity));
+          const isWood = itemType === 'pine' || itemType === 'maple' || itemType === 'bridge' ||
+            itemType === 'rare_sakura' || itemType === 'rare_golden_maple' || itemType === 'rare_xmas_tree';
+          const isTree = isWood && itemType !== 'bridge';
+
+          if (isWood) {
+            // Warm hollow wooden knock ("툭/텅") + subtle foliage rustle for trees
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            osc.type = 'triangle';
+            const f0 = 185 + Math.random() * 32;
+            osc.frequency.setValueAtTime(f0, now);
+            osc.frequency.exponentialRampToValueAtTime(78, now + 0.11);
+            g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(0.16 * amp, now + 0.005);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+            osc.connect(g);
+            g.connect(bus);
+            osc.start(now);
+            osc.stop(now + 0.15);
+
+            if (this.noiseBuffer) {
+              const tapSrc = this.ctx.createBufferSource();
+              tapSrc.buffer = this.noiseBuffer;
+              const tapBp = this.ctx.createBiquadFilter();
+              tapBp.type = 'bandpass';
+              tapBp.frequency.setValueAtTime(680 + Math.random() * 140, now);
+              tapBp.Q.value = 3.0;
+              const tapG = this.ctx.createGain();
+              tapG.gain.setValueAtTime(0.0001, now);
+              tapG.gain.linearRampToValueAtTime(0.12 * amp, now + 0.004);
+              tapG.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+              tapSrc.connect(tapBp); tapBp.connect(tapG); tapG.connect(bus);
+              tapSrc.start(now, Math.random() * 0.4, 0.07);
+
+              if (isTree) {
+                const leafSrc = this.ctx.createBufferSource();
+                leafSrc.buffer = this.noiseBuffer;
+                const leafBp = this.ctx.createBiquadFilter();
+                leafBp.type = 'bandpass';
+                leafBp.frequency.setValueAtTime(2600 + Math.random() * 500, now);
+                leafBp.Q.value = 1.6;
+                const leafG = this.ctx.createGain();
+                leafG.gain.setValueAtTime(0.0001, now);
+                leafG.gain.linearRampToValueAtTime(0.055 * amp, now + 0.018);
+                leafG.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+                leafSrc.connect(leafBp); leafBp.connect(leafG); leafG.connect(bus);
+                leafSrc.start(now, Math.random() * 0.4, 0.16);
+              }
+            }
+          } else {
+            // Crisp wooden-tool-against-stone clack ("딱/톡")
+            const osc1 = this.ctx.createOscillator();
+            const g1 = this.ctx.createGain();
+            osc1.type = 'triangle';
+            const f1 = 580 + Math.random() * 90;
+            osc1.frequency.setValueAtTime(f1, now);
+            osc1.frequency.exponentialRampToValueAtTime(f1 * 0.62, now + 0.065);
+            g1.gain.setValueAtTime(0.0001, now);
+            g1.gain.linearRampToValueAtTime(0.14 * amp, now + 0.003);
+            g1.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+            osc1.connect(g1); g1.connect(bus);
+            osc1.start(now); osc1.stop(now + 0.085);
+
+            const osc2 = this.ctx.createOscillator();
+            const g2 = this.ctx.createGain();
+            osc2.type = 'sine';
+            const f2 = 1320 + Math.random() * 190;
+            osc2.frequency.setValueAtTime(f2, now);
+            osc2.frequency.exponentialRampToValueAtTime(f2 * 0.72, now + 0.045);
+            g2.gain.setValueAtTime(0.0001, now);
+            g2.gain.linearRampToValueAtTime(0.075 * amp, now + 0.002);
+            g2.gain.exponentialRampToValueAtTime(0.0001, now + 0.052);
+            osc2.connect(g2); g2.connect(bus);
+            osc2.start(now); osc2.stop(now + 0.06);
+
+            if (this.noiseBuffer) {
+              const clkSrc = this.ctx.createBufferSource();
+              clkSrc.buffer = this.noiseBuffer;
+              const clkBp = this.ctx.createBiquadFilter();
+              clkBp.type = 'bandpass';
+              clkBp.frequency.setValueAtTime(2150 + Math.random() * 350, now);
+              clkBp.Q.value = 2.4;
+              const clkG = this.ctx.createGain();
+              clkG.gain.setValueAtTime(0.0001, now);
+              clkG.gain.linearRampToValueAtTime(0.14 * amp, now + 0.002);
+              clkG.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+              clkSrc.connect(clkBp); clkBp.connect(clkG); clkG.connect(bus);
+              clkSrc.start(now, Math.random() * 0.4, 0.045);
+            }
+          }
+        },
+
         // Grounded stone-on-sand placement: soft low thud + fine sand settle + style-colored subtle resonance
         playStoneTap(xNorm = 0.5) {
           if (!this.ctx || !state.soundEnabled) return;
@@ -2909,7 +3011,14 @@
       const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' });
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+      const _isCoarsePtr = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _isCoarsePtr ? 1.35 : 1.5));
+      let _shadowThrottleAcc = 0;
+      function requestShadowUpdate() {
+        renderer.shadowMap.needsUpdate = true;
+      }
 
       // Media-Art Gallery Lighting (Soft Diffused Key + Airy Sky Fill + Drifting Seasonal Projection Lights)
       const hemiLight = new THREE.HemisphereLight(0xd8e2f2, 0x352e29, 0.46);
@@ -3048,8 +3157,9 @@
           }
         `
       });
-      const hdriSkyDome = new THREE.Mesh(new THREE.SphereGeometry(128, 48, 32), hdriSkyMat);
+      const hdriSkyDome = new THREE.Mesh(new THREE.SphereGeometry(128, 36, 24), hdriSkyMat);
       hdriSkyDome.renderOrder = -10;
+      hdriSkyDome.visible = false;
       scene.add(hdriSkyDome);
 
       const HDRI_SKY_KEYS = [
@@ -3421,6 +3531,8 @@
 
       // --- Marine Bioluminescence (Noctiluca / Glowing Sea Microorganisms) Particle System ---
       const MAX_RAKE_PARTICLES = 1400;
+      let _rakeParticlesActive = false;
+      let _rainDropsActive = false;
       const rpPositions = new Float32Array(MAX_RAKE_PARTICLES * 3);
       const rpAlphas = new Float32Array(MAX_RAKE_PARTICLES);
       const rpSizes = new Float32Array(MAX_RAKE_PARTICLES);
@@ -3560,6 +3672,7 @@
             }
           }
         }
+        _rakeParticlesActive = true;
         rakeParticleGeo.attributes.position.needsUpdate = true;
         rakeParticleGeo.attributes.aSize.needsUpdate = true;
         rakeParticleGeo.attributes.aTint.needsUpdate = true;
@@ -6628,18 +6741,44 @@
         let x = wx;
         let z = wz;
         let deflected = false;
+        let hitItem = null;
+        let maxPush = 0;
         for (let pass = 0; pass < 2; pass++) {
           for (let i = 0; i < state.items.length; i++) {
-            const res = itemSignedDistance(x, z, state.items[i]);
+            const it = state.items[i];
+            const res = itemSignedDistance(x, z, it);
             if (res.dist < margin) {
               const push = margin - res.dist;
               x += res.nx * push;
               z += res.nz * push;
               deflected = true;
+              if (push > maxPush) {
+                maxPush = push;
+                hitItem = it;
+              }
             }
           }
         }
-        return { x, z, deflected };
+        return { x, z, deflected, hitItem, penetration: maxPush };
+      }
+
+      let _lastToolBumpMs = 0;
+      let _lastToolBumpId = null;
+      let _lastStylusMoveMs = 0;
+
+      function maybeTriggerToolBump(defPos, speedUnitsPerSec, xNorm = 0.5) {
+        if (!defPos || !defPos.deflected || !defPos.hitItem) return;
+        const pen = defPos.penetration || 0;
+        // Require a firm hit (enough approach speed or deep penetration), not gentle edge sliding
+        if (speedUnitsPerSec < 2.2 && pen < 0.085) return;
+        const now = performance.now();
+        const sameItem = _lastToolBumpId === defPos.hitItem.id;
+        const cooldown = sameItem ? 220 : 130;
+        if (now - _lastToolBumpMs < cooldown) return;
+        _lastToolBumpMs = now;
+        _lastToolBumpId = defPos.hitItem.id;
+        const intensity = Math.max(0.35, Math.min(1.0, (speedUnitsPerSec - 1.6) / 6.5 + pen * 2.4));
+        audio.playToolBump(defPos.hitItem.type, intensity, xNorm);
       }
 
       // Deflect a sim point (sx, sy) using the exact same oriented world collision shapes
@@ -7133,6 +7272,7 @@
       }
 
       function settleAllItemHeights() {
+        requestShadowUpdate();
         // Settle base supports first, then trees/frogs/lanterns resting on top of them
         const ordered = [...state.items].sort((a, b) => {
           const aSup = SUPPORT_SURFACE_TYPES.has(a.type) ? 0 : 1;
@@ -7580,6 +7720,7 @@
       }
 
       function applyGardenStyle(newStyle, silent = false) {
+        requestShadowUpdate();
         if (!STYLE_LABELS[newStyle]) return;
         state.gardenStyle = newStyle;
         const t = getT();
@@ -8153,6 +8294,7 @@
       }
 
       function applyTimeLighting(t) {
+        requestShadowUpdate();
         const idx = TIME_KEYS.findIndex(k => k.name === t);
         if (idx >= 0) {
           state.timePhase = idx;
@@ -8414,7 +8556,7 @@
       };
 
       const petals = [];
-      for (let i = 0; i < 54; i++) {
+      for (let i = 0; i < 30; i++) {
         const mat = makeParticleMat('spring', i, 0.94);
         const m = new THREE.Mesh(seasonalGeoVariants.spring[i % 3], mat);
         const sc = 1.32 + Math.random() * 0.52;
@@ -8448,6 +8590,7 @@
       }
 
       function applySeason(seasonName, showNotice = false) {
+        requestShadowUpdate();
         if (!SEASON_PROFILES[seasonName]) return;
         const prevSeason = state.season;
         state.season = seasonName;
@@ -8491,7 +8634,7 @@
 
       // Extra burst pool for Spring/Autumn/Winter weather events
       const burstPetals = [];
-      for (let i = 0; i < 68; i++) {
+      for (let i = 0; i < 34; i++) {
         const mat = makeParticleMat('spring', i, 0);
         const m = new THREE.Mesh(seasonalGeoVariants.spring[i % 3], mat);
         const sc = 1.32 + Math.random() * 0.55;
@@ -8523,7 +8666,7 @@
       const rainDrops = [];
       const rainGeo = new THREE.CylinderGeometry(0.011, 0.020, 1.25, 5);
       const rainMat = new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.72, depthWrite: false });
-      for (let i = 0; i < 340; i++) {
+      for (let i = 0; i < 160; i++) {
         const r = new THREE.Mesh(rainGeo, rainMat);
         r.visible = false;
         r.rotation.z = 0;
@@ -9593,8 +9736,9 @@
         saveUndo();
         state.isDrawing = true;
         const startPos = deflectWorldCursor(hit.pt.x, hit.pt.z);
-        state.preStrokeHeightMap = new Float32Array(state.heightMap);
-        state.strokePts = [{ x: startPos.x, z: startPos.z }];
+        state.preStrokeHeightMap = (state.tool === 'rake') ? new Float32Array(state.heightMap) : null;
+        state.strokePts = (state.tool === 'rake') ? [{ x: startPos.x, z: startPos.z }] : null;
+        _lastStylusMoveMs = performance.now();
         state.targetWorldPt = { x: hit.pt.x, z: hit.pt.z };
         state.smoothTargetPt = { x: hit.pt.x, z: hit.pt.z };
         state.currentWorldPt = { x: startPos.x, z: startPos.z };
@@ -9714,7 +9858,14 @@
 
         // Direct 1:1 unsmoothed drawing for the stick ('stylus') only — zero lag, zero curve correction
         if (state.tool === 'stylus' && state.currentWorldPt && state.lastSimPt) {
+          const nowStylusMs = performance.now();
+          const stylusDt = _lastStylusMoveMs ? Math.max(0.008, Math.min(0.1, (nowStylusMs - _lastStylusMoveMs) / 1000)) : 0.016;
+          _lastStylusMoveMs = nowStylusMs;
+          const rawApproach = Math.hypot(hit.pt.x - state.currentWorldPt.x, hit.pt.z - state.currentWorldPt.z);
           const defPos = deflectWorldCursor(hit.pt.x, hit.pt.z);
+          if (defPos.deflected) {
+            maybeTriggerToolBump(defPos, rawApproach / stylusDt, hit.xNorm);
+          }
           const dWx = defPos.x - state.currentWorldPt.x;
           const dWz = defPos.z - state.currentWorldPt.z;
           const moveWorld = Math.hypot(dWx, dWz);
@@ -9992,6 +10143,11 @@
             }
           }
           applyContinuousTime(state.timePhase);
+          _shadowThrottleAcc += dt;
+          if (_shadowThrottleAcc >= 0.25) {
+            _shadowThrottleAcc = 0;
+            requestShadowUpdate();
+          }
         }
 
         // Gentle organic candle flicker on every lantern (independent phase & occasional soft breeze dip)
@@ -10030,6 +10186,10 @@
               sn.node.rotation.x = Math.cos(t * 0.85 + 0.7) * sn.amp * 0.65 * gust;
             }
           }
+        }
+
+        if (state.items.length > 0 && (state.draggingItem || showcaseState.active)) {
+          requestShadowUpdate();
         }
 
         // Update night fireflies (zero-closure indexed loop)
@@ -10114,14 +10274,15 @@
                 if (anim.isErasing && !stroke.isErase) {
                   const hm = state.heightMap;
                   for (let k = 0; k < hm.length; k++) hm[k] *= 0.12;
-                  state.items.forEach(it => displaceSandForItem(it));
+                  for (let ii = 0; ii < state.items.length; ii++) displaceSandForItem(state.items[ii]);
                   syncSandMesh(null);
+                  requestShadowUpdate();
                 }
                 anim.isErasing = !!stroke.isErase;
 
                 const nextTool = stroke.tool || 'rake';
                 const nextTines = stroke.tines || 5;
-                const startSample = sampleStrokeAt(stroke, 0);
+                const startSample = _sampleStrokeAt(stroke, 0, _tmpStrokeSample);
                 const startPan = Math.max(-0.82, Math.min(0.82, startSample.x / Math.max(4, state.worldW * 0.5)));
                 if (state.tool !== nextTool || state.tines !== nextTines) {
                   state.tool = nextTool;
@@ -10241,7 +10402,11 @@
           const nextWx = state.currentWorldPt.x + (state.smoothTargetPt.x - state.currentWorldPt.x) * alpha;
           const nextWz = state.currentWorldPt.z + (state.smoothTargetPt.z - state.currentWorldPt.z) * alpha;
 
+          const rawApproach = Math.hypot(nextWx - state.currentWorldPt.x, nextWz - state.currentWorldPt.z);
           const defPos = deflectWorldCursor(nextWx, nextWz);
+          if (defPos.deflected) {
+            maybeTriggerToolBump(defPos, rawApproach / Math.max(0.008, dt), state.currentXNorm);
+          }
           const moveWorld = Math.hypot(defPos.x - state.currentWorldPt.x, defPos.z - state.currentWorldPt.z);
 
           if (moveWorld > 0.010) {
@@ -10780,32 +10945,37 @@
           }
         }
         mediaWaveMesh.visible = hasActiveWave;
-        // Update Colorless Moonlight Rake Micro-Particles (random individual twinkle & dissolve)
-        let rpDirty = false;
-        for (let pi = 0; pi < MAX_RAKE_PARTICLES; pi++) {
-          const m = rpMeta[pi];
-          if (m.age < m.maxAge) {
-            m.age += dt;
-            if (m.age < 0) continue;
-            const t = m.age / m.maxAge;
-            if (t >= 1) {
-              rpAlphas[pi] = 0;
-              rpPositions[pi * 3 + 1] = -10;
-            } else {
-              rpPositions[pi * 3] += m.vx * dt;
-              rpPositions[pi * 3 + 1] += m.vy * dt;
-              rpPositions[pi * 3 + 2] += m.vz * dt;
-              const fadeIn = Math.min(1, m.age / 0.14);
-              const fadeOut = Math.pow(1 - t, m.fadeExp);
-              const twinkle = 0.72 + 0.28 * Math.sin(m.age * 3.8 + m.phase);
-              rpAlphas[pi] = fadeIn * fadeOut * twinkle * m.peak;
+        // Update Colorless Moonlight Rake Micro-Particles (skipped completely when idle)
+        if (_rakeParticlesActive) {
+          let rpDirty = false;
+          let rpStillAlive = false;
+          for (let pi = 0; pi < MAX_RAKE_PARTICLES; pi++) {
+            const m = rpMeta[pi];
+            if (m.age < m.maxAge) {
+              m.age += dt;
+              if (m.age < 0) { rpStillAlive = true; continue; }
+              const t = m.age / m.maxAge;
+              if (t >= 1) {
+                rpAlphas[pi] = 0;
+                rpPositions[pi * 3 + 1] = -10;
+              } else {
+                rpPositions[pi * 3] += m.vx * dt;
+                rpPositions[pi * 3 + 1] += m.vy * dt;
+                rpPositions[pi * 3 + 2] += m.vz * dt;
+                const fadeIn = Math.min(1, m.age / 0.14);
+                const fadeOut = Math.pow(1 - t, m.fadeExp);
+                const twinkle = 0.72 + 0.28 * Math.sin(m.age * 3.8 + m.phase);
+                rpAlphas[pi] = fadeIn * fadeOut * twinkle * m.peak;
+                rpStillAlive = true;
+              }
+              rpDirty = true;
             }
-            rpDirty = true;
           }
-        }
-        if (rpDirty) {
-          rakeParticleGeo.attributes.position.needsUpdate = true;
-          rakeParticleGeo.attributes.aAlpha.needsUpdate = true;
+          if (rpDirty) {
+            rakeParticleGeo.attributes.position.needsUpdate = true;
+            rakeParticleGeo.attributes.aAlpha.needsUpdate = true;
+          }
+          if (!rpStillAlive) _rakeParticlesActive = false;
         }
 
         // Update Refined Concentric Water-Wave Ripples (zero-closure indexed loop)
@@ -10924,18 +11094,23 @@
           mote.material.opacity = fadeIn * fadeOut * 0.46;
         }
 
-        // Update Visible Summer Rain Streaks, Per-Droplet Sand Wetting, Impact Ripples & Gradual Drying
+        // Update Visible Summer Rain Streaks (skipped completely when dry & idle)
         const raining = state.eventActive === 'summer';
+        if (raining) _rainDropsActive = true;
+        if (_rainDropsActive) {
         let nextSplashIdx = 0;
+        let anyDropVis = false;
         for (let rdi = 0; rdi < rainDrops.length; rdi++) {
           const r = rainDrops[rdi];
           if (!raining) {
             if (r.visible) {
               r.position.y -= dt * (r.userData.speed || 14.0);
               if (r.position.y < 0.08) r.visible = false;
+              else anyDropVis = true;
             }
             continue;
           }
+          anyDropVis = true;
           r.visible = true;
           r.position.y -= dt * (r.userData.speed || 14.0);
           if (r.position.y < 0.10) {
@@ -10971,6 +11146,8 @@
               (Math.random() - 0.5) * state.worldD * 1.04
             );
           }
+        }
+        if (!raining && !anyDropVis) _rainDropsActive = false;
         }
 
         for (let rpi = 0; rpi < rainRipples.length; rpi++) {
@@ -11194,7 +11371,7 @@
           camera.lookAt(showcaseState.panX, 0.25, showcaseState.panZ);
         }
 
-        hdriSkyUniforms.uTime.value = nowMs * 0.001;
+        if (hdriSkyDome.visible) hdriSkyUniforms.uTime.value = nowMs * 0.001;
         renderer.render(scene, camera);
         _hasRenderedFirstFrame = true;
         requestAnimationFrame(animate);
@@ -11296,8 +11473,8 @@
             if (state.sameToolTapCount >= 3 && btnStickTool) {
               state.stickUnlocked = true;
               btnStickTool.classList.remove('hidden');
-              state.tool = 'rake';
-              state.lastSandTool = 'rake';
+              state.tool = 'stylus';
+              state.lastSandTool = 'stylus';
               state.tines = 1;
               document.querySelectorAll('.main-tool').forEach(b => b.classList.remove('active'));
               btnStickTool.classList.add('active');
@@ -12152,8 +12329,12 @@
         state.lastSimPt = null;
         // Restore user's selected tool
         state.tool = state.lastSandTool;
-        const activeBtn = document.querySelector('.main-tool.active');
-        if (activeBtn && activeBtn.dataset.tines) state.tines = Number(activeBtn.dataset.tines);
+        if (state.tool === 'stylus') {
+          state.tines = 1;
+        } else {
+          const activeBtn = document.querySelector('.main-tool.active');
+          if (activeBtn && activeBtn.dataset.tines) state.tines = Number(activeBtn.dataset.tines);
+        }
         rebuildToolCursor();
         audio.stopRake();
         document.getElementById('btnBreath').classList.toggle('active', state.breathOpen);
@@ -12164,7 +12345,11 @@
       let breathHoldTimer = null;
       let breathHoldTriggered = false;
 
+      breathBtn.style.touchAction = 'none';
+      breathBtn.addEventListener('contextmenu', (e) => e.preventDefault());
       breathBtn.addEventListener('pointerdown', () => {
+        if (!audio.ctx) audio.setEnabled(true);
+        else if (audio.ctx.state === 'suspended') { try { audio.ctx.resume(); } catch (_) {} }
         breathHoldTriggered = false;
         clearTimeout(breathHoldTimer);
         breathHoldTimer = setTimeout(() => {
@@ -12272,6 +12457,7 @@
           const minsFromDawn = Number(e.target.value); // 0 = 06:00, 1440 = next day 06:00
           state.timePhase = (minsFromDawn / 360) % 4;
           applyContinuousTime(state.timePhase);
+          requestShadowUpdate();
         });
       }
 
@@ -12901,6 +13087,8 @@
         showcaseState.lastTapAt = 0;
         showcaseState.resumeAutoAt = performance.now() + 200;
         showcaseState.active = true;
+        hdriSkyDome.visible = true;
+        requestShadowUpdate();
 
         if (topHeader) topHeader.classList.add('hidden');
         if (bottomDock) {
@@ -12920,6 +13108,8 @@
 
       function closeShareShowcase() {
         showcaseState.active = false;
+        hdriSkyDome.visible = false;
+        requestShadowUpdate();
         showcaseState.panX = 0;
         showcaseState.panZ = 0;
         showcaseState.targetPanX = 0;
