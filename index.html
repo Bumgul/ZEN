@@ -989,6 +989,13 @@
 
   <script>
     (() => {
+      // --- Adaptive Quality Profile (PC high-res fine sand vs Mobile balanced smooth sand) ---
+      const _isCoarsePtr = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const _SAND_SIM_W = _isCoarsePtr ? 480 : 640;
+      const _SAND_SIM_H = _isCoarsePtr ? 360 : 480;
+      const _SAND_MESH_W = _SAND_SIM_W / 2;
+      const _SAND_MESH_H = _SAND_SIM_H / 2;
+
       // --- State ---
       const state = {
         tool: 'rake',         // 'rake' | 'stylus' | 'smooth' | 'place'
@@ -1033,9 +1040,9 @@
         // 3D World dimensions (fullscreen sand expanse)
         worldW: 24,
         worldD: 18,
-        // Heightfield physics grid
-        simW: 400,
-        simH: 300,
+        // Heightfield physics grid (adaptive: 640x480 PC / 480x360 Mobile)
+        simW: _SAND_SIM_W,
+        simH: _SAND_SIM_H,
         heightMap: null,
         grainMap: null,
         dirtyBox: null,
@@ -3013,8 +3020,11 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
-      const _isCoarsePtr = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _isCoarsePtr ? 1.35 : 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _isCoarsePtr ? 1.45 : 1.75));
+      const _maxAniso = (renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function')
+        ? renderer.capabilities.getMaxAnisotropy()
+        : 1;
+      const _sandAniso = Math.min(_isCoarsePtr ? 4 : 8, Math.max(1, _maxAniso));
       let _shadowThrottleAcc = 0;
       function requestShadowUpdate() {
         renderer.shadowMap.needsUpdate = true;
@@ -3256,86 +3266,91 @@
         g.fillRect(0, 0, size, size);
 
         if (type === 'white') {
-          // Natural matte Shirakawa / Masato dry mineral sand (zero glare sparkles, tactile fine mineral grains)
+          // Silky matte Shirakawa / Masato dry mineral sand (ultra-fine natural mineral grains, zero blocky noise)
           const grainCols = [
-            'rgba(182,171,155,0.30)', 'rgba(154,143,128,0.24)',
-            'rgba(226,218,205,0.22)', 'rgba(126,118,106,0.18)',
-            'rgba(198,188,172,0.26)'
+            'rgba(186,176,160,0.22)', 'rgba(158,148,133,0.18)',
+            'rgba(232,225,213,0.20)', 'rgba(134,126,114,0.14)',
+            'rgba(204,195,180,0.22)'
           ];
-          for (let i = 0; i < 24000; i++) {
+          for (let i = 0; i < 32000; i++) {
             const x = Math.random() * size;
             const y = Math.random() * size;
-            const sz = 0.8 + Math.random() * 1.4;
+            const sz = 0.55 + Math.random() * 0.95;
             g.fillStyle = grainCols[i % grainCols.length];
             g.fillRect(x, y, sz, sz);
           }
-          for (let i = 0; i < 1600; i++) {
-            g.fillStyle = 'rgba(105,98,88,0.22)';
-            g.fillRect(Math.random() * size, Math.random() * size, 1.1, 1.1);
+          for (let i = 0; i < 2000; i++) {
+            g.fillStyle = 'rgba(112,104,94,0.16)';
+            g.fillRect(Math.random() * size, Math.random() * size, 0.85, 0.85);
           }
         } else if (type === 'gravel') {
-          // Muted Calm Golden River Sand (Kinsa): low-saturation warm champagne-beige gold grains
-          const goldColors = ['#dfd0b4', '#c9b594', '#e6dac2', '#b9a484', '#d6c4a4'];
-          for (let i = 0; i < 14000; i++) {
+          // Fine Calm Golden River Sand (Kinsa): silky warm champagne-beige gold mineral grains
+          const goldColors = ['rgba(223,208,180,0.42)', 'rgba(201,181,148,0.36)', 'rgba(234,222,198,0.38)', 'rgba(185,164,132,0.30)', 'rgba(214,196,164,0.38)'];
+          for (let i = 0; i < 26000; i++) {
             const x = Math.random() * size;
             const y = Math.random() * size;
-            const sz = 1.3 + Math.random() * 1.9;
+            const sz = 0.75 + Math.random() * 1.15;
             g.fillStyle = goldColors[i % goldColors.length];
             g.fillRect(x, y, sz, sz);
           }
-          for (let i = 0; i < 1200; i++) {
-            g.fillStyle = i % 3 === 0 ? 'rgba(246,238,220,0.42)' : 'rgba(148,128,98,0.22)';
-            g.fillRect(Math.random() * size, Math.random() * size, 1.5, 1.5);
+          for (let i = 0; i < 1800; i++) {
+            g.fillStyle = i % 3 === 0 ? 'rgba(246,238,220,0.32)' : 'rgba(148,128,98,0.18)';
+            g.fillRect(Math.random() * size, Math.random() * size, 1.05, 1.05);
           }
         } else {
-          // Volcanic obsidian black sand: high-contrast charcoal basalt grains & silver-quartz sparkles
-          const basaltColors = ['#2f333a', '#4a505b', '#25282e', '#5d6472', '#69584f'];
-          for (let i = 0; i < 12000; i++) {
+          // Fine Volcanic Obsidian Black Sand: refined charcoal basalt micro-grains & subtle quartz glint
+          const basaltColors = ['rgba(47,51,58,0.45)', 'rgba(74,80,91,0.40)', 'rgba(37,40,46,0.42)', 'rgba(93,100,114,0.34)', 'rgba(105,88,79,0.28)'];
+          for (let i = 0; i < 24000; i++) {
             const x = Math.random() * size;
             const y = Math.random() * size;
-            const sz = 1.6 + Math.random() * 2.4;
+            const sz = 0.85 + Math.random() * 1.25;
             g.fillStyle = basaltColors[i % basaltColors.length];
             g.fillRect(x, y, sz, sz);
           }
-          for (let i = 0; i < 1800; i++) {
-            g.fillStyle = i % 3 === 0 ? 'rgba(225,235,250,0.58)' : 'rgba(175,190,210,0.38)';
-            g.fillRect(Math.random() * size, Math.random() * size, 1.8, 1.8);
+          for (let i = 0; i < 2000; i++) {
+            g.fillStyle = i % 3 === 0 ? 'rgba(225,235,250,0.38)' : 'rgba(175,190,210,0.26)';
+            g.fillRect(Math.random() * size, Math.random() * size, 1.1, 1.1);
           }
         }
 
-        // Pre-tile the 512x512 fine grain onto a 1024x768 full-garden canvas so tex.repeat stays (1, 1).
-        // Crucial in Three.js r128: MeshStandardMaterial shares map's uvTransform with normalMap,
-        // so repeat(6, 4.5) was shrinking normalMap into the bottom-left corner!
+        // Pre-tile fine grain onto adaptive full-garden canvas (2048x1536 PC / 1536x1152 Mobile) so tex.repeat stays (1, 1).
+        // Crucial in Three.js r128: MeshStandardMaterial shares map's uvTransform with normalMap.
+        const fullW = _isCoarsePtr ? 1536 : 2048;
+        const fullH = _isCoarsePtr ? 1152 : 1536;
+        const tileX = _isCoarsePtr ? 6.5 : 8.0;
+        const tileY = _isCoarsePtr ? 4.875 : 6.0;
         const fullC = document.createElement('canvas');
-        fullC.width = 1024;
-        fullC.height = 768;
+        fullC.width = fullW;
+        fullC.height = fullH;
         const fg = fullC.getContext('2d');
         const pat = fg.createPattern(c, 'repeat');
         fg.save();
-        fg.scale(1024 / (512 * 6.0), 768 / (512 * 4.5));
+        fg.scale(fullW / (size * tileX), fullH / (size * tileY));
         fg.fillStyle = pat;
-        fg.fillRect(0, 0, 512 * 6.0, 512 * 4.5);
+        fg.fillRect(0, 0, size * tileX, size * tileY);
         fg.restore();
 
         const tex = new THREE.CanvasTexture(fullC);
         tex.wrapS = THREE.ClampToEdgeWrapping;
         tex.wrapT = THREE.ClampToEdgeWrapping;
         tex.repeat.set(1, 1);
+        tex.anisotropy = _sandAniso;
         sandTextures[type] = tex;
         return tex;
       }
 
-      // 3D Displaced Sand Mesh (200x150 vertex mesh + 400x300 high-res NormalMap & AO)
-      const meshSegW = 200;
-      const meshSegH = 150;
+      // 3D Displaced Sand Mesh (Adaptive: 320x240 verts + 640x480 Normal/AO on PC; 240x180 + 480x360 on Mobile)
+      const meshSegW = _SAND_MESH_W;
+      const meshSegH = _SAND_MESH_H;
       const sandGeo = new THREE.PlaneGeometry(state.worldW, state.worldD, meshSegW - 1, meshSegH - 1);
       sandGeo.rotateX(-Math.PI / 2);
 
-      // High-resolution Tangent-Space Normal Map for razor-sharp sand tracks
+      // High-resolution Tangent-Space Normal Map for silky, razor-clean sand tracks
       const normalData = new Uint8Array(state.simW * state.simH * 4);
       const normalTex = new THREE.DataTexture(normalData, state.simW, state.simH, THREE.RGBAFormat);
       normalTex.magFilter = THREE.LinearFilter;
       normalTex.minFilter = THREE.LinearFilter;
+      normalTex.anisotropy = _sandAniso;
       normalTex.flipY = true;
 
       // Dynamic Groove Ambient Occlusion Map (darkens deep carved valleys, brightens ridge crests)
@@ -3343,6 +3358,7 @@
       const aoTex = new THREE.DataTexture(aoData, state.simW, state.simH, THREE.RGBAFormat);
       aoTex.magFilter = THREE.LinearFilter;
       aoTex.minFilter = THREE.LinearFilter;
+      aoTex.anisotropy = _sandAniso;
       aoTex.flipY = true;
 
       const sandMat = new THREE.MeshStandardMaterial({
@@ -6417,7 +6433,7 @@
         state.hasWetSand = false;
         state.wetDryAccum = 0;
         for (let i = 0; i < len; i++) {
-          state.grainMap[i] = (Math.random() - 0.5) * 0.04;
+          state.grainMap[i] = (Math.random() - 0.5) * (_isCoarsePtr ? 0.026 : 0.022);
         }
       }
 
@@ -6460,7 +6476,7 @@
         const maxY = box ? Math.min(h - 2, box.maxY + 2) : h - 1;
 
         const slopeStr = 0.94;
-        const grainScale = ((SAND_PROFILES[state.sandType] || SAND_PROFILES.white).grainAmp) * 0.075;
+        const grainScale = ((SAND_PROFILES[state.sandType] || SAND_PROFILES.white).grainAmp) * (_isCoarsePtr ? 0.052 : 0.044);
 
         for (let y = minY; y <= maxY; y++) {
           const yU = y > 0 ? y - 1 : 0;
@@ -6833,7 +6849,9 @@
         const h = state.simH;
         const hm = state.heightMap;
         const rm = state.relaxMask;
-        const maxSlope = (SAND_PROFILES[state.sandType] || SAND_PROFILES.white).maxSlope;
+        const { sx, sy } = getSimAxisScale();
+        const resScale = Math.max(1.0, (sx + sy) * 0.5);
+        const maxSlope = (SAND_PROFILES[state.sandType] || SAND_PROFILES.white).maxSlope / resScale;
         const rate = 0.14;
 
         const minX = Math.max(1, box.minX);
@@ -6849,16 +6867,36 @@
               const mask = rm[idx];
               if (mask < 0.01) continue;
               const localRate = rate * mask;
-              const neighbors = [idx - 1, idx + 1, idx - w, idx + w];
-              for (let k = 0; k < 4; k++) {
-                const n = neighbors[k];
-                const nMask = Math.min(mask, rm[n] > 0.01 ? rm[n] : mask * 0.5);
-                const d = hm[idx] - hm[n];
-                if (d > maxSlope) {
-                  const flow = (d - maxSlope) * localRate * nMask;
-                  hm[idx] -= flow;
-                  hm[n] += flow;
-                }
+              const halfMask = mask * 0.5;
+              let n, nMask, d, flow;
+
+              n = idx - 1;
+              d = hm[idx] - hm[n];
+              if (d > maxSlope) {
+                nMask = rm[n] > 0.01 ? (rm[n] < mask ? rm[n] : mask) : halfMask;
+                flow = (d - maxSlope) * localRate * nMask;
+                hm[idx] -= flow; hm[n] += flow;
+              }
+              n = idx + 1;
+              d = hm[idx] - hm[n];
+              if (d > maxSlope) {
+                nMask = rm[n] > 0.01 ? (rm[n] < mask ? rm[n] : mask) : halfMask;
+                flow = (d - maxSlope) * localRate * nMask;
+                hm[idx] -= flow; hm[n] += flow;
+              }
+              n = idx - w;
+              d = hm[idx] - hm[n];
+              if (d > maxSlope) {
+                nMask = rm[n] > 0.01 ? (rm[n] < mask ? rm[n] : mask) : halfMask;
+                flow = (d - maxSlope) * localRate * nMask;
+                hm[idx] -= flow; hm[n] += flow;
+              }
+              n = idx + w;
+              d = hm[idx] - hm[n];
+              if (d > maxSlope) {
+                nMask = rm[n] > 0.01 ? (rm[n] < mask ? rm[n] : mask) : halfMask;
+                flow = (d - maxSlope) * localRate * nMask;
+                hm[idx] -= flow; hm[n] += flow;
               }
               rm[idx] = mask * 0.58;
             }
@@ -6903,9 +6941,10 @@
           }
         }
 
+        const areaNorm = 1 / Math.max(0.5, sx * sy);
         if (totalRemoved > 0.001) {
           const ridgeDist = radius * 1.22;
-          const deposit = totalRemoved * 0.088;
+          const deposit = totalRemoved * areaNorm * 0.088;
           const splat = (px, py, amt, rad) => {
             const srx = Math.max(1.2, rad * sx);
             const sry = Math.max(1.2, rad * sy);
@@ -6934,7 +6973,7 @@
         }
 
         state.dirtyBox = expandBox(state.dirtyBox, minX - 2, minY - 2, maxX + 2, maxY + 2);
-        return totalRemoved;
+        return totalRemoved * areaNorm;
       }
 
       function applyTrowelPhysics(cx, cy, radius) {
@@ -7080,8 +7119,9 @@
         const worldDx = dx / Math.max(1e-4, simSx);
         const worldDy = dy / Math.max(1e-4, simSy);
         const worldDist = Math.hypot(worldDx, worldDy);
-        const stepDiv = state.tool === 'smooth' ? 1.65 : ((silent && state.batchSandUpdate) ? 0.80 : 0.55);
-        const steps = Math.max(1, Math.ceil(Math.max(effectiveDist, worldDist + Math.abs(dYaw) * halfSpan) / stepDiv));
+        const stepDiv = state.tool === 'smooth' ? 1.65 : ((silent && state.batchSandUpdate) ? 0.85 : 0.62);
+        const baseEffectiveDist = worldDist + Math.abs(dYaw) * halfSpan;
+        const steps = Math.max(1, Math.ceil(baseEffectiveDist / stepDiv));
         const fallbackDirX = worldDist > 1e-4 ? worldDx / worldDist : Math.cos(toolCursor.rotation.y || 0);
         const fallbackDirY = worldDist > 1e-4 ? worldDy / worldDist : -Math.sin(toolCursor.rotation.y || 0);
         let displacedTotal = 0;
@@ -7149,7 +7189,7 @@
             const wsy = Math.max(0, Math.min(state.simH - 1, Math.round(s2.y)));
             localWet = state.wetMap[wsy * state.simW + wsx] || 0;
           }
-          audio.updateRake(Math.max(dist, effectiveDist * 0.7), displacedTotal, xNorm, state.tool, localWet);
+          audio.updateRake(Math.max(worldDist, baseEffectiveDist * 0.7), displacedTotal, xNorm, state.tool, localWet);
         }
       }
 
@@ -8050,7 +8090,7 @@
           }
         };
 
-        // 5% chance when creating a preset: spring -> sakura, autumn -> golden maple, winter -> Christmas tree
+        // 5% chance when creating a preset: spring -> sakura, summer pond -> frog, autumn -> golden maple, winter -> Christmas tree
         const presetRareTree = Math.random() < 0.05
           ? (state.season === 'spring'
               ? 'rare_sakura'
@@ -8060,11 +8100,21 @@
                   ? 'rare_xmas_tree'
                   : null)
           : null;
+        const presetRareFrog = (state.season === 'summer' && Math.random() < 0.05) ? 'rare_frog' : null;
+        let presetRareTypeSpawned = null;
         const rareSpawnedPositions = [];
         const addPresetItem = (type, x, z, rotY, seed) => {
           const isTree = (type === 'pine' || type === 'maple');
-          const finalType = (presetRareTree && isTree) ? presetRareTree : type;
-          if (presetRareTree && isTree) rareSpawnedPositions.push({ x, z });
+          let finalType = type;
+          if (presetRareTree && isTree) {
+            finalType = presetRareTree;
+            presetRareTypeSpawned = presetRareTree;
+            rareSpawnedPositions.push({ x, z });
+          } else if (presetRareFrog && type === 'tsukubai') {
+            finalType = presetRareFrog;
+            presetRareTypeSpawned = presetRareFrog;
+            rareSpawnedPositions.push({ x, z });
+          }
           return addGardenItem(finalType, x, z, rotY, seed);
         };
 
@@ -8133,11 +8183,11 @@
         syncSandMesh(null);
         applyContinuousTime(state.timePhase);
         audio.stopRake();
-        if (presetRareTree && rareSpawnedPositions.length > 0) {
+        if (presetRareTypeSpawned && rareSpawnedPositions.length > 0) {
           audio.playChime(0, 0.95);
           rareSpawnedPositions.forEach(pt => emitLightRipple(pt.x, pt.z, null, 4.0, 5.2));
           const tRare = getT();
-          if (tRare.rareToast && tRare.rareToast[presetRareTree]) showToast(tRare.rareToast[presetRareTree]);
+          if (tRare.rareToast && tRare.rareToast[presetRareTypeSpawned]) showToast(tRare.rareToast[presetRareTypeSpawned]);
         } else {
           audio.playChime(0);
         }
@@ -8618,6 +8668,10 @@
           p.userData.restTime = 0;
           p.material.opacity = p.userData.isBurst ? 0 : 0.94;
           p.position.y = 1.2 + Math.random() * 6.2;
+          if (p.userData.shadowMesh) {
+            p.userData.shadowMesh.visible = false;
+            p.userData.shadowMesh.material.opacity = 0;
+          }
         });
         borderMossMat.color.setHex(prof.mossHex);
         document.querySelectorAll('.season-opt').forEach(b => {
@@ -8625,6 +8679,7 @@
         });
         visitorState.active = false;
         visitorGroup.visible = false;
+        visitorShadow.visible = false;
         visitorState.nextSpawnIn = 2.5;
         if (showNotice) {
           showToast(seasonName === 'summer'
@@ -9194,17 +9249,28 @@
       }
 
       function triggerSeasonalEvent() {
-        const origin = visitorGroup.position.clone();
         const s = state.season;
+        const hasVisibleVisitor = !!(visitorState.active && visitorGroup.visible &&
+          Math.abs(visitorGroup.position.x) <= state.worldW * 0.48 &&
+          Math.abs(visitorGroup.position.z) <= state.worldD * 0.48);
+        const origin = hasVisibleVisitor
+          ? visitorGroup.position.clone()
+          : new THREE.Vector3(
+              (Math.random() - 0.5) * state.worldW * 0.45,
+              0.65,
+              (Math.random() - 0.5) * state.worldD * 0.45
+            );
         if (s === 'summer') {
-          // Keep the frog in the garden enjoying the rain, with a happy little hop
-          visitorState.active = true;
-          visitorGroup.visible = true;
-          visitorState.timer = Math.max(visitorState.timer, 12.0);
-          visitorState.mode = 'move';
-          visitorState.hopState = 'crouch';
-          visitorState.hopTimer = 0.06;
-        } else {
+          // Keep the frog in the garden enjoying the rain only if the summer frog is actually present
+          if (hasVisibleVisitor && visitorState.type === 'summer') {
+            visitorState.active = true;
+            visitorGroup.visible = true;
+            visitorState.timer = Math.max(visitorState.timer, 12.0);
+            visitorState.mode = 'move';
+            visitorState.hopState = 'crouch';
+            visitorState.hopTimer = 0.06;
+          }
+        } else if (hasVisibleVisitor) {
           visitorState.active = false;
           visitorGroup.visible = false;
           visitorShadow.visible = false;
@@ -11466,8 +11532,13 @@
       state.stickUnlocked = false;
       const btnStickTool = document.getElementById('btnStickTool');
 
+      let smoothHoldTriggered = false;
       document.querySelectorAll('.main-tool').forEach(btn => {
         btn.addEventListener('click', () => {
+          if (btn.id === 'btnSmoothTool' && smoothHoldTriggered) {
+            smoothHoldTriggered = false;
+            return;
+          }
           if (state.autoAsmr) stopAutoAsmr(true);
           if (btn.id !== 'btnStickTool' && !state.stickUnlocked) {
             const tapKey = `${btn.dataset.tool || ''}:${btn.dataset.tines || ''}`;
@@ -11617,9 +11688,15 @@
       };
 
       const performFullGardenReset = () => {
+        if (state.autoAsmr) stopAutoAsmr(true);
         state.undoStack = [];
+        state.relaxBox = null;
+        state.relaxStepsLeft = 0;
         if (state.heightMap) state.heightMap.fill(0);
-        if (state.grainMap) state.grainMap.fill(0);
+        if (state.grainMap) {
+          const gAmp = _isCoarsePtr ? 0.026 : 0.022;
+          for (let i = 0; i < state.grainMap.length; i++) state.grainMap[i] = (Math.random() - 0.5) * gAmp;
+        }
         if (state.wetMap) state.wetMap.fill(0);
         if (typeof wetData !== 'undefined' && wetData) {
           wetData.fill(0);
@@ -11629,6 +11706,7 @@
         state.hasWetSand = false;
         clearAllItems();
         syncSandMesh(null);
+        requestShadowUpdate();
         if (typeof saveGardenStateNow === 'function') saveGardenStateNow();
         if (navigator.vibrate) navigator.vibrate([18, 40, 24]);
         if (state.soundEnabled) {
@@ -11672,6 +11750,7 @@
         resetUndoHoldVisual();
       };
 
+      undoBtn.style.touchAction = 'none';
       undoBtn.addEventListener('pointerdown', startUndoHold);
       undoBtn.addEventListener('pointerup', cancelUndoHold);
       undoBtn.addEventListener('pointerleave', cancelUndoHold);
@@ -11689,17 +11768,20 @@
       // Long-press on 평탄화 button flattens the entire garden
       const smoothBtn = document.getElementById('btnSmoothTool');
       let smoothHoldTimer = null;
-      let smoothHoldTriggered = false;
 
       const startSmoothHold = () => {
         smoothHoldTriggered = false;
         clearTimeout(smoothHoldTimer);
         smoothHoldTimer = setTimeout(() => {
           smoothHoldTriggered = true;
+          if (state.autoAsmr) stopAutoAsmr(true);
           saveUndo();
+          state.relaxBox = null;
+          state.relaxStepsLeft = 0;
           state.heightMap.fill(0);
           state.items.forEach(it => displaceSandForItem(it));
           syncSandMesh(null);
+          scheduleAutoSave();
           if (navigator.vibrate) navigator.vibrate(12);
           if (state.soundEnabled) {
             audio.updateRake(14, 8, 0.5, 'smooth');
@@ -11713,6 +11795,8 @@
         clearTimeout(smoothHoldTimer);
       };
 
+      smoothBtn.style.touchAction = 'none';
+      smoothBtn.addEventListener('contextmenu', (e) => e.preventDefault());
       smoothBtn.addEventListener('pointerdown', startSmoothHold);
       smoothBtn.addEventListener('pointerup', cancelSmoothHold);
       smoothBtn.addEventListener('pointerleave', cancelSmoothHold);
@@ -12482,6 +12566,7 @@
 
       document.querySelectorAll('.preset-opt').forEach(btn => {
         btn.addEventListener('click', () => {
+          if (state.autoAsmr) stopAutoAsmr(true);
           document.querySelectorAll('.preset-opt').forEach(b => b.classList.remove('active'));
           btn.classList.add('active');
           applyPreset(btn.dataset.preset);
@@ -12510,14 +12595,47 @@
         return btoa(bin);
       }
 
-      function decodeHeightMapBase64(b64, targetHm) {
+      function decodeHeightMapBase64(b64, targetHm, srcW = 0, srcH = 0) {
         if (!b64 || !targetHm) return false;
         const bin = atob(b64);
-        if (bin.length !== targetHm.length) return false;
-        for (let i = 0; i < bin.length; i++) {
-          let b = bin.charCodeAt(i);
+        if (bin.length === targetHm.length) {
+          for (let i = 0; i < bin.length; i++) {
+            let b = bin.charCodeAt(i);
+            if (b > 127) b -= 256;
+            targetHm[i] = b / 96;
+          }
+          return true;
+        }
+        // Bilinearly resample saved heightmap across different sim resolutions (e.g., legacy 400x300 -> 480x360 or 640x480)
+        let sw = srcW, sh = srcH;
+        if (!(sw > 0 && sh > 0 && sw * sh === bin.length)) {
+          if (bin.length === 400 * 300) { sw = 400; sh = 300; }
+          else if (bin.length === 480 * 360) { sw = 480; sh = 360; }
+          else if (bin.length === 640 * 480) { sw = 640; sh = 480; }
+          else return false;
+        }
+        const dw = state.simW;
+        const dh = state.simH;
+        const sample = (ix, iy) => {
+          let b = bin.charCodeAt(iy * sw + ix);
           if (b > 127) b -= 256;
-          targetHm[i] = b / 96;
+          return b / 96;
+        };
+        for (let y = 0; y < dh; y++) {
+          const fy = (y / Math.max(1, dh - 1)) * (sh - 1);
+          const y0 = Math.floor(fy);
+          const y1 = Math.min(sh - 1, y0 + 1);
+          const ty = fy - y0;
+          const row = y * dw;
+          for (let x = 0; x < dw; x++) {
+            const fx = (x / Math.max(1, dw - 1)) * (sw - 1);
+            const x0 = Math.floor(fx);
+            const x1 = Math.min(sw - 1, x0 + 1);
+            const tx = fx - x0;
+            const v00 = sample(x0, y0), v10 = sample(x1, y0);
+            const v01 = sample(x0, y1), v11 = sample(x1, y1);
+            targetHm[row + x] = (v00 * (1 - tx) + v10 * tx) * (1 - ty) + (v01 * (1 - tx) + v11 * tx) * ty;
+          }
         }
         return true;
       }
@@ -12538,6 +12656,8 @@
             timeFlowing: state.timeFlowing,
             savedW: state.worldW,
             savedD: state.worldD,
+            hmW: state.simW,
+            hmH: state.simH,
             items: state.items.map(it => ({
               type: it.type,
               x: Number(it.x.toFixed(3)),
@@ -12622,13 +12742,13 @@
           });
           state.batchSandUpdate = false;
 
-          // Restore sculpted sand heightmap
-          if (data.hm) decodeHeightMapBase64(data.hm, state.heightMap);
+          // Restore sculpted sand heightmap (bilinearly resampled if device resolution differs)
+          if (data.hm) decodeHeightMapBase64(data.hm, state.heightMap, data.hmW || 0, data.hmH || 0);
           if (state.season === 'winter') {
             state.snowCover = 0.34;
             state._lastObjSnow = -1;
-            applyWeatherToObjectGroup(borderDynamicGroup, state.snowCover, state.rainWetness);
-            state.items.forEach(it => applyWeatherToObjectGroup(it.mesh, state.snowCover, state.rainWetness));
+            applyWeatherToObjectGroup(borderDynamicGroup, state.snowCover, state.wetness || 0);
+            state.items.forEach(it => applyWeatherToObjectGroup(it.mesh, state.snowCover, state.wetness || 0));
           }
           applyContinuousTime(state.timePhase);
           syncSandMesh(null);
