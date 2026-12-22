@@ -798,7 +798,8 @@
             maxlength="42"
             autocomplete="off"
             placeholder="이 정원에 한 줄을 남겨보세요..."
-            class="serif-kr w-full bg-transparent text-center text-[14px] text-[#23262b] placeholder:text-[#9a9da3] border-b border-transparent focus:border-[#23262b]/25 focus:outline-none py-1 transition-colors"
+            class="serif-kr select-text w-full bg-transparent text-center text-[14px] text-[#23262b] placeholder:text-[#9a9da3] border-b border-transparent focus:border-[#23262b]/25 focus:outline-none py-1 transition-colors"
+            style="touch-action: auto;"
           />
           <div id="polaroidFooterRow" class="flex items-center justify-between pt-0.5 text-[#7d8189]">
             <div class="flex items-center gap-1.5">
@@ -9144,7 +9145,7 @@
       function trySnapZenCircle() {
         const pts = state.strokePts;
         if (!pts || pts.length < 14 || !state.preStrokeHeightMap) return false;
-        if (state.tool !== 'rake' && state.tool !== 'stylus') return false;
+        if (state.tool !== 'rake') return false;
 
         // 1. Path length check
         let pathLen = 0;
@@ -9536,6 +9537,30 @@
         state.lastHoverPt = { x: hit.pt.x, z: hit.pt.z };
         state.targetWorldPt = { x: hit.pt.x, z: hit.pt.z };
         state.currentXNorm = hit.xNorm;
+
+        // Direct 1:1 unsmoothed drawing for the stick ('stylus') only — zero lag, zero curve correction
+        if (state.tool === 'stylus' && state.currentWorldPt && state.lastSimPt) {
+          const defPos = deflectWorldCursor(hit.pt.x, hit.pt.z);
+          const dWx = defPos.x - state.currentWorldPt.x;
+          const dWz = defPos.z - state.currentWorldPt.z;
+          const moveWorld = Math.hypot(dWx, dWz);
+          if (moveWorld > 0.004) {
+            const prevYaw = toolCursor.rotation.y;
+            const newYaw = Math.atan2(-dWz, dWx);
+            state.currentWorldPt.x = defPos.x;
+            state.currentWorldPt.z = defPos.z;
+            if (state.smoothTargetPt) {
+              state.smoothTargetPt.x = defPos.x;
+              state.smoothTargetPt.z = defPos.z;
+            }
+            toolCursor.rotation.y = newYaw;
+            toolCursor.visible = true;
+            toolCursor.position.set(defPos.x, -0.06, defPos.z);
+            const nextSim = worldToSim(defPos.x, defPos.z);
+            simulateStroke(state.lastSimPt, nextSim, hit.xNorm, prevYaw, newYaw);
+            state.lastSimPt = nextSim;
+          }
+        }
       });
 
       function endPointer(e) {
@@ -10022,8 +10047,8 @@
           }
         }
 
-        // Silky two-stage smoothed rake/tool follow with critically-damped wrist rotation
-        if (state.isDrawing && state.targetWorldPt && state.currentWorldPt && state.lastSimPt) {
+        // Silky two-stage smoothed rake/tool follow with critically-damped wrist rotation (bypassed for raw 1:1 'stylus')
+        if (state.isDrawing && state.tool !== 'stylus' && state.targetWorldPt && state.currentWorldPt && state.lastSimPt) {
           if (!state.smoothTargetPt) state.smoothTargetPt = { x: state.targetWorldPt.x, z: state.targetWorldPt.z };
           const preAlpha = 1 - Math.exp(-16.0 * dt);
           state.smoothTargetPt.x += (state.targetWorldPt.x - state.smoothTargetPt.x) * preAlpha;
@@ -13824,6 +13849,10 @@
         const _shortcutDisplay = getShareUrl().replace(/^https?:\/\//, '').replace(/\/$/, '');
         const _dBar = document.getElementById('shareDirectLinkBar');
         if (_dBar) { _dBar.href = getShareUrl(); const _sp = _dBar.querySelector('span'); if (_sp) _sp.textContent = _shortcutDisplay; }
+        const _pCard = document.getElementById('polaroidPrintFrame');
+        const _pSheen = document.getElementById('polaroidTiltSheen');
+        if (_pCard) { _pCard.style.transition = ''; _pCard.style.transform = ''; }
+        if (_pSheen) _pSheen.style.opacity = '0';
         if (shareSheetModal) shareSheetModal.classList.remove('hidden');
         audio.playChime(0, 0.55);
       }
