@@ -3417,12 +3417,31 @@
         fg.fillStyle = pat;
         fg.fillRect(0, 0, size * tileX, size * tileY);
         fg.restore();
+        // Immediately release temporary 512x512 tile canvas backing store
+        c.width = 0;
+        c.height = 0;
+
+        // Keep only the active sand texture resident in GPU VRAM (frees ~12-25MB on sand switch)
+        Object.keys(sandTextures).forEach(k => {
+          if (k !== type && sandTextures[k]) {
+            const oldTex = sandTextures[k];
+            try {
+              if (oldTex.image && typeof oldTex.image.width === 'number') {
+                oldTex.image.width = 0;
+                oldTex.image.height = 0;
+              }
+              oldTex.dispose();
+            } catch (_) {}
+            delete sandTextures[k];
+          }
+        });
 
         const tex = new THREE.CanvasTexture(fullC);
         tex.wrapS = THREE.ClampToEdgeWrapping;
         tex.wrapT = THREE.ClampToEdgeWrapping;
         tex.repeat.set(1, 1);
         tex.anisotropy = _sandAniso;
+        tex.userData = { shared: true };
         sandTextures[type] = tex;
         return tex;
       }
@@ -4298,7 +4317,19 @@
       const toolBambooMat = new THREE.MeshStandardMaterial({ color: 0x8b9e56, roughness: 0.65, flatShading: true });
 
       function rebuildToolCursor() {
-        while (toolCursor.children.length) toolCursor.remove(toolCursor.children[0]);
+        while (toolCursor.children.length) {
+          const ch = toolCursor.children[0];
+          toolCursor.remove(ch);
+          if (ch && ch.traverse) {
+            ch.traverse(n => {
+              if (n.geometry && typeof n.geometry.dispose === 'function') {
+                try { n.geometry.dispose(); } catch (_) {}
+              }
+            });
+          } else if (ch && ch.geometry && typeof ch.geometry.dispose === 'function') {
+            try { ch.geometry.dispose(); } catch (_) {}
+          }
+        }
         if (state.tool === 'place') return;
 
         if (state.tool === 'rake') {
@@ -6581,6 +6612,8 @@
         const slopeStr = 0.94;
         const grainScale = ((SAND_PROFILES[state.sandType] || SAND_PROFILES.white).grainAmp) * (_isCoarsePtr ? 0.052 : 0.044);
 
+        const sxSlope = 0.25 * slopeStr * normSx;
+        const sySlope = 0.25 * slopeStr * normSy;
         for (let y = minY; y <= maxY; y++) {
           const yU = y > 0 ? y - 1 : 0;
           const yD = y < h - 1 ? y + 1 : h - 1;
@@ -6592,27 +6625,29 @@
             const xL = x > 0 ? x - 1 : 0;
             const xR = x < w - 1 ? x + 1 : w - 1;
             const idx = row + x;
-            const rawVal = hm[idx]; const val = Number.isFinite(rawVal) ? rawVal : 0; if (!Number.isFinite(rawVal)) hm[idx] = 0;
+            let val = hm[idx];
+            if (val !== val || val === Infinity || val === -Infinity) { val = 0; hm[idx] = 0; }
 
             // Compute crisp tangent-space normal from height gradient + fine mineral grain
             const grainPerturb = gm[idx] * grainScale;
             // Smooth 3x3 weighted Sobel gradient eliminates diagonal staircase aliasing on curved grooves
-            const dhdx = ((hm[rowU + xR] + 2 * hm[row + xR] + hm[rowD + xR]) - (hm[rowU + xL] + 2 * hm[row + xL] + hm[rowD + xL])) * 0.25 * slopeStr * normSx + grainPerturb;
-            const dhdy = ((hm[rowD + xL] + 2 * hm[rowD + x] + hm[rowD + xR]) - (hm[rowU + xL] + 2 * hm[rowU + x] + hm[rowU + xR])) * 0.25 * slopeStr * normSy - grainPerturb;
+            const dhdx = ((hm[rowU + xR] + 2 * hm[row + xR] + hm[rowD + xR]) - (hm[rowU + xL] + 2 * hm[row + xL] + hm[rowD + xL])) * sxSlope + grainPerturb;
+            const dhdy = ((hm[rowD + xL] + 2 * hm[rowD + x] + hm[rowD + xR]) - (hm[rowU + xL] + 2 * hm[rowU + x] + hm[rowU + xR])) * sySlope - grainPerturb;
             const inv = 1 / Math.sqrt(dhdx * dhdx + dhdy * dhdy + 1);
 
-            const nx = -dhdx * inv;
-            const ny = dhdy * inv; // flipY tangent space Y
-            const nz = inv;
+            const rn = (((-dhdx * inv) * 0.5 + 0.5) * 255) | 0;
+            const gn = (((dhdy * inv) * 0.5 + 0.5) * 255) | 0;
+            const bn = (((inv) * 0.5 + 0.5) * 255) | 0;
 
-            const p = idx * 4;
-            normalData[p]     = Math.max(0, Math.min(255, Math.floor((nx * 0.5 + 0.5) * 255)));
-            normalData[p + 1] = Math.max(0, Math.min(255, Math.floor((ny * 0.5 + 0.5) * 255)));
-            normalData[p + 2] = Math.max(0, Math.min(255, Math.floor((nz * 0.5 + 0.5) * 255)));
+            const p = idx << 2;
+            normalData[p]     = rn < 0 ? 0 : rn > 255 ? 255 : rn;
+            normalData[p + 1] = gn < 0 ? 0 : gn > 255 ? 255 : gn;
+            normalData[p + 2] = bn < 0 ? 0 : bn > 255 ? 255 : bn;
             normalData[p + 3] = 255;
 
             // Valley ambient occlusion: deep grooves darken, raised crests stay crisp
-            const ao = Math.max(138, Math.min(255, Math.floor(235 + val * 58)));
+            const aoRaw = (235 + val * 58) | 0;
+            const ao = aoRaw < 138 ? 138 : aoRaw > 255 ? 255 : aoRaw;
             aoData[p] = ao;
             aoData[p + 1] = ao;
             aoData[p + 2] = ao;
@@ -6620,27 +6655,29 @@
           }
         }
 
-        // Update 200x150 vertex heights (downsampled 2x2 from 400x300 heightMap)
-        const vMinX = Math.floor(minX / 2);
-        const vMaxX = Math.min(meshSegW - 1, Math.ceil(maxX / 2));
-        const vMinY = Math.floor(minY / 2);
-        const vMaxY = Math.min(meshSegH - 1, Math.ceil(maxY / 2));
+        // Update vertex heights (downsampled 2x2 from heightMap with hoisted row indices)
+        const vMinX = minX >> 1;
+        const vMaxX = Math.min(meshSegW - 1, (maxX + 1) >> 1);
+        const vMinY = minY >> 1;
+        const vMaxY = Math.min(meshSegH - 1, (maxY + 1) >> 1);
+        const wMax = w - 1;
+        const hMax = h - 1;
         for (let vy = vMinY; vy <= vMaxY; vy++) {
-          const sy = Math.min(h - 1, vy * 2);
-          const syU = sy > 0 ? sy - 1 : 0;
-          const syD = sy < h - 1 ? sy + 1 : h - 1;
+          const sy = vy * 2 < hMax ? vy * 2 : hMax;
+          const rC = sy * w;
+          const rU = (sy > 0 ? sy - 1 : 0) * w;
+          const rD = (sy < hMax ? sy + 1 : hMax) * w;
+          const vRow = vy * meshSegW;
           for (let vx = vMinX; vx <= vMaxX; vx++) {
-            const sx = Math.min(w - 1, vx * 2);
+            const sx = vx * 2 < wMax ? vx * 2 : wMax;
             const sxL = sx > 0 ? sx - 1 : 0;
-            const sxR = sx < w - 1 ? sx + 1 : w - 1;
-            // 3x3 weighted filter eliminates 2x2 downsampling jaggedness in low-angle 3D views
-            const c = hm[sy * w + sx];
+            const sxR = sx < wMax ? sx + 1 : wMax;
             const avgH = (
-              hm[syU * w + sxL] + 2 * hm[syU * w + sx] + hm[syU * w + sxR] +
-              2 * hm[sy * w + sxL] + 4 * c + 2 * hm[sy * w + sxR] +
-              hm[syD * w + sxL] + 2 * hm[syD * w + sx] + hm[syD * w + sxR]
+              hm[rU + sxL] + 2 * hm[rU + sx] + hm[rU + sxR] +
+              2 * hm[rC + sxL] + 4 * hm[rC + sx] + 2 * hm[rC + sxR] +
+              hm[rD + sxL] + 2 * hm[rD + sx] + hm[rD + sxR]
             ) * 0.0625;
-            pos.setY(vy * meshSegW + vx, Number.isFinite(avgH) ? avgH * 0.068 : 0);
+            pos.setY(vRow + vx, (avgH === avgH && avgH !== Infinity && avgH !== -Infinity) ? avgH * 0.068 : 0);
           }
         }
 
@@ -7035,14 +7072,21 @@
 
         let totalRemoved = 0;
 
+        const invRx = 1 / rx;
+        const invRy = 1 / ry;
+        const rm = state.relaxMask;
         for (let y = minY; y <= maxY; y++) {
           const row = y * w;
+          const nyu = (y - cy) * invRy;
+          const nyuSq = nyu * nyu;
           for (let x = minX; x <= maxX; x++) {
-            const u = Math.hypot((x - cx) / rx, (y - cy) / ry);
-            if (u < 1.0) {
+            const nxu = (x - cx) * invRx;
+            const uSq = nxu * nxu + nyuSq;
+            if (uSq < 1.0) {
               const idx = row + x;
+              const u = Math.sqrt(uSq);
               const falloff = 0.5 * (1 + Math.cos(Math.PI * u));
-              if (state.relaxMask && falloff > state.relaxMask[idx]) state.relaxMask[idx] = falloff;
+              if (rm && falloff > rm[idx]) rm[idx] = falloff;
               const desired = targetDepth * falloff;
               if (hm[idx] > desired) {
                 const delta = (hm[idx] - desired) * pushStrength;
@@ -7057,24 +7101,38 @@
         if (totalRemoved > 0.001) {
           const ridgeDist = radius * 1.22;
           const deposit = totalRemoved * areaNorm * 0.088;
+          const invSimW = state.worldW / Math.max(1, w - 1);
+          const invSimH = state.worldD / Math.max(1, h - 1);
+          const halfW = state.worldW * 0.5;
+          const halfD = state.worldD * 0.5;
+          const hasItems = state.items.length > 0;
           const splat = (px, py, amt, rad) => {
             const srx = Math.max(1.2, rad * sx);
             const sry = Math.max(1.2, rad * sy);
+            const invSrx = 1 / srx;
+            const invSry = 1 / sry;
             const sx0 = Math.max(1, Math.floor(px - srx));
             const sx1 = Math.min(w - 2, Math.ceil(px + srx));
             const sy0 = Math.max(1, Math.floor(py - sry));
             const sy1 = Math.min(h - 2, Math.ceil(py + sry));
+            const halfAmt = amt * 0.50;
             for (let y = sy0; y <= sy1; y++) {
+              const row = y * w;
+              const nyu = (y - py) * invSry;
+              const nyuSq = nyu * nyu;
+              const wz = y * invSimH - halfD;
               for (let x = sx0; x <= sx1; x++) {
-                const u = Math.hypot((x - px) / srx, (y - py) / sry);
-                if (u < 1.0) {
-                  const wpt = simToWorld(x, y);
-                  const blocked = isInsideAnyItemWorld(wpt.x, wpt.z, 0.02);
-                  if (!blocked) {
-                    const idx = y * w + x;
-                    const sf = 0.5 * (1 + Math.cos(Math.PI * u));
-                    hm[idx] = Math.min(1.25, hm[idx] + amt * sf * 0.50);
-                    if (state.relaxMask && sf * 0.85 > state.relaxMask[idx]) state.relaxMask[idx] = sf * 0.85;
+                const nxu = (x - px) * invSrx;
+                const uSq = nxu * nxu + nyuSq;
+                if (uSq < 1.0) {
+                  if (hasItems && isInsideAnyItemWorld(x * invSimW - halfW, wz, 0.02)) continue;
+                  const idx = row + x;
+                  const sf = 0.5 * (1 + Math.cos(Math.PI * Math.sqrt(uSq)));
+                  const nv = hm[idx] + halfAmt * sf;
+                  hm[idx] = nv > 1.25 ? 1.25 : nv;
+                  if (rm) {
+                    const m = sf * 0.85;
+                    if (m > rm[idx]) rm[idx] = m;
                   }
                 }
               }
@@ -7114,21 +7172,29 @@
         const minY = Math.max(1, Math.floor(cy - ry));
         const maxY = Math.min(h - 2, Math.ceil(cy + ry));
 
+        const halfW = state.worldW * 0.5;
+        const halfD = state.worldD * 0.5;
+        const hasItems = state.items.length > 0;
+        const invHalfThick = 1 / halfThickW;
+        const invHalfBlade = 1 / halfBladeW;
+        const rm = state.relaxMask;
         for (let y = minY; y <= maxY; y++) {
           const row = y * w;
           const dzW = (y - cy) * invSimPerWorldY;
+          const wz = y * invSimPerWorldY - halfD;
+          const dzUx = dzW * uz;
+          const dzNx = dzW * nz;
           for (let x = minX; x <= maxX; x++) {
             const dxW = (x - cx) * invSimPerWorldX;
-            const along = Math.abs(dxW * ux + dzW * uz);
+            const along = Math.abs(dxW * ux + dzUx);
             if (along >= halfThickW) continue;
-            const across = Math.abs(dxW * nx + dzW * nz);
+            const across = Math.abs(dxW * nx + dzNx);
             if (across >= halfBladeW) continue;
 
-            const wpt = simToWorld(x, y);
-            if (isInsideAnyItemWorld(wpt.x, wpt.z, 0.02)) continue;
+            if (hasItems && isInsideAnyItemWorld(x * invSimPerWorldX - halfW, wz, 0.02)) continue;
 
-            const uAlong = along / halfThickW;
-            const uAcross = across / halfBladeW;
+            const uAlong = along * invHalfThick;
+            const uAcross = across * invHalfBlade;
             const wAlong = uAlong <= 0.55 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAlong) / 0.45)));
             const wAcross = uAcross <= 0.82 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAcross) / 0.18)));
             const factor = 0.94 * wAlong * wAcross;
@@ -7136,7 +7202,10 @@
             const idx = row + x;
             const localAvg = (hm[idx - 1] + hm[idx + 1] + hm[idx - w] + hm[idx + w]) * 0.25;
             hm[idx] = hm[idx] * (1 - factor) + (localAvg * 0.06) * factor;
-            if (state.relaxMask && factor * 0.55 > state.relaxMask[idx]) state.relaxMask[idx] = factor * 0.55;
+            if (rm) {
+              const m = factor * 0.55;
+              if (m > rm[idx]) rm[idx] = m;
+            }
           }
         }
         state.dirtyBox = expandBox(state.dirtyBox, minX - 2, minY - 2, maxX + 2, maxY + 2);
@@ -7156,12 +7225,13 @@
         const radSq = pushRad * pushRad;
         let stirredCount = 0;
 
-        petals.forEach(p => {
-          if (!p.visible || p.material.opacity < 0.06 || p.position.y > maxH) return;
+        for (let pi = 0; pi < petals.length; pi++) {
+          const p = petals[pi];
+          if (!p.visible || p.material.opacity < 0.06 || p.position.y > maxH) continue;
           const dx = p.position.x - wx;
           const dz = p.position.z - wz;
           const dSq = dx * dx + dz * dz;
-          if (dSq >= radSq) return;
+          if (dSq >= radSq) continue;
 
           const d = Math.sqrt(dSq) || 0.01;
           const nx = dx / d;
@@ -7194,7 +7264,7 @@
           } else {
             // Soft hand-hover air wake: moving cursor gently brushes & flutters nearby petals
             const moveMag = Math.min(1.5, Math.hypot(dirX, dirZ));
-            if (moveMag < 0.02) return;
+            if (moveMag < 0.02) continue;
             const ux = dirX / moveMag;
             const uz = dirZ / moveMag;
             const cross = ux * nz - uz * nx;
@@ -7219,7 +7289,7 @@
           const bs = ud.baseScale || 1.0;
           p.scale.set(bs, bs, bs);
           stirredCount++;
-        });
+        }
 
         if (stirredCount > 0 && !isRake) {
           audio.playPetalRustle(xNorm, isTap ? 0.78 : 0.44, stirredCount, isTap);
@@ -7981,7 +8051,18 @@
             else mats.add(obj.material);
           }
         });
+        const texProps = ['map', 'normalMap', 'aoMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap', 'bumpMap'];
+        const texs = new Set();
+        mats.forEach(m => {
+          for (let i = 0; i < texProps.length; i++) {
+            const tx = m[texProps[i]];
+            if (tx && typeof tx.dispose === 'function' && !(tx.userData && tx.userData.shared)) {
+              texs.add(tx);
+            }
+          }
+        });
         geos.forEach(g => { try { g.dispose(); } catch (_) {} });
+        texs.forEach(tx => { try { tx.dispose(); } catch (_) {} });
         mats.forEach(m => { try { m.dispose(); } catch (_) {} });
       }
 
@@ -8351,14 +8432,20 @@
         }
       }
 
-      // --- Undo ---
+      // --- Undo (Int16 quantized heightmaps: ~50% lower RAM footprint) ---
       function saveUndo() {
         if (!state.heightMap) return;
+        const srcHm = state.heightMap;
+        const qHm = new Int16Array(srcHm.length);
+        for (let i = 0; i < srcHm.length; i++) {
+          const v = Math.round(srcHm[i] * 8000);
+          qHm[i] = v < -32767 ? -32767 : v > 32767 ? 32767 : v;
+        }
         state.undoStack.push({
-          heights: new Float32Array(state.heightMap),
+          heights: qHm,
           items: state.items.map(it => ({ type: it.type, x: it.x, z: it.z, rotY: it.rotY, seed: it.seed, scaleVar: it.scaleVar, heightVar: it.heightVar }))
         });
-        if (state.undoStack.length > 12) state.undoStack.shift();
+        if (state.undoStack.length > 10) state.undoStack.shift();
       }
 
       function undo() {
@@ -8368,7 +8455,10 @@
           return;
         }
         state.batchSandUpdate = true;
-        state.heightMap.set(last.heights);
+        const dstHm = state.heightMap;
+        const qHm = last.heights;
+        const len = Math.min(dstHm.length, qHm.length);
+        for (let i = 0; i < len; i++) dstHm[i] = qHm[i] * 0.000125;
         clearAllItems();
         last.items.forEach(it => addGardenItem(it.type, it.x, it.z, it.rotY, it.seed, it.scaleVar ?? null, it.heightVar ?? null));
         state.batchSandUpdate = false;
@@ -9615,34 +9705,90 @@
         fireflies.push(f);
       }
 
-      // --- Night Shooting Star (Meteor) Hidden Event ---
+      // --- Night Shooting Star (Meteor) Hidden Event (Sculpted Celestial Starburst Comet, 3% Probability) ---
+      const METEOR_SPAWN_CHANCE = 0.03; // 3% probability per night-sky check
       const meteorGroup = new THREE.Group();
       meteorGroup.visible = false;
-      const meteorHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 1 });
-      const meteorHead = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), meteorHeadMat);
+
+      // Sculpted 3D Multi-Axis Faceted Starburst Head
+      const meteorHead = new THREE.Group();
+      const meteorCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
+      const meteorHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff2b2, transparent: true, opacity: 0.96 });
+      const meteorAccentMat = new THREE.MeshBasicMaterial({ color: 0xb8eeff, transparent: true, opacity: 0.88 });
+      const meteorGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe494, transparent: true, opacity: 0.42 });
+
+      const coreJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), meteorCoreMat);
+      meteorHead.add(coreJewel);
+      // 3 orthogonal elongated crystal star rays (gorgeous 3D starburst from both top-down & 3D views)
+      const spikeGeo = new THREE.OctahedronGeometry(0.11, 0);
+      const spikeX = new THREE.Mesh(spikeGeo, meteorHeadMat); spikeX.scale.set(3.2, 0.72, 0.72);
+      const spikeY = new THREE.Mesh(spikeGeo, meteorHeadMat); spikeY.scale.set(0.72, 3.2, 0.72);
+      const spikeZ = new THREE.Mesh(spikeGeo, meteorHeadMat); spikeZ.scale.set(0.72, 0.72, 3.2);
+      meteorHead.add(spikeX, spikeY, spikeZ);
+      // Diagonal icy-cyan cross rays
+      const diag1 = new THREE.Mesh(spikeGeo, meteorAccentMat); diag1.scale.set(2.1, 0.55, 0.55); diag1.rotation.set(0, Math.PI / 4, Math.PI / 4);
+      const diag2 = new THREE.Mesh(spikeGeo, meteorAccentMat); diag2.scale.set(2.1, 0.55, 0.55); diag2.rotation.set(0, -Math.PI / 4, -Math.PI / 4);
+      meteorHead.add(diag1, diag2);
+      // Soft luminous star aura shell
+      const meteorGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 1), meteorGlowMat);
+      meteorHead.add(meteorGlow);
+      // Delicate spinning golden orbital ring around the star
+      const meteorHaloRingMat = new THREE.MeshBasicMaterial({ color: 0xffe9a6, transparent: true, opacity: 0.72 });
+      const meteorHaloRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.02, 5, 12), meteorHaloRingMat);
+      meteorHaloRing.rotation.x = Math.PI * 0.35;
+      meteorHead.add(meteorHaloRing);
       meteorGroup.add(meteorHead);
-      const meteorGlowMat = new THREE.MeshBasicMaterial({ color: 0xaad4ff, transparent: true, opacity: 0.45 });
-      const meteorGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), meteorGlowMat);
-      meteorGroup.add(meteorGlow);
-      const meteorTailGeo = new THREE.ConeGeometry(0.11, 3.6, 6);
+
+      // Multi-Layered Prismatic Aurora Comet Tail (white-gold core -> cyan stream -> violet outer veil + twin wings)
+      const meteorInnerTailGeo = new THREE.ConeGeometry(0.085, 3.5, 6);
+      meteorInnerTailGeo.rotateX(Math.PI / 2);
+      meteorInnerTailGeo.translate(0, 0, -1.75);
+      const meteorInnerTailMat = new THREE.MeshBasicMaterial({ color: 0xfff9d8, transparent: true, opacity: 0.88 });
+      const meteorInnerTail = new THREE.Mesh(meteorInnerTailGeo, meteorInnerTailMat);
+      meteorGroup.add(meteorInnerTail);
+
+      const meteorTailGeo = new THREE.ConeGeometry(0.165, 4.7, 7);
       meteorTailGeo.rotateX(Math.PI / 2);
-      meteorTailGeo.translate(0, 0, -1.8);
-      const meteorTailMat = new THREE.MeshBasicMaterial({ color: 0xdbeeff, transparent: true, opacity: 0.72 });
+      meteorTailGeo.translate(0, 0, -2.35);
+      const meteorTailMat = new THREE.MeshBasicMaterial({ color: 0x8ee2ff, transparent: true, opacity: 0.58 });
       const meteorTail = new THREE.Mesh(meteorTailGeo, meteorTailMat);
       meteorGroup.add(meteorTail);
-      const meteorOuterTailGeo = new THREE.ConeGeometry(0.22, 4.4, 6);
+
+      const meteorOuterTailGeo = new THREE.ConeGeometry(0.28, 5.8, 7);
       meteorOuterTailGeo.rotateX(Math.PI / 2);
-      meteorOuterTailGeo.translate(0, 0, -2.2);
-      const meteorOuterTailMat = new THREE.MeshBasicMaterial({ color: 0x7fb4ff, transparent: true, opacity: 0.28 });
+      meteorOuterTailGeo.translate(0, 0, -2.9);
+      const meteorOuterTailMat = new THREE.MeshBasicMaterial({ color: 0xc694ff, transparent: true, opacity: 0.26 });
       const meteorOuterTail = new THREE.Mesh(meteorOuterTailGeo, meteorOuterTailMat);
       meteorGroup.add(meteorOuterTail);
+
+      // Twin sweeping feathered ribbon streams flanking the main tail
+      const wingTailGeo = new THREE.ConeGeometry(0.062, 3.6, 5);
+      wingTailGeo.rotateX(Math.PI / 2);
+      wingTailGeo.translate(0, 0, -1.8);
+      const meteorWingGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe38f, transparent: true, opacity: 0.52 });
+      const meteorWingCyanMat = new THREE.MeshBasicMaterial({ color: 0x9cf0ff, transparent: true, opacity: 0.48 });
+      const wingL = new THREE.Mesh(wingTailGeo, meteorWingGoldMat);
+      wingL.position.set(-0.14, 0.04, -0.18);
+      wingL.rotation.y = 0.085;
+      const wingR = new THREE.Mesh(wingTailGeo, meteorWingCyanMat);
+      wingR.position.set(0.14, -0.04, -0.18);
+      wingR.rotation.y = -0.085;
+      meteorGroup.add(wingL, wingR);
+
+      // Trailing companion micro-stars along the tail
+      const companionStar1 = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), meteorHeadMat);
+      companionStar1.position.set(0.22, 0.14, -1.15);
+      const companionStar2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.06, 0), meteorAccentMat);
+      companionStar2.position.set(-0.20, -0.10, -1.85);
+      meteorGroup.add(companionStar1, companionStar2);
       scene.add(meteorGroup);
 
       const meteorSparkles = [];
       const meteorSparkleGeo = new THREE.OctahedronGeometry(0.085, 0);
-      for (let i = 0; i < 20; i++) {
+      const sparklePalette = [0xfff4bc, 0x9be8ff, 0xe6b8ff, 0xffffff];
+      for (let i = 0; i < 32; i++) {
         const spMat = new THREE.MeshBasicMaterial({
-          color: i % 2 === 0 ? 0xfff2b2 : 0xb8dcff,
+          color: sparklePalette[i % sparklePalette.length],
           transparent: true,
           opacity: 0
         });
@@ -9656,8 +9802,9 @@
       const meteorState = {
         active: false,
         progress: 0,
-        dur: 2.35,
-        cooldown: 8.5,
+        dur: 2.55,
+        cooldown: 0,
+        checkAccum: 0,
         catchWindow: 0,
         startPos: new THREE.Vector3(),
         endPos: new THREE.Vector3(),
@@ -9717,8 +9864,8 @@
         meteorState.catchWindow = 0;
         const pan = Math.max(-0.8, Math.min(0.8, (burstCenter.x || 0) / Math.max(4, state.worldW * 0.5)));
         audio.playMeteorChime(pan);
-        for (let i = 0; i < 16; i++) {
-          const a = (i / 16) * Math.PI * 2 + Math.random() * 0.3;
+        for (let i = 0; i < 24; i++) {
+          const a = (i / 24) * Math.PI * 2 + Math.random() * 0.25;
           const spd = 1.4 + Math.random() * 2.2;
           emitMeteorSparkle(
             burstCenter,
@@ -9732,12 +9879,13 @@
         showToast(t.meteorWishToast || '🌠 별똥별에 소원을 빌었어요 · 지금 사진을 찍으면 밤하늘 폴라로이드가 열려요');
       }
 
+      const _tmpMeteorProj = new THREE.Vector3();
       function tryCatchNightMeteor(e) {
         if (!meteorState.active && meteorState.catchWindow <= 0) return false;
         const rect = glCanvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return false;
         const targetPos = meteorState.active ? meteorGroup.position : meteorState.lastPos;
-        const proj = targetPos.clone().project(camera);
+        const proj = _tmpMeteorProj.copy(targetPos).project(camera);
         const sx = (proj.x * 0.5 + 0.5) * rect.width + rect.left;
         const sy = (-proj.y * 0.5 + 0.5) * rect.height + rect.top;
         const distPx = Math.hypot(e.clientX - sx, e.clientY - sy);
@@ -10600,40 +10748,58 @@
             meteorState.active = false;
             meteorGroup.visible = false;
             meteorState.catchWindow = 2.6;
-            meteorState.cooldown = 18 + Math.random() * 14;
+            meteorState.cooldown = 12.0;
+            meteorState.checkAccum = 0;
           } else {
             const p = meteorState.progress;
             const ease = p * (2 - p * 0.45) / 1.55;
             meteorGroup.position.lerpVectors(meteorState.startPos, meteorState.endPos, Math.min(1, ease));
             meteorGroup.position.y += Math.sin(p * Math.PI) * 0.45;
             meteorState.lastPos.copy(meteorGroup.position);
-            meteorHead.rotation.y += mDt * 7.5;
-            meteorHead.rotation.z += mDt * 5.0;
+            meteorHead.rotation.y += mDt * 5.4;
+            meteorHead.rotation.z += mDt * 3.8;
+            meteorHaloRing.rotation.z -= mDt * 6.5;
+            companionStar1.rotation.y += mDt * 6.0;
+            companionStar2.rotation.y -= mDt * 5.0;
             const fade = p < 0.14 ? (p / 0.14) : p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1;
-            meteorHeadMat.opacity = fade;
-            meteorGlowMat.opacity = fade * 0.48;
-            meteorTailMat.opacity = fade * 0.78;
-            meteorOuterTailMat.opacity = fade * 0.30;
+            meteorCoreMat.opacity = fade;
+            meteorHeadMat.opacity = fade * 0.96;
+            meteorAccentMat.opacity = fade * 0.88;
+            meteorGlowMat.opacity = fade * 0.44;
+            meteorHaloRingMat.opacity = fade * 0.74;
+            meteorInnerTailMat.opacity = fade * 0.88;
+            meteorTailMat.opacity = fade * 0.60;
+            meteorOuterTailMat.opacity = fade * 0.28;
+            meteorWingGoldMat.opacity = fade * 0.54;
+            meteorWingCyanMat.opacity = fade * 0.50;
             meteorState.sparkleAccum += mDt;
-            if (meteorState.sparkleAccum >= 0.09) {
+            if (meteorState.sparkleAccum >= 0.055) {
               meteorState.sparkleAccum = 0;
               emitMeteorSparkle(
                 meteorGroup.position,
-                (Math.random() - 0.5) * 0.45,
-                -0.18 - Math.random() * 0.35,
-                (Math.random() - 0.5) * 0.45,
-                0.65
+                (Math.random() - 0.5) * 0.55,
+                -0.16 - Math.random() * 0.38,
+                (Math.random() - 0.5) * 0.55,
+                0.78
               );
             }
           }
         } else if (nightNow) {
-          meteorState.cooldown -= mDt;
-          if (meteorState.cooldown <= 0) {
-            spawnNightMeteor();
+          if (meteorState.cooldown > 0) {
+            meteorState.cooldown -= mDt;
+          } else {
+            meteorState.checkAccum += mDt;
+            if (meteorState.checkAccum >= 2.5) {
+              meteorState.checkAccum = 0;
+              if (Math.random() < METEOR_SPAWN_CHANCE) {
+                spawnNightMeteor();
+              }
+            }
           }
         } else {
           meteorGroup.visible = false;
-          if (meteorState.cooldown > 11) meteorState.cooldown = 7.5 + Math.random() * 4.5;
+          meteorState.checkAccum = 0;
+          if (meteorState.cooldown > 4) meteorState.cooldown = 0;
         }
         for (let si = 0; si < meteorSparkles.length; si++) {
           const sp = meteorSparkles[si];
@@ -13310,7 +13476,33 @@
       }
 
       // --- Init ---
-      window.addEventListener('resize', handleResize);
+      let _deskBaseW = window.innerWidth || 0;
+      let _deskBaseH = window.innerHeight || 0;
+      let _deskEnlargeReloadTimer = 0;
+      function onWindowResize() {
+        handleResize();
+        // On desktop, automatically save & refresh when the user enlarges the browser window
+        if (!_isCoarsePtr && typeof window !== 'undefined') {
+          const curW = window.innerWidth || 0;
+          const curH = window.innerHeight || 0;
+          if (curW > _deskBaseW + 24 || curH > _deskBaseH + 24) {
+            if (_deskEnlargeReloadTimer) clearTimeout(_deskEnlargeReloadTimer);
+            _deskEnlargeReloadTimer = setTimeout(() => {
+              _deskEnlargeReloadTimer = 0;
+              try { saveGardenStateNow(); } catch (_) {}
+              try {
+                if (window.location && typeof window.location.reload === 'function') {
+                  window.location.reload();
+                }
+              } catch (_) {}
+            }, 350);
+          } else {
+            if (curW < _deskBaseW) _deskBaseW = curW;
+            if (curH < _deskBaseH) _deskBaseH = curH;
+          }
+        }
+      }
+      window.addEventListener('resize', onWindowResize);
       const resetTransientInteraction = () => {
         state.isDrawing = false;
         state.draggingItem = null;
@@ -14291,6 +14483,11 @@
         }
 
         c.restore();
+        // Release temporary offscreen canvases immediately to prevent 2D GPU backing store buildup
+        artCvs.width = 0; artCvs.height = 0;
+        maskCvs.width = 0; maskCvs.height = 0;
+        dieCvs.width = 0; dieCvs.height = 0;
+        if (rimCvs) { rimCvs.width = 0; rimCvs.height = 0; }
       }
 
       function renderPolaroidStickerBarPreview(stickers) {
@@ -15429,7 +15626,21 @@
         });
       })();
 
+      function releasePolaroidBuffers() {
+        if (_capturedSquareCanvas) {
+          try { _capturedSquareCanvas.width = 0; _capturedSquareCanvas.height = 0; } catch (_) {}
+          _capturedSquareCanvas = null;
+        }
+        if (sharePreviewImg) sharePreviewImg.src = '';
+      }
+
+      function closePolaroidStudio() {
+        if (shareSheetModal) shareSheetModal.classList.add('hidden');
+        releasePolaroidBuffers();
+      }
+
       function openPolaroidStudio(mode = 'save') {
+        releasePolaroidBuffers();
         _capturedPolaroidStickers = detectPolaroidStickers();
         _capturedSquareCanvas = captureSquareGardenFrame();
         renderPolaroidStickerBarPreview(_capturedPolaroidStickers);
@@ -15446,6 +15657,8 @@
           pctx.imageSmoothingQuality = 'high';
           pctx.drawImage(_capturedSquareCanvas, 0, 0, 768, 768);
           sharePreviewImg.src = pv.toDataURL('image/jpeg', 0.92);
+          pv.width = 0;
+          pv.height = 0;
         }
         if (polaroidBrandFooter) {
           polaroidBrandFooter.textContent = 'ZEN';
@@ -15495,9 +15708,11 @@
               } else {
                 triggerLink(cvs.toDataURL('image/png'), false);
               }
+              try { cvs.width = 0; cvs.height = 0; } catch (_) {}
             }, 'image/png');
           } else {
             triggerLink(cvs.toDataURL('image/png'), false);
+            try { cvs.width = 0; cvs.height = 0; } catch (_) {}
           }
         } catch (_) {
           showToast('미리보기 사진을 길게 눌러 저장해 주세요');
@@ -15582,13 +15797,13 @@ ${url}`,
         btnPolaroidNativeShare.addEventListener('click', () => triggerNativePolaroidShare());
       }
       if (shareSheetModal) {
-        shareSheetModal.addEventListener('click', () => shareSheetModal.classList.add('hidden'));
+        shareSheetModal.addEventListener('click', closePolaroidStudio);
       }
       if (shareSheetCard) {
         shareSheetCard.addEventListener('click', (e) => e.stopPropagation());
       }
       if (btnCloseShareSheet) {
-        btnCloseShareSheet.addEventListener('click', () => shareSheetModal.classList.add('hidden'));
+        btnCloseShareSheet.addEventListener('click', closePolaroidStudio);
       }
       if (btnCopyShareLink) {
         btnCopyShareLink.addEventListener('click', async () => {
