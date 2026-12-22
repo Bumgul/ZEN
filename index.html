@@ -272,6 +272,57 @@
       padding-top: max(1rem, env(safe-area-inset-top, 0px));
       padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
     }
+    /* Pitch-black -> center-outward brightening reveal */
+    #zenCenterReveal {
+      pointer-events: none;
+    }
+    #zenCenterReveal .zen-mask-hole {
+      transform-origin: 50px 50px;
+      transform: scale(0);
+      will-change: transform;
+    }
+    #zenCenterReveal .zen-mask-veil {
+      opacity: 1;
+      will-change: opacity;
+    }
+    #zenCenterReveal .zen-reveal-glow {
+      position: absolute;
+      inset: -25vmax;
+      background: radial-gradient(circle at 50% 50%, rgba(255, 250, 238, 0.34) 0%, rgba(255, 247, 230, 0.12) 32%, rgba(255, 247, 230, 0) 66%);
+      transform: scale(0.12);
+      opacity: 0;
+      will-change: transform, opacity;
+    }
+    #guideZenCard {
+      background: rgba(46, 50, 58, 0.90);
+      border-color: rgba(255, 250, 240, 0.24);
+      box-shadow:
+        0 24px 56px -12px rgba(0, 0, 0, 0.72),
+        inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    }
+    #zenCenterReveal.is-revealing .zen-mask-hole {
+      animation: zenMaskOpen 2.65s cubic-bezier(0.20, 0.96, 0.34, 1) forwards;
+    }
+    #zenCenterReveal.is-revealing .zen-mask-veil {
+      animation: zenVeilDissolve 2.65s cubic-bezier(0.20, 0.96, 0.34, 1) forwards;
+    }
+    #zenCenterReveal.is-revealing .zen-reveal-glow {
+      animation: zenCenterGlow 2.35s cubic-bezier(0.20, 0.96, 0.34, 1) forwards;
+    }
+    @keyframes zenMaskOpen {
+      0% { transform: scale(0); }
+      100% { transform: scale(2.15); }
+    }
+    @keyframes zenVeilDissolve {
+      0% { opacity: 1; }
+      72% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+    @keyframes zenCenterGlow {
+      0% { transform: scale(0.12); opacity: 0; }
+      24% { opacity: 0.85; }
+      100% { transform: scale(2.35); opacity: 0; }
+    }
     /* Special Rare-Sticker Polaroid Frame Editions */
     #polaroidPrintFrame {
       transition: background 0.35s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
@@ -534,12 +585,20 @@
                 <p id="aboutZenSubtitle" class="text-[11px] opacity-65 mt-0.5">손안의 작은 정원</p>
               </div>
             </div>
-            <button id="btnCloseAboutZen" type="button" class="tool-btn w-7 h-7 rounded-full flex items-center justify-center opacity-70 hover:opacity-100" aria-label="닫기">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-                <line x1="18" y1="6" x2="6" y2="18" />
-                <line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
+            <div class="flex items-center gap-1">
+              <button id="btnOpenGuideFromAbout" type="button" class="tool-btn w-7 h-7 rounded-full flex items-center justify-center opacity-70 hover:opacity-100" title="ZEN 정원 가꾸는법" aria-label="ZEN 정원 가꾸는법">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M2.5 6.5A2.5 2.5 0 0 1 5 4h5a3 3 0 0 1 2 1 3 3 0 0 1 2-1h5a2.5 2.5 0 0 1 2.5 2.5v11A1.5 1.5 0 0 1 20 19h-6a2 2 0 0 0-2 1.5A2 2 0 0 0 10 19H4a1.5 1.5 0 0 1-1.5-1.5v-11z" />
+                  <path d="M12 5v15.5" />
+                </svg>
+              </button>
+              <button id="btnCloseAboutZen" type="button" class="tool-btn w-7 h-7 rounded-full flex items-center justify-center opacity-70 hover:opacity-100" aria-label="닫기">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
           </div>
 
           <p id="aboutZenStory" class="text-[13px] leading-relaxed opacity-90"></p>
@@ -574,6 +633,64 @@
             </a>
           </div>
         </div>
+      </div>
+
+      <!-- Step-by-Step Startup Usage Guide Modal -->
+      <div id="guideZenModal" role="dialog" aria-modal="true" aria-labelledby="guideStepTitle" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-[3px]">
+        <div id="guideZenCard" class="glass-panel relative w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-white/20 space-y-5 text-left">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span id="guideModalLabel" class="serif-kr text-xs font-semibold tracking-[0.14em] opacity-80">ZEN 정원 가꾸는법</span>
+              <span id="guideStepCounter" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-current/[0.08] opacity-70">1 / 5</span>
+            </div>
+            <button id="btnCloseGuideZen" type="button" class="tool-btn w-7 h-7 rounded-full flex items-center justify-center opacity-70 hover:opacity-100" aria-label="닫기">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="space-y-3.5 pt-1">
+            <div id="guideStepIcon" class="w-12 h-12 rounded-2xl bg-current/[0.07] border border-current/10 flex items-center justify-center opacity-90"></div>
+            <div class="space-y-2">
+              <h2 id="guideStepTitle" class="serif-kr text-base font-semibold tracking-tight"></h2>
+              <p id="guideStepBody" class="text-[13px] leading-relaxed opacity-85 min-h-[4.25rem]"></p>
+            </div>
+            <div id="guideLangGrid" class="hidden grid grid-cols-2 gap-2 pt-1">
+              <button type="button" data-guide-lang="ko" class="guide-lang-opt tool-btn px-3 py-2.5 rounded-2xl text-xs font-medium">한국어</button>
+              <button type="button" data-guide-lang="en" class="guide-lang-opt tool-btn px-3 py-2.5 rounded-2xl text-xs font-medium">English</button>
+              <button type="button" data-guide-lang="ja" class="guide-lang-opt tool-btn px-3 py-2.5 rounded-2xl text-xs font-medium">日本語</button>
+              <button type="button" data-guide-lang="zh" class="guide-lang-opt tool-btn px-3 py-2.5 rounded-2xl text-xs font-medium">中文</button>
+            </div>
+          </div>
+
+          <div id="guideStepDots" class="flex items-center justify-center gap-1.5 pt-0.5" aria-hidden="true"></div>
+
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-current/10">
+            <button id="btnGuidePrev" type="button" class="tool-btn px-3.5 py-2 rounded-xl text-xs font-medium opacity-75 hover:opacity-100">이전</button>
+            <button id="btnGuideNext" type="button" class="tool-btn active px-4 py-2 rounded-xl text-xs font-semibold">다음</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pitch-black to center-outward brightening reveal overlay -->
+      <div id="zenCenterReveal" class="fixed inset-0 z-40 overflow-hidden pointer-events-none" aria-hidden="true">
+        <svg class="w-full h-full block" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="zenMaskGrad">
+              <stop offset="0%" stop-color="black" />
+              <stop offset="52%" stop-color="black" />
+              <stop offset="100%" stop-color="white" />
+            </radialGradient>
+            <mask id="zenHoleMask">
+              <rect width="100" height="100" fill="white" />
+              <circle class="zen-mask-hole" cx="50" cy="50" r="82" fill="url(#zenMaskGrad)" />
+            </mask>
+          </defs>
+          <rect width="100" height="100" fill="#070706" mask="url(#zenHoleMask)" class="zen-mask-veil" />
+        </svg>
+        <div class="zen-reveal-glow"></div>
       </div>
     </div>
   </main>
@@ -7059,6 +7176,7 @@
 
       const LANG_ORDER = ['ko', 'en', 'ja', 'zh'];
       const LANG_STORAGE_KEY = 'zen_garden_lang_v1';
+      const GUIDE_STORAGE_KEY = 'zen_garden_guide_seen_v1';
       state.lang = 'ko';
 
       const I18N = {
@@ -7116,6 +7234,20 @@
           aboutThanks: '이 작은 정원에 머물러 주셔서 진심으로 감사합니다.',
           aboutCreatorPrefix: '만든 이',
           closeAria: '닫기',
+          guideLabel: 'ZEN 정원 가꾸는법',
+          guideLangTitle: '언어를 선택해 주세요',
+          guideLangBody: '편한 언어를 선택하면 정원 안내가 이어집니다.',
+          guideBtnTitle: 'ZEN 정원 가꾸는법',
+          guidePrev: '이전',
+          guideNext: '다음',
+          guideDone: '시작하기',
+          guideSteps: [
+            { title: '모래결 그리기', body: '갈퀴로 모래 위에 나만의 무늬를 그려보세요. 평탄화를 길게 누르면 전체가 고르게 펴지고, 되돌리기를 5초간 누르면 정원이 초기화됩니다.' },
+            { title: '오브젝트 꾸미기', body: '아래쪽에서 돌·나무·등롱·연못을 골라 정원에 놓아보세요. 놓은 오브젝트를 눌러 회전하거나 옮길 수 있습니다.' },
+            { title: '스타일 & 계절', body: '상단 메뉴에서 한·중·일 스타일과 모래, 시간·계절을 바꿔보세요. 계절에 따라 날씨도 자연스럽게 달라집니다.' },
+            { title: '3D 감상 & 폴라로이드', body: '왼쪽 위 3D 아이콘으로 정원을 입체로 둘러보세요. 드래그와 두 손가락(PC 휠 클릭)으로 시점을 옮기고, 사진찍기에서 폴라로이드로 저장하거나 친구들과 나만의 정원을 공유해 보세요.' },
+            { title: '정원의 비밀과 보상', body: '이 정원에는 숨겨진 도구와 희귀한 풍경 같은 비밀이 곳곳에 숨어 있습니다. 비밀을 발견할수록 특별한 폴라로이드 프레임이 보상으로 열립니다.' }
+          ],
           rareToast: {
             rare_sakura: '✦ 드문 봄의 행운 · 벚꽃나무가 정원에 피어났습니다',
             rare_frog: '✦ 뜻밖의 손님 · 우산을 쓴 작은 개구리가 찾아왔습니다',
@@ -7197,6 +7329,20 @@
           aboutThanks: 'Thank you sincerely for spending a quiet moment in this garden.',
           aboutCreatorPrefix: 'Created by',
           closeAria: 'Close',
+          guideLabel: 'Tending Your ZEN Garden',
+          guideLangTitle: 'Choose your language',
+          guideLangBody: 'Select a language to begin your quiet tour of the garden.',
+          guideBtnTitle: 'Tending Your ZEN Garden',
+          guidePrev: 'Back',
+          guideNext: 'Next',
+          guideDone: 'Begin',
+          guideSteps: [
+            { title: 'Rake the Sand', body: 'Drag with a rake to draw your own sand patterns. Hold Smooth to flatten everything, or hold Undo for 5 seconds to reset the garden.' },
+            { title: 'Place Objects', body: 'Pick stones, trees, lanterns, or a pond from the bottom tray. Tap any placed item to rotate or move it.' },
+            { title: 'Style & Seasons', body: 'Switch between Japanese, Korean, and Chinese styles, sand types, time, and seasons at the top. Weather shifts naturally with each season.' },
+            { title: '3D View & Polaroid', body: 'Tap the top-left 3D cube to explore your garden in 3D. Pan with two fingers (or middle-click drag), then save a Polaroid in Photo mode or share your garden with friends.' },
+            { title: 'Secrets & Rewards', body: 'The garden holds many quiet secrets—from hidden tools to rare seasonal sights. The more secrets you uncover, the more special Polaroid frames unlock as rewards.' }
+          ],
           rareToast: {
             rare_sakura: '✦ Rare Spring Luck · A cherry blossom tree bloomed in your garden',
             rare_frog: '✦ Unexpected Guest · A little frog with an umbrella visited',
@@ -7278,6 +7424,20 @@
           aboutThanks: 'この小さな庭園でひと息ついてくださり、心より感謝いたします。',
           aboutCreatorPrefix: '制作',
           closeAria: '閉じる',
+          guideLabel: 'ZEN 庭園の整え方',
+          guideLangTitle: '言語を選んでください',
+          guideLangBody: 'お好みの言語を選ぶと、庭園のご案内が始まります。',
+          guideBtnTitle: 'ZEN 庭園の整え方',
+          guidePrev: '戻る',
+          guideNext: '次へ',
+          guideDone: 'はじめる',
+          guideSteps: [
+            { title: '砂紋を描く', body: '熊手で砂の上に思いのままの紋様を描きましょう。ならすを長押しすると全体が平らになり、元に戻すを5秒長押しすると初期化されます。' },
+            { title: '景物を配置する', body: '下部から石・木・灯籠・池を選んで庭に置けます。置いたものをタップすると回転や移動ができます。' },
+            { title: '様式と季節', body: '上部メニューから日・韓・中の様式や砂、時間・季節を切り替えられます。季節に合わせて天気も移ろいます。' },
+            { title: '3D鑑賞とポラロイド', body: '左上の3Dアイコンで庭を立体的に眺められます。二本指（PCはホイール押しドラッグ）で視点を動かし、撮影モードでポラロイドを保存したり、友達と自分の庭を共有してみましょう。' },
+            { title: '庭の秘密とご褒美', body: 'この庭には隠された道具や珍しい風景など、いくつもの秘密が潜んでいます。秘密を見つけるほど、特別なポラロイドフレームがご褒美として解放されます。' }
+          ],
           rareToast: {
             rare_sakura: '✦ 希少な春の幸運 · 桜の木が庭に咲きました',
             rare_frog: '✦ 思いがけない客 · 傘をさした小さなカエルが訪れました',
@@ -7359,6 +7519,20 @@
           aboutThanks: '衷心感谢你在这座小小庭院中驻足片刻。',
           aboutCreatorPrefix: '制作者',
           closeAria: '关闭',
+          guideLabel: 'ZEN 庭院打理指南',
+          guideLangTitle: '请选择语言',
+          guideLangBody: '选择您偏好的语言后，即可开始庭院引导。',
+          guideBtnTitle: 'ZEN 庭院打理指南',
+          guidePrev: '上一步',
+          guideNext: '下一步',
+          guideDone: '开始体验',
+          guideSteps: [
+            { title: '勾勒沙纹', body: '用耙子在沙面上画出专属纹路。长按平整可一键抹平沙面，长按撤销 5 秒可重置整座庭院。' },
+            { title: '摆放景物', body: '在下方选择石、树、石灯或水池放入庭院，轻点已摆放的景物即可旋转或移动。' },
+            { title: '风格与四季', body: '在顶部菜单自由切换中、日、韩风格与沙质、时间及季节，天气也会随季节自然变化。' },
+            { title: '3D 观赏与拍立得', body: '点击左上角 3D 图标即可立体游览庭院。双指拖动（电脑按住滚轮拖动）可平移视角，在拍照模式保存拍立得，或与朋友分享你的专属庭院。' },
+            { title: '庭院的秘密与奖励', body: '庭院各处藏着许多秘密——从隐藏工具到稀有的四季奇景。发现的秘密越多，就会解锁越特别的拍立得相框作为奖励。' }
+          ],
           rareToast: {
             rare_sakura: '✦ 稀有春遇 · 一棵樱花树在庭院悄然绽放',
             rare_frog: '✦ 意外来客 · 打着伞的小青蛙来到了庭院',
@@ -9755,8 +9929,49 @@
         }
       }
 
+      let _hasRenderedFirstFrame = false;
+      const _tmpStrokeSample = { x: 0, z: 0, yaw: 0, curv: 0 };
+
+      function _sampleStrokeAt(st, sDist, out) {
+        const cum = st.cumLen;
+        const pts = st.pts;
+        const yaws = st.yaws;
+        const curvs = st.curvs;
+        const clamped = Math.max(0, Math.min(st.totalLen, sDist));
+        let lo = 0, hi = cum.length - 1;
+        while (lo < hi - 1) {
+          const mid = (lo + hi) >> 1;
+          if (cum[mid] <= clamped) lo = mid;
+          else hi = mid;
+        }
+        const segLen = Math.max(1e-5, cum[hi] - cum[lo]);
+        const f = (clamped - cum[lo]) / segLen;
+        let dyaw = yaws[hi] - yaws[lo];
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        out.x = pts[lo].x + (pts[hi].x - pts[lo].x) * f;
+        out.z = pts[lo].z + (pts[hi].z - pts[lo].z) * f;
+        out.yaw = yaws[lo] + dyaw * f;
+        out.curv = curvs[lo] + (curvs[hi] - curvs[lo]) * f;
+        return out;
+      }
+
+      function _springYawTowards(anim, targetAngle, omega, clampDt) {
+        let diff = targetAngle - toolCursor.rotation.y;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const accel = diff * (omega * omega) - anim.yawVel * (2 * omega);
+        anim.yawVel += accel * clampDt;
+        toolCursor.rotation.y += anim.yawVel * clampDt;
+      }
+
       function animate(nowMs = 0) {
-        if (document.hidden || (typeof shareSheetModal !== 'undefined' && shareSheetModal && !shareSheetModal.classList.contains('hidden'))) {
+        const modalPaused = _hasRenderedFirstFrame && (
+          (typeof shareSheetModal !== 'undefined' && shareSheetModal && !shareSheetModal.classList.contains('hidden')) ||
+          (typeof aboutZenModal !== 'undefined' && aboutZenModal && !aboutZenModal.classList.contains('hidden')) ||
+          (typeof guideZenModal !== 'undefined' && guideZenModal && !guideZenModal.classList.contains('hidden'))
+        );
+        if (document.hidden || modalPaused) {
           state.lastFrameMs = 0;
           requestAnimationFrame(animate);
           return;
@@ -9817,17 +10032,19 @@
           }
         }
 
-        // Update night fireflies
+        // Update night fireflies (zero-closure indexed loop)
         const isNightVis = state.timePhase > 1.8 && state.timePhase < 3.85;
-        fireflies.forEach(f => {
+        for (let fi = 0; fi < fireflies.length; fi++) {
+          const f = fireflies[fi];
           f.visible = isNightVis;
-          if (!isNightVis) return;
+          if (!isNightVis) continue;
           f.userData.phase += 0.045;
           f.position.x += f.userData.vx;
           f.position.z += f.userData.vz;
           if (Math.abs(f.position.x) > 8) f.userData.vx *= -1;
           if (Math.abs(f.position.z) > 6) f.userData.vz *= -1;
-          for (const it of state.items) {
+          for (let ii = 0; ii < state.items.length; ii++) {
+            const it = state.items[ii];
             const b = getObjectBounds(it);
             const fdx = f.position.x - it.x;
             const fdz = f.position.z - it.z;
@@ -9841,7 +10058,7 @@
             }
           }
           f.material.opacity = (Math.sin(f.userData.phase) + 1) * 0.38 + 0.12;
-        });
+        }
 
         // Choreographed Karesansui Auto-Decorating ASMR Mode (critically-damped rotation + endless multi-tool loop)
         if (state.autoAsmr && !state.isDrawing && state.autoStrokes && state.autoStrokes.length > 0) {
@@ -9857,42 +10074,7 @@
             }
           }
 
-          // Helper: sample smooth position, pre-smoothed yaw, and curvature slowdown at arc-length sDist
-          const sampleStrokeAt = (st, sDist) => {
-            const cum = st.cumLen;
-            const pts = st.pts;
-            const yaws = st.yaws;
-            const curvs = st.curvs;
-            const total = st.totalLen;
-            const clamped = Math.max(0, Math.min(total, sDist));
-            let lo = 0, hi = cum.length - 1;
-            while (lo < hi - 1) {
-              const mid = (lo + hi) >> 1;
-              if (cum[mid] <= clamped) lo = mid;
-              else hi = mid;
-            }
-            const segLen = Math.max(1e-5, cum[hi] - cum[lo]);
-            const f = (clamped - cum[lo]) / segLen;
-            let dyaw = yaws[hi] - yaws[lo];
-            while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-            while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-            return {
-              x: pts[lo].x + (pts[hi].x - pts[lo].x) * f,
-              z: pts[lo].z + (pts[hi].z - pts[lo].z) * f,
-              yaw: yaws[lo] + dyaw * f,
-              curv: curvs[lo] + (curvs[hi] - curvs[lo]) * f
-            };
-          };
 
-          // Critically-damped 2nd-order angular spring: zero snapping, zero overshoot, silky human-wrist turns
-          const springYawTowards = (targetAngle, omega) => {
-            let diff = targetAngle - toolCursor.rotation.y;
-            while (diff > Math.PI) diff -= Math.PI * 2;
-            while (diff < -Math.PI) diff += Math.PI * 2;
-            const accel = diff * (omega * omega) - anim.yawVel * (2 * omega);
-            anim.yawVel += accel * clampDt;
-            toolCursor.rotation.y += anim.yawVel * clampDt;
-          };
 
           if (anim.phase === 'admire') {
             // Peaceful pause to admire the finished Zen garden before erasing & starting a new pattern
@@ -9981,7 +10163,7 @@
               toolCursor.visible = true;
               toolCursor.position.set(gx, gy, gz);
               toolCursor.rotation.z *= (1 - Math.min(1, clampDt * 8));
-              springYawTowards(anim.targetYaw, 5.0);
+              _springYawTowards(anim, anim.targetYaw, 5.0, clampDt);
 
               if (u >= 1) {
                 anim.phase = 'rake';
@@ -9991,7 +10173,7 @@
                 state.lastSimPt = worldToSim(anim.toX, anim.toZ);
               }
             } else if (anim.phase === 'rake') {
-              const curSample = sampleStrokeAt(stroke, anim.dist);
+              const curSample = _sampleStrokeAt(stroke, anim.dist, _tmpStrokeSample);
               // Gentle ease-in/ease-out at stroke ends + natural slowdown around tight turns
               const rampLen = Math.min(0.90, stroke.totalLen * 0.22);
               let edgeMult = 1.0;
@@ -10010,8 +10192,8 @@
               const sampleD = finishedStroke ? stroke.totalLen : anim.dist;
 
               const prevYaw = toolCursor.rotation.y;
-              const pt = sampleStrokeAt(stroke, sampleD);
-              springYawTowards(pt.yaw, 4.5);
+              const pt = _sampleStrokeAt(stroke, sampleD, _tmpStrokeSample);
+              _springYawTowards(anim, pt.yaw, 4.5, clampDt);
               const currYaw = toolCursor.rotation.y;
 
               // Graceful entry touch-down and exit lift-off so strokes feel hand-placed
@@ -10626,19 +10808,20 @@
           rakeParticleGeo.attributes.aAlpha.needsUpdate = true;
         }
 
-        // Update Refined Concentric Water-Wave Ripples (serene expansion & silky dissolve)
-        touchRipples.forEach(m => {
-          if (!m.visible) return;
+        // Update Refined Concentric Water-Wave Ripples (zero-closure indexed loop)
+        for (let ri = 0; ri < touchRipples.length; ri++) {
+          const m = touchRipples[ri];
+          if (!m.visible) continue;
           m.userData.age += dt;
           if (m.userData.age < 0) {
             m.material.opacity = 0;
-            return;
+            continue;
           }
           const t = m.userData.age / m.userData.dur;
           if (t >= 1) {
             m.visible = false;
             m.material.opacity = 0;
-            return;
+            continue;
           }
           const ease = 1 - Math.pow(1 - t, 1.85);
           const sc = 0.32 + ease * m.userData.maxScale;
@@ -10646,17 +10829,18 @@
           const fadeIn = Math.min(1, t / 0.18);
           const fadeOut = t <= 0.18 ? 1 : Math.pow(1 - (t - 0.18) / 0.82, 1.85);
           m.material.opacity = fadeIn * fadeOut * (m.userData.peakOp || 0.22);
-        });
+        }
 
         // Update Delicate Water-Wake Ripples along Rake & Visitor Paths
-        trailSparks.forEach(m => {
-          if (!m.visible) return;
+        for (let ti = 0; ti < trailSparks.length; ti++) {
+          const m = trailSparks[ti];
+          if (!m.visible) continue;
           m.userData.age += dt;
           const t = m.userData.age / m.userData.maxAge;
           if (t >= 1) {
             m.visible = false;
             m.material.opacity = 0;
-            return;
+            continue;
           }
           const ease = 1 - Math.pow(1 - t, 1.75);
           const sc = m.userData.startScale + ease * (m.userData.endScale - m.userData.startScale);
@@ -10664,10 +10848,11 @@
           const fadeIn = Math.min(1, t / 0.16);
           const fadeOut = t <= 0.16 ? 1 : Math.pow(1 - (t - 0.16) / 0.84, 1.85);
           m.material.opacity = fadeIn * fadeOut * (m.userData.peakOp || 0.18);
-        });
+        }
 
         // Update Ambient Gallery Light Spores (whisper-subtle depth)
-        ambientSpores.forEach((s, idx) => {
+        for (let idx = 0; idx < ambientSpores.length; idx++) {
+          const s = ambientSpores[idx];
           s.userData.phase += dt * s.userData.speed;
           s.position.x += (s.userData.vx + Math.sin(s.userData.phase * 0.6) * 0.04) * dt;
           s.position.z += (s.userData.vz + Math.cos(s.userData.phase * 0.5) * 0.04) * dt;
@@ -10676,7 +10861,7 @@
           if (Math.abs(s.position.z) > state.worldD * 0.45) s.userData.vz *= -1;
           s.material.color.lerp(idx % 2 === 0 ? _tmpColSeasonA : _tmpColSeasonB, colLerpT);
           s.material.opacity = 0.05 + (Math.sin(s.userData.phase * 1.1) * 0.5 + 0.5) * 0.11;
-        });
+        }
 
         // Update visitor ground shadow
         if (visitorState.active && visitorGroup.visible && visitorState.type !== 'summer') {
@@ -10690,18 +10875,19 @@
         }
 
         // Update Serene Lingering Event Light Auras & Floating Light Motes
-        eventRings.forEach(ring => {
-          if (!ring.visible) return;
+        for (let ei = 0; ei < eventRings.length; ei++) {
+          const ring = eventRings[ei];
+          if (!ring.visible) continue;
           ring.userData.age += dt;
           if (ring.userData.age < 0) {
             ring.material.opacity = 0;
-            return;
+            continue;
           }
           const t = ring.userData.age / ring.userData.dur;
           if (t >= 1) {
             ring.visible = false;
             ring.material.opacity = 0;
-            return;
+            continue;
           }
           const ease = 1 - Math.pow(1 - t, 1.65);
           const sc = 0.55 + ease * 5.6;
@@ -10709,20 +10895,21 @@
           const fadeIn = Math.min(1, t / 0.25);
           const fadeOut = t <= 0.25 ? 1 : Math.pow(1 - (t - 0.25) / 0.75, 1.75);
           ring.material.opacity = fadeIn * fadeOut * 0.25;
-        });
+        }
 
-        eventMotes.forEach(mote => {
-          if (!mote.visible) return;
+        for (let mi = 0; mi < eventMotes.length; mi++) {
+          const mote = eventMotes[mi];
+          if (!mote.visible) continue;
           mote.userData.age += dt;
           if (mote.userData.age < 0) {
             mote.material.opacity = 0;
-            return;
+            continue;
           }
           const t = mote.userData.age / mote.userData.maxAge;
           if (t >= 1) {
             mote.visible = false;
             mote.material.opacity = 0;
-            return;
+            continue;
           }
           const swayX = Math.sin(mote.userData.age * 1.1 + mote.userData.phase) * 0.08;
           const swayZ = Math.cos(mote.userData.age * 0.9 + mote.userData.phase) * 0.08;
@@ -10735,32 +10922,28 @@
           const fadeIn = Math.min(1, t / 0.24);
           const fadeOut = t <= 0.24 ? 1 : Math.pow(1 - (t - 0.24) / 0.76, 1.65);
           mote.material.opacity = fadeIn * fadeOut * 0.46;
-        });
+        }
 
         // Update Visible Summer Rain Streaks, Per-Droplet Sand Wetting, Impact Ripples & Gradual Drying
         const raining = state.eventActive === 'summer';
         let nextSplashIdx = 0;
-        rainDrops.forEach(r => {
+        for (let rdi = 0; rdi < rainDrops.length; rdi++) {
+          const r = rainDrops[rdi];
           if (!raining) {
             if (r.visible) {
-              // Let already-falling drops finish landing cleanly instead of freezing/vanishing mid-air
-              r.position.x += 0;
               r.position.y -= dt * (r.userData.speed || 14.0);
               if (r.position.y < 0.08) r.visible = false;
             }
-            return;
+            continue;
           }
           r.visible = true;
-          r.position.x += 0;
           r.position.y -= dt * (r.userData.speed || 14.0);
           if (r.position.y < 0.10) {
             const hitX = r.position.x;
             const hitZ = r.position.z;
             if (Math.abs(hitX) < state.worldW * 0.495 && Math.abs(hitZ) < state.worldD * 0.495) {
-              // Wet ONLY the exact spot where this raindrop landed!
               stampRainWetness(hitX, hitZ, 0.30 + Math.random() * 0.32, 0.50 + Math.random() * 0.34);
 
-              // Trigger a crisp water splash ring right at the impact spot
               for (let k = 0; k < rainRipples.length; k++) {
                 const rip = rainRipples[(nextSplashIdx + k) % rainRipples.length];
                 if (!rip.visible || rip.userData.age >= rip.userData.maxAge) {
@@ -10782,16 +10965,16 @@
                 }
               }
             }
-            // Respawn raindrop evenly across the entire Zen garden
             r.position.set(
               (Math.random() - 0.5) * state.worldW * 1.04,
               5.4 + Math.random() * 2.6,
               (Math.random() - 0.5) * state.worldD * 1.04
             );
           }
-        });
+        }
 
-        rainRipples.forEach(rip => {
+        for (let rpi = 0; rpi < rainRipples.length; rpi++) {
+          const rip = rainRipples[rpi];
           if (rip.visible) {
             rip.userData.age += dt;
             const t = Math.min(1, rip.userData.age / rip.userData.maxAge);
@@ -10800,7 +10983,7 @@
             rip.material.opacity = (1 - t) * 0.58;
             if (t >= 1) rip.visible = false;
           }
-        });
+        }
 
         // Smoothly dry wet sand spots over time (throttled ~15Hz for silky mobile performance)
         if (state.hasWetSand) {
@@ -10811,15 +10994,20 @@
           }
         }
 
-        // Update 3D seasonal particles with dt-normalized breezy glide & smooth landing
+        // Update 3D seasonal particles with zero-alloc height sampling & dt-normalized breezy glide
         const sProf = SEASON_PROFILES[state.season] || SEASON_PROFILES.spring;
-        petals.forEach(p => {
+        const _pHalfW = state.worldW * 0.5;
+        const _pHalfD = state.worldD * 0.5;
+        const _pSimScaleX = (state.simW - 1) / state.worldW;
+        const _pSimScaleZ = (state.simH - 1) / state.worldD;
+        for (let pi = 0; pi < petals.length; pi++) {
+          const p = petals[pi];
           const ud = p.userData;
           const sm = ud.shadowMesh;
           if (ud.isBurst && state.eventActive !== state.season && !ud.landed && p.material.opacity <= 0.02) {
             p.visible = false;
             if (sm) { sm.visible = false; sm.material.opacity = 0; }
-            return;
+            continue;
           }
           p.visible = true;
 
@@ -10829,9 +11017,8 @@
             const fadeDur = ud.fadeDur || 4.8;
             // Live-conform landed petals to the changing sand heightfield & ridge slope underneath!
             if (state.heightMap && ud.restTime <= hold) {
-              const lSim = worldToSim(p.position.x, p.position.z);
-              const lsx = Math.max(1, Math.min(state.simW - 2, Math.round(lSim.x)));
-              const lsy = Math.max(1, Math.min(state.simH - 2, Math.round(lSim.y)));
+              const lsx = Math.max(1, Math.min(state.simW - 2, Math.round((p.position.x + _pHalfW) * _pSimScaleX)));
+              const lsy = Math.max(1, Math.min(state.simH - 2, Math.round((p.position.z + _pHalfD) * _pSimScaleZ)));
               const liveGroundY = state.heightMap[lsy * state.simW + lsx] * 0.16 + 0.026;
               p.position.y += (liveGroundY - p.position.y) * Math.min(1, dt * 10);
               const dhx = (state.heightMap[lsy * state.simW + (lsx + 1)] - state.heightMap[lsy * state.simW + (lsx - 1)]) * 0.45;
@@ -10868,7 +11055,7 @@
                 p.visible = false;
                 p.material.opacity = 0;
                 if (sm) { sm.visible = false; sm.material.opacity = 0; }
-                return;
+                continue;
               }
               ud.landed = false;
               ud.restTime = 0;
@@ -10881,7 +11068,7 @@
               if (sm) { sm.visible = false; sm.material.opacity = 0; }
               p.position.set((Math.random() - 0.5) * state.worldW * 0.84, 5.8 + Math.random() * 1.2, (Math.random() - 0.5) * state.worldD * 0.84);
             }
-            return;
+            continue;
           }
 
           ud.phase += dt * ud.swayFreq;
@@ -10911,9 +11098,8 @@
           // Aerodynamic updraft pause when petal flattens out on each flutter arc
           const arcLift = (0.5 + 0.5 * Math.sin(ud.phase * 2.0 + ud.phase2)) * 0.16;
 
-          const simPt = worldToSim(p.position.x, p.position.z);
-          const sx = Math.max(0, Math.min(state.simW - 1, Math.round(simPt.x)));
-          const sy = Math.max(0, Math.min(state.simH - 1, Math.round(simPt.y)));
+          const sx = Math.max(0, Math.min(state.simW - 1, Math.round((p.position.x + _pHalfW) * _pSimScaleX)));
+          const sy = Math.max(0, Math.min(state.simH - 1, Math.round((p.position.z + _pHalfD) * _pSimScaleZ)));
           const groundY = (state.heightMap ? state.heightMap[sy * state.simW + sx] * 0.16 : 0) + 0.026;
           const distToGround = p.position.y - groundY;
 
@@ -10987,7 +11173,7 @@
               p.position.set((Math.random() - 0.5) * state.worldW * 0.84, 6.0 + Math.random() * 0.8, (Math.random() - 0.5) * state.worldD * 0.84);
             }
           }
-        });
+        }
 
         if (showcaseState.active) {
           const isInteracting = showcaseState.dragging || showcaseState.panning || showcaseState.pointers.size >= 2;
@@ -11010,6 +11196,7 @@
 
         hdriSkyUniforms.uTime.value = nowMs * 0.001;
         renderer.render(scene, camera);
+        _hasRenderedFirstFrame = true;
         requestAnimationFrame(animate);
       }
 
@@ -12417,6 +12604,12 @@
         setText('aboutZenTip', t.aboutTip);
         setText('aboutZenThanks', t.aboutThanks);
         setText('aboutCreatorPrefix', t.aboutCreatorPrefix);
+        setTitle('btnOpenGuideFromAbout', t.guideBtnTitle);
+        setText('guideModalLabel', t.guideLabel);
+        setText('btnGuidePrev', t.guidePrev);
+        const closeGuideEl = document.getElementById('btnCloseGuideZen');
+        if (closeGuideEl && t.closeAria) closeGuideEl.setAttribute('aria-label', t.closeAria);
+        if (typeof renderGuideStep === 'function') renderGuideStep();
 
         try { localStorage.setItem(LANG_STORAGE_KEY, lang); } catch (_) {}
         if (!silent) {
@@ -12457,9 +12650,195 @@
         aboutZenModal.addEventListener('click', () => setAboutModalOpen(false));
         if (aboutZenCard) aboutZenCard.addEventListener('click', (e) => e.stopPropagation());
         if (btnCloseAboutZen) btnCloseAboutZen.addEventListener('click', () => setAboutModalOpen(false));
+
+      }
+
+      // Step-by-step Startup Usage Guide modal (shown once on first visit; reopenable from About ZEN)
+      const guideZenModal = document.getElementById('guideZenModal');
+      const guideZenCard = document.getElementById('guideZenCard');
+      const btnOpenGuideFromAbout = document.getElementById('btnOpenGuideFromAbout');
+      const btnCloseGuideZen = document.getElementById('btnCloseGuideZen');
+      const btnGuidePrev = document.getElementById('btnGuidePrev');
+      const btnGuideNext = document.getElementById('btnGuideNext');
+      const guideStepCounter = document.getElementById('guideStepCounter');
+      const guideStepIcon = document.getElementById('guideStepIcon');
+      const guideStepTitle = document.getElementById('guideStepTitle');
+      const guideStepBody = document.getElementById('guideStepBody');
+      const guideStepDots = document.getElementById('guideStepDots');
+      const guideLangGrid = document.getElementById('guideLangGrid');
+
+      const GUIDE_LANG_ICON = '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+
+      const GUIDE_STEP_ICONS = [
+        '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16c3-2 6 2 9 0s6 2 9 0"/><path d="M3 11.5c3-2 6 2 9 0s6 2 9 0"/><path d="M3 7c3-2 6 2 9 0s6 2 9 0"/></svg>',
+        '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18.5c0-3 2.8-5.5 7-5.5s7 2.5 7 5.5H5z"/><path d="M12 13V5"/><path d="M12 8.5L8.5 6"/><path d="M12 7.5L15.5 5"/></svg>',
+        '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>',
+        '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L4 7.5v9L12 21l8-4.5v-9L12 3z"/><path d="M12 12l8-4.5M12 12L4 7.5M12 12v9"/></svg>',
+        '<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.3L19.2 10l-5.3 1.9L12 17.2l-1.9-5.3L4.8 10l5.3-1.7L12 3z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>'
+      ];
+
+      let guideStepIndex = 0;
+      let guideIncludeLangStep = false;
+
+      function markGuideSeen() {
+        try { localStorage.setItem(GUIDE_STORAGE_KEY, '1'); } catch (_) {}
+      }
+
+      function renderGuideStep() {
+        if (!guideZenModal) return;
+        const t = I18N[state.lang] || I18N.ko;
+        const steps = t.guideSteps || I18N.ko.guideSteps;
+        const total = steps.length;
+        const minIdx = guideIncludeLangStep ? -1 : 0;
+        guideStepIndex = Math.max(minIdx, Math.min(total - 1, guideStepIndex));
+        const isLangStep = guideStepIndex === -1;
+
+        if (guideStepCounter) {
+          guideStepCounter.classList.toggle('hidden', isLangStep);
+          if (!isLangStep) guideStepCounter.textContent = `${guideStepIndex + 1} / ${total}`;
+        }
+        if (guideStepIcon) {
+          guideStepIcon.innerHTML = isLangStep ? GUIDE_LANG_ICON : (GUIDE_STEP_ICONS[guideStepIndex] || GUIDE_STEP_ICONS[0]);
+        }
+        if (guideStepTitle) {
+          guideStepTitle.textContent = isLangStep ? (t.guideLangTitle || '언어를 선택해 주세요') : steps[guideStepIndex].title;
+        }
+        if (guideStepBody) {
+          guideStepBody.textContent = isLangStep ? (t.guideLangBody || '') : steps[guideStepIndex].body;
+          guideStepBody.classList.toggle('min-h-[4.25rem]', !isLangStep);
+        }
+        if (guideLangGrid) {
+          guideLangGrid.classList.toggle('hidden', !isLangStep);
+          if (isLangStep) {
+            guideLangGrid.querySelectorAll('.guide-lang-opt').forEach(btn => {
+              btn.classList.toggle('active', btn.dataset.guideLang === (state.lang || 'ko'));
+            });
+          }
+        }
+
+        if (btnGuidePrev) {
+          btnGuidePrev.textContent = t.guidePrev || '이전';
+          const hidePrev = guideStepIndex <= minIdx;
+          btnGuidePrev.classList.toggle('invisible', hidePrev);
+          btnGuidePrev.classList.toggle('pointer-events-none', hidePrev);
+        }
+        if (btnGuideNext) {
+          btnGuideNext.textContent = guideStepIndex === total - 1 ? (t.guideDone || '시작하기') : (t.guideNext || '다음');
+        }
+        if (guideStepDots) {
+          guideStepDots.classList.toggle('hidden', isLangStep);
+          if (!isLangStep) {
+            guideStepDots.innerHTML = '';
+            for (let i = 0; i < total; i++) {
+              const dot = document.createElement('button');
+              dot.type = 'button';
+              dot.className = `h-1.5 rounded-full transition-all duration-200 bg-current ${i === guideStepIndex ? 'w-5 opacity-90' : 'w-1.5 opacity-25 hover:opacity-50'}`;
+              dot.setAttribute('aria-label', `${i + 1} / ${total}`);
+              dot.addEventListener('click', () => {
+                guideStepIndex = i;
+                renderGuideStep();
+              });
+              guideStepDots.appendChild(dot);
+            }
+          }
+        }
+      }
+
+      if (guideLangGrid) {
+        guideLangGrid.querySelectorAll('.guide-lang-opt').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const targetLang = btn.dataset.guideLang;
+            if (targetLang && I18N[targetLang]) {
+              applyLanguage(targetLang, true);
+              renderGuideStep();
+            }
+          });
+        });
+      }
+
+      function openGuideModal(startIndex = 0, includeLangStep = false) {
+        if (!guideZenModal) return;
+        guideIncludeLangStep = includeLangStep;
+        guideStepIndex = includeLangStep ? -1 : startIndex;
+        renderGuideStep();
+        setAboutModalOpen(false);
+        atmosphereDrawer.classList.add('hidden');
+        if (styleDrawer) styleDrawer.classList.add('hidden');
+        guideZenModal.classList.remove('hidden');
+      }
+
+      const zenCenterReveal = document.getElementById('zenCenterReveal');
+      let _zenRevealTimer = null;
+      let _waitingInitialReveal = true;
+
+      function playZenCenterReveal() {
+        if (!zenCenterReveal) return;
+        _waitingInitialReveal = false;
+        if (_zenRevealTimer) clearTimeout(_zenRevealTimer);
+        zenCenterReveal.classList.remove('is-revealing', 'hidden');
+        void zenCenterReveal.offsetWidth;
+        zenCenterReveal.classList.add('is-revealing');
+        _zenRevealTimer = setTimeout(() => {
+          zenCenterReveal.classList.remove('is-revealing');
+          zenCenterReveal.classList.add('hidden');
+          _zenRevealTimer = null;
+        }, 2720);
+      }
+
+      function closeGuideModal(saveSeen = true, withCenterReveal = false) {
+        if (!guideZenModal) return;
+        guideZenModal.classList.add('hidden');
+        if (saveSeen) markGuideSeen();
+        if (withCenterReveal || _waitingInitialReveal) {
+          playZenCenterReveal();
+        }
+      }
+
+      if (btnOpenGuideFromAbout) {
+        btnOpenGuideFromAbout.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openGuideModal(0);
+        });
+      }
+
+      if (guideZenModal) {
+        guideZenModal.addEventListener('click', () => closeGuideModal(true));
+        if (guideZenCard) guideZenCard.addEventListener('click', (e) => e.stopPropagation());
+        if (btnCloseGuideZen) btnCloseGuideZen.addEventListener('click', () => closeGuideModal(true));
+        if (btnGuidePrev) {
+          btnGuidePrev.addEventListener('click', () => {
+            const minIdx = guideIncludeLangStep ? -1 : 0;
+            if (guideStepIndex > minIdx) {
+              guideStepIndex--;
+              renderGuideStep();
+            }
+          });
+        }
+        if (btnGuideNext) {
+          btnGuideNext.addEventListener('click', () => {
+            const steps = (I18N[state.lang] || I18N.ko).guideSteps || I18N.ko.guideSteps;
+            if (guideStepIndex < steps.length - 1) {
+              guideStepIndex++;
+              renderGuideStep();
+            } else {
+              closeGuideModal(true, true);
+            }
+          });
+        }
         window.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape' && !aboutZenModal.classList.contains('hidden')) {
-            setAboutModalOpen(false);
+          if (guideZenModal.classList.contains('hidden')) return;
+          if (e.key === 'ArrowRight') {
+            const steps = (I18N[state.lang] || I18N.ko).guideSteps || I18N.ko.guideSteps;
+            if (guideStepIndex < steps.length - 1) {
+              guideStepIndex++;
+              renderGuideStep();
+            }
+          } else if (e.key === 'ArrowLeft') {
+            const minIdx = guideIncludeLangStep ? -1 : 0;
+            if (guideStepIndex > minIdx) {
+              guideStepIndex--;
+              renderGuideStep();
+            }
           }
         });
       }
@@ -14032,6 +14411,14 @@ ${url}`,
       }
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          if (guideZenModal && !guideZenModal.classList.contains('hidden')) {
+            closeGuideModal(true);
+            return;
+          }
+          if (aboutZenModal && !aboutZenModal.classList.contains('hidden')) {
+            setAboutModalOpen(false);
+            return;
+          }
           if (shareSheetModal && !shareSheetModal.classList.contains('hidden')) {
             shareSheetModal.classList.add('hidden');
           } else if (showcaseState.active) {
@@ -14061,6 +14448,15 @@ ${url}`,
           applyRandomInitialGarden();
         }
         applyLanguage(state.lang || initialLang, true);
+        let shouldShowGuide = false;
+        try {
+          shouldShowGuide = localStorage.getItem(GUIDE_STORAGE_KEY) !== '1';
+        } catch (_) {}
+        if (shouldShowGuide) {
+          openGuideModal(-1, true);
+        } else {
+          requestAnimationFrame(() => requestAnimationFrame(() => playZenCenterReveal()));
+        }
         if (typeof ResizeObserver !== 'undefined') {
           new ResizeObserver(scheduleResize).observe(container);
         }
