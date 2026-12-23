@@ -4264,7 +4264,7 @@
           const ch = borderDynamicGroup.children.pop();
           ch.traverse((node) => {
             if (node.geometry) { try { node.geometry.dispose(); } catch (_) {} }
-            if (node.userData && node.userData.isWeatherSnow && node.material) {
+            if (node.userData && node.userData.isWeatherSnow && node.material && !(node.material.userData && node.material.userData.shared)) {
               try { node.material.dispose(); } catch (_) {}
             }
           });
@@ -4486,6 +4486,53 @@
       }
 
       const lanternLights = [];
+      const LANTERN_POOL_SIZE = 8;
+      const _lanternLightPool = [];
+      const _tmpLanternWorldPos = new THREE.Vector3();
+      for (let _pi = 0; _pi < LANTERN_POOL_SIZE; _pi++) {
+        const _pl = new THREE.PointLight(0xffb34d, 0, 4.0);
+        _pl.position.set(0, -50, 0);
+        scene.add(_pl);
+        _lanternLightPool.push(_pl);
+      }
+      function syncLanternLightPool() {
+        for (let i = 0; i < _lanternLightPool.length; i++) {
+          _lanternLightPool[i].intensity = 0;
+        }
+        const count = lanternLights.length;
+        // Prioritize the most recent lanterns if more than pool size exist
+        const startIdx = Math.max(0, count - LANTERN_POOL_SIZE);
+        for (let i = 0; i < count; i++) {
+          const entry = lanternLights[i];
+          if (i >= startIdx) {
+            const pl = _lanternLightPool[i - startIdx];
+            entry.poolLight = pl;
+            if (entry.color) pl.color.copy(entry.color);
+            pl.distance = entry.range || 4.0;
+            if (entry.owner) entry.owner.updateMatrixWorld(true);
+            if (entry.anchor && typeof entry.anchor.getWorldPosition === 'function') {
+              entry.anchor.getWorldPosition(_tmpLanternWorldPos);
+              pl.position.copy(_tmpLanternWorldPos);
+            }
+            pl.intensity = Math.max(0.08, entry.baseLightVal || 0.9);
+          } else {
+            entry.poolLight = null;
+          }
+        }
+      }
+      const _sharedLpMatCache = new Map();
+      const SHARED_WEATHER_SNOW_MAT = new THREE.MeshStandardMaterial({
+        color: 0xf4f8fc,
+        emissive: 0xd8e8f8,
+        emissiveIntensity: 0.07,
+        roughness: 0.92,
+        metalness: 0.0,
+        flatShading: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1
+      });
+      (SHARED_WEATHER_SNOW_MAT.userData = SHARED_WEATHER_SNOW_MAT.userData || {}).shared = true;
 
       function getSteppingLayout(seed) {
         let s = (seed * 1664525 + 1013904223) >>> 0;
@@ -4512,8 +4559,22 @@
         let s = seed;
         const rng = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
 
-        const lpMat = (color, roughness = 0.82, extra = {}) =>
-          new THREE.MeshStandardMaterial({ color, roughness, flatShading: true, ...extra });
+        const lpMat = (color, roughness = 0.82, extra = {}) => {
+          const extraKeys = Object.keys(extra);
+          const cacheable = extraKeys.length === 0 || extraKeys.every(k => k === 'metalness' || k === 'side');
+          if (cacheable) {
+            const key = `${color}|${roughness}|${extra.metalness ?? ''}|${extra.side ?? ''}`;
+            const cached = _sharedLpMatCache.get(key);
+            if (cached) return cached;
+            const mat = new THREE.MeshStandardMaterial({ color, roughness, flatShading: true, ...extra });
+            if (_sharedLpMatCache.size < 300) {
+              (mat.userData = mat.userData || {}).shared = true;
+              _sharedLpMatCache.set(key, mat);
+            }
+            return mat;
+          }
+          return new THREE.MeshStandardMaterial({ color, roughness, flatShading: true, ...extra });
+        };
 
         const addMesh = (geo, mat, px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, cast = true, recv = true) => {
           const m = new THREE.Mesh(geo, mat);
@@ -5121,9 +5182,9 @@
             const glowMat = new THREE.MeshStandardMaterial({
               color: col, emissive: emi, emissiveIntensity: 1.45 * emiMult, roughness: 0.40, flatShading: true
             });
-            const ptLight = new THREE.PointLight(ptC, 0.9, range);
-            ptLight.position.set(0, yPos, 0);
-            group.add(ptLight);
+            const lightAnchor = new THREE.Object3D();
+            lightAnchor.position.set(0, yPos, 0);
+            group.add(lightAnchor);
 
             // Compute initial time-of-day baseline so newly placed lanterns immediately match current time
             const curL = getCurrentLanternLevel();
@@ -5131,7 +5192,11 @@
             const baseEmissiveMult = emiMult * (0.93 + ((Math.abs(seed * 41) % 15) / 15) * 0.16);
 
             lanternLights.push({
-              light: ptLight,
+              anchor: lightAnchor,
+              owner: group,
+              color: ptC,
+              range,
+              poolLight: null,
               mat: glowMat,
               baseLightMult,
               baseEmissiveMult,
@@ -5699,10 +5764,10 @@
             const twigMat = lpMat(0x4b7d42, 0.70);
             const culmColors = [0x467f40, 0x5a944e, 0x3b6e38, 0x6ba65b, 0x4b8247];
             const leafMats = [
-              lpMat(0x2e6635, 0.72),
-              lpMat(0x448545, 0.70),
-              lpMat(0x60a354, 0.68),
-              lpMat(0x83c26c, 0.66)
+              lpMat(0x2e6635, 0.72, { side: THREE.DoubleSide }),
+              lpMat(0x448545, 0.70, { side: THREE.DoubleSide }),
+              lpMat(0x60a354, 0.68, { side: THREE.DoubleSide }),
+              lpMat(0x83c26c, 0.66, { side: THREE.DoubleSide })
             ];
 
             // Sculpted slender arched bamboo leaf geometry (길고 뾰족하며 끝이 우아하게 처지는 댓잎)
@@ -5727,7 +5792,6 @@
               return g;
             };
             const bambooLeafGeo = makeBambooLeafGeo();
-            leafMats.forEach(m => { m.side = THREE.DoubleSide; });
 
             const addLeafSpray = (ox, oy, oz, dirYaw, leafCount, scaleMul, matOffset) => {
               const _sprayStart = group.children.length;
@@ -6233,12 +6297,12 @@
             lf.scale.set(0.85, 0.85, 0.85);
           }
 
-          // 은은한 황금빛 야간 발광
-          const goldGlow = new THREE.PointLight(0xffcf56, 0.52, 4.2);
-          goldGlow.position.set(0, 1.22, 0);
-          group.add(goldGlow);
+          // 은은한 황금빛 야간 발광 (고정 PointLight 풀 사용)
+          const goldAnchor = new THREE.Object3D();
+          goldAnchor.position.set(0, 1.22, 0);
+          group.add(goldAnchor);
           const curGoldL = typeof getCurrentLanternLevel === 'function' ? getCurrentLanternLevel() : 0.9;
-          lanternLights.push({ light: goldGlow, baseLightMult: 0.32, baseLightVal: curGoldL * 0.32, phase: seed * 0.1, speed: 1.1 });
+          lanternLights.push({ anchor: goldAnchor, owner: group, color: new THREE.Color(0xffcf56), range: 4.2, poolLight: null, baseLightMult: 0.32, baseLightVal: curGoldL * 0.32, phase: seed * 0.1, speed: 1.1 });
 
         } else if (type === 'rare_xmas_tree') {
           // 겨울 5% 레어: 눈 덮인 저폴리곤 크리스마스 트리 (Christmas Tree)
@@ -6304,12 +6368,12 @@
 
           swayNodes.push({ node: treePivot, phase: seed * 0.01, amp: 0.022, speed: 1.2 });
 
-          // 밤에 따뜻하게 빛나는 트리 조명
-          const xmasGlow = new THREE.PointLight(0xffd57a, 0.85, 4.4);
-          xmasGlow.position.set(0, 1.35, 0);
-          group.add(xmasGlow);
+          // 밤에 따뜻하게 빛나는 트리 조명 (고정 PointLight 풀 사용)
+          const xmasAnchor = new THREE.Object3D();
+          xmasAnchor.position.set(0, 1.35, 0);
+          group.add(xmasAnchor);
           const curXmasL = typeof getCurrentLanternLevel === 'function' ? getCurrentLanternLevel() : 0.9;
-          lanternLights.push({ light: xmasGlow, baseLightMult: 0.55, baseLightVal: curXmasL * 0.55, phase: seed * 0.1, speed: 1.5 });
+          lanternLights.push({ anchor: xmasAnchor, owner: group, color: new THREE.Color(0xffd57a), range: 4.4, poolLight: null, baseLightMult: 0.55, baseLightVal: curXmasL * 0.55, phase: seed * 0.1, speed: 1.5 });
         }
 
         if (swayNodes.length > 0) group.userData.swayNodes = swayNodes;
@@ -6318,47 +6382,36 @@
         return group;
       }
 
-      function attachObjectWeatherLayers(group, type) {
-        group.updateMatrixWorld(true);
-        const wetSet = new Set();
-        const waterMats = [];
-        const iceOverlays = [];
-        const baseArr = [];
-        const fullArr = [];
-        const meltArr = [];
-
+      function buildSnowMeshForGroup(group, type) {
         const isLeafTree = (type === 'maple' || type === 'rare_golden_maple');
         const isCloudTree = (type === 'pine' || type === 'rare_sakura' || type === 'rare_xmas_tree');
         const isTree = isLeafTree || isCloudTree;
-        const isBorder = (type === 'border');
+        if (!isTree) return null;
+
+        // Build snow cap in clean group-local coordinates regardless of current world placement
+        const savedPos = group.position.clone();
+        const savedRotX = group.rotation.x, savedRotY = group.rotation.y, savedRotZ = group.rotation.z;
+        const savedScale = group.scale.clone();
+        group.position.set(0, 0, 0);
+        group.rotation.set(0, 0, 0);
+        group.scale.set(1, 1, 1);
+        group.updateMatrixWorld(true);
+
+        const baseArr = [];
+        const fullArr = [];
+        const meltArr = [];
+        const isBorder = false;
         const thickMap = {
-          rock: 0.048,
-          lantern: 0.054,
-          bridge: 0.038,
-          tsukubai: 0.044,
-          rare_frog: 0.030,
           pine: 0.046,
           maple: 0.026,
           rare_sakura: 0.044,
           rare_golden_maple: 0.026,
-          rare_xmas_tree: 0.024,
-          stepping: 0.022,
-          border: 0.034
+          rare_xmas_tree: 0.024
         };
         const baseThick = thickMap[type] || 0.042;
-        const minY = isTree
-          ? 0.46
-          : type === 'lantern'
-            ? 0.58
-            : type === 'rare_frog'
-              ? 0.54
-              : type === 'stepping'
-                ? 0.012
-                : isBorder
-                  ? 0.45
-                  : 0.12;
-        const minNormY = isBorder ? 0.88 : isLeafTree ? 0.74 : isCloudTree ? 0.68 : 0.64;
-        const sidePush = isTree ? 0.006 : isBorder ? 0.004 : 0.009;
+        const minY = 0.46;
+        const minNormY = isLeafTree ? 0.74 : 0.68;
+        const sidePush = 0.006;
 
         const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
         const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), norm = new THREE.Vector3();
@@ -6372,48 +6425,17 @@
         };
 
         group.traverse((child) => {
-          if (child.userData && child.userData.isIceOverlay) {
-            iceOverlays.push(child);
-            return;
-          }
+          if (child.userData && (child.userData.isIceOverlay || child.userData.isWeatherSnow || child.userData.isPondWater)) return;
           let anc = child.parent;
           while (anc && anc !== group) {
             if (anc.userData && anc.userData.isIceOverlay) return;
             anc = anc.parent;
           }
           if (!child.isMesh || !child.geometry || !child.material) return;
-          if (child.userData && child.userData.isPondWater) {
-            const wm = child.material;
-            if (wm && !wm.userData.liquidSaved) {
-              wm.userData.liquidSaved = true;
-              wm.userData.liquidColor = wm.color.clone();
-              wm.userData.liquidRoughness = wm.roughness !== undefined ? wm.roughness : 0.2;
-              wm.userData.liquidMetalness = wm.metalness !== undefined ? wm.metalness : 0.12;
-              wm.userData.liquidEmissive = wm.emissive ? wm.emissive.clone() : new THREE.Color(0x000000);
-              const hasNonBlackEmi = wm.emissive && (wm.emissive.r + wm.emissive.g + wm.emissive.b) > 0.01;
-              wm.userData.liquidEmissiveInt = (hasNonBlackEmi && wm.emissiveIntensity !== undefined) ? wm.emissiveIntensity : 0;
-            }
-            if (wm) waterMats.push(wm);
-            return;
-          }
           const mat = child.material;
           if (Array.isArray(mat)) return;
-          // Skip genuinely glowing meshes (non-black emissive), transparent effects, and liquid water surfaces
-          // NOTE: Three.js MeshStandardMaterial defaults to emissiveIntensity = 1 with emissive = 0x000000, so check emissive color!
           const isGlowing = mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.02 && (mat.emissiveIntensity || 0) > 0.25;
           if (isGlowing || (mat.transparent && mat.opacity < 0.9)) return;
-
-          // Record dry baseline for rain-wetness darkening & glossy sheen
-          if (mat.isMeshStandardMaterial && mat.roughness > 0.24) {
-            if (!mat.userData.drySaved) {
-              mat.userData.drySaved = true;
-              mat.userData.dryColor = mat.color.clone();
-              mat.userData.dryRoughness = mat.roughness;
-              mat.userData.dryMetalness = mat.metalness || 0;
-            }
-            wetSet.add(mat);
-          }
-          if (!isTree) return; // snow accumulates ONLY on trees (no snow on border, rocks, lanterns, bridges, etc.)
           if (mat.roughness !== undefined && mat.roughness < 0.25) return;
 
           const geo = child.geometry;
@@ -6522,18 +6544,7 @@
           const snowGeo = new THREE.BufferGeometry();
           snowGeo.setAttribute('position', new THREE.BufferAttribute(curF32, 3));
           snowGeo.computeVertexNormals();
-          const snowMat = new THREE.MeshStandardMaterial({
-            color: 0xf4f8fc,
-            emissive: 0xd8e8f8,
-            emissiveIntensity: 0.07,
-            roughness: 0.92,
-            metalness: 0.0,
-            flatShading: true,
-            polygonOffset: true,
-            polygonOffsetFactor: -1,
-            polygonOffsetUnits: -1
-          });
-          snowMesh = new THREE.Mesh(snowGeo, snowMat);
+          snowMesh = new THREE.Mesh(snowGeo, SHARED_WEATHER_SNOW_MAT);
           snowMesh.userData.isWeatherSnow = true;
           snowMesh.frustumCulled = false;
           snowMesh.castShadow = true;
@@ -6545,20 +6556,86 @@
           group.add(snowMesh);
         }
 
+        group.position.copy(savedPos);
+        group.rotation.set(savedRotX, savedRotY, savedRotZ);
+        group.scale.copy(savedScale);
+        group.updateMatrixWorld(true);
+        return snowMesh;
+      }
+
+      function attachObjectWeatherLayers(group, type) {
+        const wetSet = new Set();
+        const waterMats = [];
+        const iceOverlays = [];
+        const isSnowTree = (type === 'maple' || type === 'rare_golden_maple' || type === 'pine' || type === 'rare_sakura' || type === 'rare_xmas_tree');
+
+        group.traverse((child) => {
+          if (child.userData && child.userData.isIceOverlay) {
+            iceOverlays.push(child);
+            return;
+          }
+          let anc = child.parent;
+          while (anc && anc !== group) {
+            if (anc.userData && anc.userData.isIceOverlay) return;
+            anc = anc.parent;
+          }
+          if (!child.isMesh || !child.geometry || !child.material) return;
+          if (child.userData && child.userData.isPondWater) {
+            const wm = child.material;
+            if (wm && !wm.userData.liquidSaved) {
+              wm.userData.liquidSaved = true;
+              wm.userData.liquidColor = wm.color.clone();
+              wm.userData.liquidRoughness = wm.roughness !== undefined ? wm.roughness : 0.2;
+              wm.userData.liquidMetalness = wm.metalness !== undefined ? wm.metalness : 0.12;
+              wm.userData.liquidEmissive = wm.emissive ? wm.emissive.clone() : new THREE.Color(0x000000);
+              const hasNonBlackEmi = wm.emissive && (wm.emissive.r + wm.emissive.g + wm.emissive.b) > 0.01;
+              wm.userData.liquidEmissiveInt = (hasNonBlackEmi && wm.emissiveIntensity !== undefined) ? wm.emissiveIntensity : 0;
+            }
+            if (wm) waterMats.push(wm);
+            return;
+          }
+          const mat = child.material;
+          if (Array.isArray(mat)) return;
+          const isGlowing = mat.emissive && (mat.emissive.r + mat.emissive.g + mat.emissive.b) > 0.02 && (mat.emissiveIntensity || 0) > 0.25;
+          if (isGlowing || (mat.transparent && mat.opacity < 0.9)) return;
+
+          if (mat.isMeshStandardMaterial && (mat.roughness > 0.24 || mat.userData.drySaved)) {
+            if (!mat.userData.drySaved) {
+              mat.userData.drySaved = true;
+              mat.userData.dryColor = mat.color.clone();
+              mat.userData.dryRoughness = mat.roughness;
+              mat.userData.dryMetalness = mat.metalness || 0;
+            } else if ((state.wetness || 0) <= 0.005) {
+              mat.color.copy(mat.userData.dryColor);
+              mat.roughness = mat.userData.dryRoughness;
+              mat.metalness = mat.userData.dryMetalness;
+            }
+            wetSet.add(mat);
+          }
+        });
+
         group.userData.weather = {
-          snowMesh,
+          snowMesh: null,
+          snowBuilt: !isSnowTree,
+          snowType: type,
           wetMaterials: Array.from(wetSet),
           waterMaterials: waterMats,
           iceOverlays
         };
-        applyWeatherToObjectGroup(group, state.snowCover || 0, state.wetness || 0);
+        if ((state.snowCover || 0) > 0.006 || (state.wetness || 0) > 0.005) {
+          applyWeatherToObjectGroup(group, state.snowCover || 0, state.wetness || 0);
+        }
       }
 
       function applyWeatherToObjectGroup(group, snowCover, wetness) {
         const w = group && group.userData && group.userData.weather;
         if (!w) return;
 
-        // 1. Thick 3D snow blanket growing & melting organically from edges inward
+        // 1. Lazy 3D snow blanket built only when snow actually falls
+        if (snowCover > 0.006 && !w.snowBuilt) {
+          w.snowBuilt = true;
+          w.snowMesh = buildSnowMeshForGroup(group, w.snowType);
+        }
         if (w.snowMesh) {
           if (snowCover <= 0.006) {
             w.snowMesh.visible = false;
@@ -6673,6 +6750,7 @@
       }
 
       function syncSandMesh(box = null) {
+        state._sandUndoDirty = true;
         const w = state.simW;
         const h = state.simH;
         const hm = state.heightMap;
@@ -7223,7 +7301,7 @@
         return totalRemoved * areaNorm;
       }
 
-      function applyTrowelPhysics(cx, cy, dirX, dirY, halfBladeW = 0.86, halfThickW = 0.16) {
+      function applyTrowelPhysics(cx, cy, dirX, dirY, halfBladeW = 0.86, halfThickW = 0.16, cleanErase = false) {
         const w = state.simW;
         const h = state.simH;
         const hm = state.heightMap;
@@ -7272,13 +7350,21 @@
 
             const uAlong = along * invHalfThick;
             const uAcross = across * invHalfBlade;
-            const wAlong = uAlong <= 0.55 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAlong) / 0.45)));
-            const wAcross = uAcross <= 0.82 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAcross) / 0.18)));
-            const factor = 0.94 * wAlong * wAcross;
+            const wAlong = cleanErase
+              ? (uAlong <= 0.72 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAlong) / 0.28))))
+              : (uAlong <= 0.55 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAlong) / 0.45))));
+            const wAcross = cleanErase
+              ? (uAcross <= 0.90 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAcross) / 0.10))))
+              : (uAcross <= 0.82 ? 1.0 : 0.5 * (1 - Math.cos(Math.PI * ((1.0 - uAcross) / 0.18))));
+            const factor = (cleanErase ? 1.0 : 0.94) * wAlong * wAcross;
 
             const idx = row + x;
-            const localAvg = (hm[idx - 1] + hm[idx + 1] + hm[idx - w] + hm[idx + w]) * 0.25;
-            hm[idx] = hm[idx] * (1 - factor) + (localAvg * 0.06) * factor;
+            if (cleanErase) {
+              hm[idx] = hm[idx] * (1 - factor);
+            } else {
+              const localAvg = (hm[idx - 1] + hm[idx + 1] + hm[idx - w] + hm[idx + w]) * 0.25;
+              hm[idx] = hm[idx] * (1 - factor) + (localAvg * 0.06) * factor;
+            }
             if (rm) {
               const m = factor * 0.55;
               if (m > rm[idx]) rm[idx] = m;
@@ -7435,11 +7521,11 @@
           const normY = dirX;
 
           if (state.tool === 'smooth' || state.tool === 'smooth_wide') {
-            const def = deflectAroundObjects(cx, cy);
             const isAutoErase = !!(state.autoAsmr && state.autoAnim && state.autoAnim.isErasing);
-            const halfBladeW = isAutoErase ? 1.55 : (state.tool === 'smooth_wide' ? 1.50 : 0.86);
-            const halfThickW = isAutoErase ? 0.24 : (state.tool === 'smooth_wide' ? 0.19 : 0.16);
-            displacedTotal += applyTrowelPhysics(def.x, def.y, dirX, dirY, halfBladeW, halfThickW);
+            const def = isAutoErase ? { x: cx, y: cy } : deflectAroundObjects(cx, cy);
+            const halfBladeW = isAutoErase ? 1.60 : (state.tool === 'smooth_wide' ? 1.50 : 0.86);
+            const halfThickW = isAutoErase ? 0.28 : (state.tool === 'smooth_wide' ? 0.19 : 0.16);
+            displacedTotal += applyTrowelPhysics(def.x, def.y, dirX, dirY, halfBladeW, halfThickW, isAutoErase);
           } else if (state.tool === 'stylus') {
             const def = deflectAroundObjects(cx, cy);
             displacedTotal += applyTinePhysics(def.x, def.y, dirX, dirY, 4.4, -1.2, 0.72);
@@ -7625,9 +7711,10 @@
           const sel = state.items.find(i => i.id === state.selectedItemId);
           if (sel) selectRing.position.set(sel.x, (sel.y || 0) + 0.06, sel.z);
         }
+        syncLanternLightPool();
       }
 
-      function addGardenItem(type, x, z, rotY = 0, seed = Math.floor(Math.random() * 90000) + 1000, scaleVar = null, heightVar = null) {
+      function addGardenItem(type, x, z, rotY = 0, seed = Math.floor(Math.random() * 90000) + 1000, scaleVar = null, heightVar = null, skipDisplace = false) {
         const vars = computeNaturalScaleVars(type, seed);
         const sv = scaleVar !== null ? scaleVar : vars.scaleVar;
         const hv = heightVar !== null ? heightVar : vars.heightVar;
@@ -7638,13 +7725,14 @@
         mesh.position.set(x, y, z);
         mesh.rotation.y = rotY;
         scene.add(mesh);
+        if (!state.batchSandUpdate) syncLanternLightPool();
 
         if ((state.snowCover || 0) > 0.005 || (state.wetness || 0) > 0.005) {
           applyWeatherToObjectGroup(mesh, state.snowCover || 0, state.wetness || 0);
         }
         const item = { id: Date.now() + Math.random(), type, x, y, z, rotY, seed, scaleVar: sv, heightVar: hv, mesh };
         state.items.push(item);
-        if (y <= 0.12) displaceSandForItem(item);
+        if (!skipDisplace && y <= 0.12) displaceSandForItem(item);
         return item;
       }
 
@@ -8093,6 +8181,7 @@
           it.mesh = newMesh;
         });
         settleAllItemHeights();
+        syncLanternLightPool();
 
         state._lastObjSnow = -1;
         state._lastObjWet = -1;
@@ -8138,22 +8227,22 @@
             }
           }
         });
-        geos.forEach(g => { try { g.dispose(); } catch (_) {} });
+        geos.forEach(g => { if (!(g.userData && g.userData.shared)) { try { g.dispose(); } catch (_) {} } });
         texs.forEach(tx => { try { tx.dispose(); } catch (_) {} });
-        mats.forEach(m => { try { m.dispose(); } catch (_) {} });
+        mats.forEach(m => { if (!(m.userData && m.userData.shared)) { try { m.dispose(); } catch (_) {} } });
       }
 
       function removeLanternLightsForMesh(mesh) {
         if (!mesh || lanternLights.length === 0) return;
+        let removed = false;
         for (let i = lanternLights.length - 1; i >= 0; i--) {
-          let p = lanternLights[i] && lanternLights[i].light;
-          let belongs = false;
-          while (p) {
-            if (p === mesh) { belongs = true; break; }
-            p = p.parent;
+          const entry = lanternLights[i];
+          if (entry && entry.owner === mesh) {
+            lanternLights.splice(i, 1);
+            removed = true;
           }
-          if (belongs) lanternLights.splice(i, 1);
         }
+        if (removed) syncLanternLightPool();
       }
 
       function clearAllItems() {
@@ -8163,6 +8252,7 @@
         });
         state.items = [];
         lanternLights.length = 0;
+        syncLanternLightPool();
         selectItem(null);
       }
 
@@ -8352,6 +8442,7 @@
         state.batchSandUpdate = false;
         relaxSand({ minX: 1, minY: 1, maxX: state.simW - 2, maxY: state.simH - 2 }, 1);
         syncSandMesh(null);
+        syncLanternLightPool();
       }
 
       // --- Presets (6 Curated Traditional Layouts, Zero Audio Glitches) ---
@@ -8495,8 +8586,10 @@
         state.tines = prevTines;
         state.relaxStepsLeft = 0;
         state.batchSandUpdate = false;
+        state._sandUndoDirty = true;
         relaxSand({ minX: 1, minY: 1, maxX: state.simW - 2, maxY: state.simH - 2 }, 1);
         syncSandMesh(null);
+        syncLanternLightPool();
         applyContinuousTime(state.timePhase);
         audio.stopRake();
         if (presetRareTypeSpawned && rareSpawnedPositions.length > 0) {
@@ -8509,14 +8602,21 @@
         }
       }
 
-      // --- Undo (Int16 quantized heightmaps: ~50% lower RAM footprint) ---
-      function saveUndo() {
+      // --- Undo (Int16 quantized heightmaps + Copy-on-Write reuse when sand unchanged) ---
+      state._sandUndoDirty = true;
+      function saveUndo(allowSandReuse = false) {
         if (!state.heightMap) return;
-        const srcHm = state.heightMap;
-        const qHm = new Int16Array(srcHm.length);
-        for (let i = 0; i < srcHm.length; i++) {
-          const v = Math.round(srcHm[i] * 8000);
-          qHm[i] = v < -32767 ? -32767 : v > 32767 ? 32767 : v;
+        let qHm;
+        if (allowSandReuse && !state._sandUndoDirty && state.undoStack.length > 0 && state.undoStack[state.undoStack.length - 1].heights.length === state.heightMap.length) {
+          qHm = state.undoStack[state.undoStack.length - 1].heights;
+        } else {
+          const srcHm = state.heightMap;
+          qHm = new Int16Array(srcHm.length);
+          for (let i = 0; i < srcHm.length; i++) {
+            const v = Math.round(srcHm[i] * 8000);
+            qHm[i] = v < -32767 ? -32767 : v > 32767 ? 32767 : v;
+          }
+          state._sandUndoDirty = false;
         }
         state.undoStack.push({
           heights: qHm,
@@ -8537,9 +8637,11 @@
         const len = Math.min(dstHm.length, qHm.length);
         for (let i = 0; i < len; i++) dstHm[i] = qHm[i] * 0.000125;
         clearAllItems();
-        last.items.forEach(it => addGardenItem(it.type, it.x, it.z, it.rotY, it.seed, it.scaleVar ?? null, it.heightVar ?? null));
+        last.items.forEach(it => addGardenItem(it.type, it.x, it.z, it.rotY, it.seed, it.scaleVar ?? null, it.heightVar ?? null, true));
         state.batchSandUpdate = false;
+        state._sandUndoDirty = true;
         syncSandMesh(null);
+        syncLanternLightPool();
         showToast('이전 상태로 되돌렸어요');
       }
 
@@ -10275,7 +10377,7 @@
         if (!hit) return;
 
         if (state.tool === 'place') {
-          saveUndo();
+          saveUndo(true);
           const existing = findHitItem(hit.pt.x, hit.pt.z, e);
           if (existing) {
             state.draggingItem = existing;
@@ -10308,7 +10410,9 @@
                 isSeasonalRare = true;
               }
             }
-            const item = addGardenItem(spawnType, clampedX, clampedZ, Math.random() * Math.PI * 2, placeSeed);
+            // Keep sand completely untouched while holding/positioning a new object; only displace on drop!
+            const item = addGardenItem(spawnType, clampedX, clampedZ, Math.random() * Math.PI * 2, placeSeed, null, null, true);
+            item.mesh.position.y = item.y + 0.28;
             state.draggingItem = item;
             selectItem(item);
             if (isSeasonalRare) {
@@ -10316,9 +10420,6 @@
               emitLightRipple(clampedX, clampedZ, null, 4.0, 5.2);
               const tRare = getT();
               if (tRare.rareToast && tRare.rareToast[spawnType]) showToast(tRare.rareToast[spawnType]);
-            } else {
-              audio.playStoneTap(hit.xNorm);
-              emitLightRipple(clampedX, clampedZ, null, 2.8, 3.6);
             }
           }
           return;
@@ -10542,6 +10643,7 @@
             it.mesh.position.y = dropY;
             if (dropY <= 0.12) displaceSandForItem(it);
             settleAllItemHeights();
+            syncLanternLightPool();
             const xNorm = Math.max(0, Math.min(1, (it.x + state.worldW / 2) / state.worldW));
             audio.playStoneTap(xNorm);
             emitLightRipple(it.x, it.z, null, 2.7, 3.5);
@@ -10762,7 +10864,13 @@
             const lightFactor = Math.max(0.66, Math.min(1.24, 1.0 + wave + breezeDip));
             const emiFactor = Math.max(0.64, Math.min(1.26, 1.0 + wave * 1.15 + breezeDip * 1.10));
 
-            entry.light.intensity = Math.max(0.08, (entry.baseLightVal || 0.9) * lightFactor);
+            if (entry.poolLight) {
+              entry.poolLight.intensity = Math.max(0.08, (entry.baseLightVal || 0.9) * lightFactor);
+              if (state.draggingItem && state.draggingItem.mesh === entry.owner && entry.anchor && typeof entry.anchor.getWorldPosition === 'function') {
+                entry.anchor.getWorldPosition(_tmpLanternWorldPos);
+                entry.poolLight.position.copy(_tmpLanternWorldPos);
+              }
+            }
             if (entry.mat) entry.mat.emissiveIntensity = Math.max(0.18, (entry.baseEmissiveVal || 0.85) * emiFactor);
           }
         }
@@ -10977,10 +11085,10 @@
               // Smoothly lift, glide in the air to the next stroke start, and lower gently into sand
               if (anim.t === 0) {
                 audio.stopRake();
-                // If we just finished an erasing stage, gently polish any remaining residual ridges
+                // If we just finished an erasing stage, clear any tiny perimeter residue to spotless flat sand
                 if (anim.isErasing && !stroke.isErase) {
                   const hm = state.heightMap;
-                  for (let k = 0; k < hm.length; k++) hm[k] *= 0.12;
+                  hm.fill(0);
                   for (let ii = 0; ii < state.items.length; ii++) displaceSandForItem(state.items[ii]);
                   state.relaxStepsLeft = 0;
                   state.relaxBox = null;
@@ -11078,8 +11186,9 @@
 
               anim.currX = pt.x;
               anim.currZ = pt.z;
+              const objLift = (stroke.isErase && isInsideAnyItemWorld(pt.x, pt.z, 0.28)) ? 0.52 : 0;
               toolCursor.visible = true;
-              toolCursor.position.set(pt.x, -0.05 + entryLift + exitLift, pt.z);
+              toolCursor.position.set(pt.x, -0.05 + entryLift + exitLift + objLift, pt.z);
 
               const nextSim = worldToSim(pt.x, pt.z);
               if (state.lastSimPt) {
@@ -12497,22 +12606,27 @@
         const strokes = [];
         const limX = state.worldW * 0.455;
         const limZ = state.worldD * 0.435;
-        const clampPt = (p) => ({
-          x: Math.max(-limX, Math.min(limX, p.x)),
-          z: Math.max(-limZ, Math.min(limZ, p.z))
-        });
+        const clampPt = (p, full = false) => {
+          const mx = full ? state.worldW * 0.498 : limX;
+          const mz = full ? state.worldD * 0.498 : limZ;
+          return {
+            x: Math.max(-mx, Math.min(mx, p.x)),
+            z: Math.max(-mz, Math.min(mz, p.z))
+          };
+        };
 
         // Resample, smoothly deflect around current 3D objects, Laplacian-smooth, and pre-compute Gaussian-smoothed yaw angles
         const finalizeStroke = (rawPts, opts = {}) => {
           if (!rawPts || rawPts.length < 2) return;
           const closed = !!opts.closed;
+          const fullB = !!opts.fullBounds;
           const margin = opts.deflectMargin !== undefined ? opts.deflectMargin : 0.42;
 
           // 1. Subdivide raw points to fine uniform spacing (~0.24 world units)
-          const dense = [clampPt(rawPts[0])];
+          const dense = [clampPt(rawPts[0], fullB)];
           for (let i = 1; i < rawPts.length; i++) {
             const a = dense[dense.length - 1];
-            const b = clampPt(rawPts[i]);
+            const b = clampPt(rawPts[i], fullB);
             const d = Math.hypot(b.x - a.x, b.z - a.z);
             const sub = Math.max(1, Math.ceil(d / 0.24));
             for (let k = 1; k <= sub; k++) {
@@ -12527,7 +12641,7 @@
           }
 
           // 2. Pre-deflect around 3D obstacles cleanly once
-          let pts = dense.map(p => (opts.noDeflect ? clampPt(p) : clampPt(deflectWorldCursor(p.x, p.z, margin))));
+          let pts = dense.map(p => (opts.noDeflect ? clampPt(p, fullB) : clampPt(deflectWorldCursor(p.x, p.z, margin), fullB)));
 
           // 3. Multi-pass Laplacian smoothing for C1 curvature continuity
           const smoothPasses = opts.smoothPasses !== undefined ? opts.smoothPasses : 6;
@@ -12542,7 +12656,7 @@
                 z: prev.z * 0.25 + p.z * 0.5 + succ.z * 0.25
               };
             });
-            pts = next.map(p => (opts.noDeflect ? clampPt(p) : clampPt(deflectWorldCursor(p.x, p.z, margin * 0.88))));
+            pts = next.map(p => (opts.noDeflect ? clampPt(p, fullB) : clampPt(deflectWorldCursor(p.x, p.z, margin * 0.88), fullB)));
           }
 
           // Extra gentle polish passes without hard deflection so tangents stay ultra-smooth
@@ -12670,59 +12784,72 @@
           return pts;
         };
 
-        // STAGE 0 (Optional / Repeat cycles): Varied horizontal or vertical smooth sweep to visibly erase old sand
+        // STAGE 0 (Optional / Repeat cycles): Crisp, dead-straight, edge-to-edge overlapping ASMR smooth sweeps
         if (includeErasePass) {
           const eraseVertical = Math.random() < 0.45;
           const eraseFlip = Math.random() < 0.5;
-          const eraseTool = state.wideSmoothUnlocked ? 'smooth_wide' : 'smooth';
-          const eraseStep = eraseTool === 'smooth_wide' ? 2.55 : 2.15;
+          const eraseTool = 'smooth_wide';
+          // Generous >40% overlap with 3.44-wide auto-erase blade so zero ridges or gaps are ever left behind
+          const eraseStep = 1.92;
+          const buildEvenAxis = (maxSpan) => {
+            const count = Math.max(3, Math.ceil((maxSpan * 2) / eraseStep) + 1);
+            const vals = [];
+            for (let i = 0; i < count; i++) {
+              const frac = count === 1 ? 0.5 : i / (count - 1);
+              vals.push(-maxSpan + frac * (maxSpan * 2));
+            }
+            return vals;
+          };
+          // Visual smooth_wide blade is 2.95 wide (half=1.475) x 0.24 thick (half=0.12):
+          // inset center by 1.52 perpendicular & 0.22 along travel so blade NEVER clips any border wall,
+          // while physics halfBladeW=1.60 & halfThickW=0.28 still flatten sand 100% up to the inner wall!
           if (!eraseVertical) {
             let eRow = 0;
-            const zVals = [];
-            for (let wz = -limZ * 0.90; wz <= limZ * 0.90; wz += eraseStep) zVals.push(wz);
+            const zVals = buildEvenAxis(Math.max(0.2, state.worldD * 0.5 - 1.52));
             if (eraseFlip) zVals.reverse();
+            const spanX = Math.max(0.5, state.worldW * 0.5 - 0.22);
             for (const wz of zVals) {
               const l2r = eRow % 2 === 0;
-              const x0 = l2r ? -limX * 0.94 : limX * 0.94;
-              const x1 = l2r ? limX * 0.94 : -limX * 0.94;
+              const x0 = l2r ? -spanX : spanX;
+              const x1 = l2r ? spanX : -spanX;
               const rowPts = [];
-              for (let s = 0; s <= 28; s++) {
-                const t = s / 28;
-                const wx = x0 + (x1 - x0) * t;
-                rowPts.push({ x: wx, z: wz + Math.sin(wx * 0.25) * 0.20 });
+              for (let s = 0; s <= 32; s++) {
+                const t = s / 32;
+                rowPts.push({ x: x0 + (x1 - x0) * t, z: wz });
               }
               finalizeStroke(rowPts, {
                 tool: eraseTool,
-                speed: 3.7,
+                speed: 3.95,
                 chimeAtStart: eRow === 0,
                 isErase: true,
-                deflectMargin: 0.38,
-                smoothPasses: 4
+                noDeflect: true,
+                fullBounds: true,
+                smoothPasses: 0
               });
               eRow++;
             }
           } else {
             let eCol = 0;
-            const xVals = [];
-            for (let wx = -limX * 0.90; wx <= limX * 0.90; wx += eraseStep) xVals.push(wx);
+            const xVals = buildEvenAxis(Math.max(0.2, state.worldW * 0.5 - 1.52));
             if (eraseFlip) xVals.reverse();
+            const spanZ = Math.max(0.5, state.worldD * 0.5 - 0.22);
             for (const wx of xVals) {
               const t2b = eCol % 2 === 0;
-              const z0 = t2b ? -limZ * 0.92 : limZ * 0.92;
-              const z1 = t2b ? limZ * 0.92 : -limZ * 0.92;
+              const z0 = t2b ? -spanZ : spanZ;
+              const z1 = t2b ? spanZ : -spanZ;
               const colPts = [];
-              for (let s = 0; s <= 24; s++) {
-                const t = s / 24;
-                const wz = z0 + (z1 - z0) * t;
-                colPts.push({ x: wx + Math.sin(wz * 0.32) * 0.18, z: wz });
+              for (let s = 0; s <= 28; s++) {
+                const t = s / 28;
+                colPts.push({ x: wx, z: z0 + (z1 - z0) * t });
               }
               finalizeStroke(colPts, {
                 tool: eraseTool,
-                speed: 3.7,
+                speed: 3.95,
                 chimeAtStart: eCol === 0,
                 isErase: true,
-                deflectMargin: 0.38,
-                smoothPasses: 4
+                noDeflect: true,
+                fullBounds: true,
+                smoothPasses: 0
               });
               eCol++;
             }
@@ -13567,9 +13694,10 @@
             const z = Math.max(-maxLimZ, Math.min(maxLimZ, (Number.isFinite(rawZ) ? rawZ : 0) * rz));
             const rotY = Number.isFinite(rawRot) ? rawRot : 0;
             const seed = Number.isFinite(rawSeed) ? Math.floor(Math.abs(rawSeed)) % 1000000 : undefined;
-            addGardenItem(it.type, x, z, rotY, seed);
+            addGardenItem(it.type, x, z, rotY, seed, null, null, true);
           });
           state.batchSandUpdate = false;
+          syncLanternLightPool();
 
           // Restore sculpted sand heightmap (bilinearly resampled if device resolution differs)
           if (data.hm) decodeHeightMapBase64(data.hm, state.heightMap, data.hmW || 0, data.hmH || 0);
@@ -13593,11 +13721,17 @@
       let _deskEnlargeReloadTimer = 0;
       function onWindowResize() {
         handleResize();
-        // On desktop, automatically save & refresh when the user enlarges the browser window
-        if (!_isCoarsePtr && typeof window !== 'undefined') {
+        // Auto-save & refresh on significant viewport changes:
+        // - Desktop (!coarse): width or height changes by > 24px (enlarge or shrink)
+        // - Foldable / Tablet / Mobile (coarse): width changes by > 60px (fold/unfold, split-screen, rotation),
+        //   ignoring height-only changes from mobile browser address bars or soft keyboards
+        if (typeof window !== 'undefined') {
           const curW = window.innerWidth || 0;
           const curH = window.innerHeight || 0;
-          if (curW > _deskBaseW + 24 || curH > _deskBaseH + 24) {
+          const dw = Math.abs(curW - _deskBaseW);
+          const dh = Math.abs(curH - _deskBaseH);
+          const shouldReload = !_isCoarsePtr ? (dw > 24 || dh > 24) : (dw > 60);
+          if (shouldReload) {
             if (_deskEnlargeReloadTimer) clearTimeout(_deskEnlargeReloadTimer);
             _deskEnlargeReloadTimer = setTimeout(() => {
               _deskEnlargeReloadTimer = 0;
@@ -13608,9 +13742,9 @@
                 }
               } catch (_) {}
             }, 350);
-          } else {
-            if (curW < _deskBaseW) _deskBaseW = curW;
-            if (curH < _deskBaseH) _deskBaseH = curH;
+          } else if (_deskEnlargeReloadTimer) {
+            clearTimeout(_deskEnlargeReloadTimer);
+            _deskEnlargeReloadTimer = 0;
           }
         }
       }
