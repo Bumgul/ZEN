@@ -12024,33 +12024,62 @@
         meteorSparkles.push(sp);
       }
 
-      // Pre-allocated Persistent Fallen Stardust Pool (falls from passing meteor and rests twinkling on the garden floor!)
+      // Pre-allocated Star-Candy (별사탕) Fallen Stardust Pool (puffy beveled 5-point stars, varied sizes, soft glow & gentle fade-out)
       const fallenStardust = [];
-      const _stardustCrystalGeo = new THREE.OctahedronGeometry(0.048, 0);
+      let _stardustCrystalGeo;
+      if (typeof THREE.Shape === 'function' && typeof THREE.ExtrudeGeometry === 'function') {
+        const starShape = new THREE.Shape();
+        const starPts = 5, outerR = 0.062, innerR = 0.033;
+        for (let pi = 0; pi < starPts * 2; pi++) {
+          const ang = (pi * Math.PI) / starPts - Math.PI / 2;
+          const r = pi % 2 === 0 ? outerR : innerR;
+          const sx = Math.cos(ang) * r;
+          const sy = Math.sin(ang) * r;
+          if (pi === 0) starShape.moveTo(sx, sy);
+          else starShape.lineTo(sx, sy);
+        }
+        starShape.closePath();
+        _stardustCrystalGeo = new THREE.ExtrudeGeometry(starShape, {
+          depth: 0.022,
+          bevelEnabled: true,
+          bevelThickness: 0.016,
+          bevelSize: 0.013,
+          bevelSegments: 2,
+          curveSegments: 4
+        });
+        if (typeof _stardustCrystalGeo.center === 'function') _stardustCrystalGeo.center();
+      } else {
+        _stardustCrystalGeo = new THREE.OctahedronGeometry(0.052, 0);
+      }
       (_stardustCrystalGeo.userData = _stardustCrystalGeo.userData || {}).shared = true;
-      const stardustPalette = [0xfff4b8, 0x9ef0ff, 0xf2c8ff, 0xffffff, 0xffe184];
+      const stardustPalette = [0xfff2c2, 0xb8f2ff, 0xffd1e8, 0xe3d1ff, 0xffffff, 0xffe3a8];
       for (let i = 0; i < 56; i++) {
         const colHex = stardustPalette[i % stardustPalette.length];
         const grp = new THREE.Group();
         const cMat = new THREE.MeshBasicMaterial({
-          color: colHex, transparent: true, opacity: 0.92,
+          color: colHex, transparent: true, opacity: 0.85,
           blending: THREE.AdditiveBlending, depthWrite: false
         });
         const crystal = new THREE.Mesh(_stardustCrystalGeo, cMat);
         const haloMat = new THREE.SpriteMaterial({
-          map: softOrbTex, color: colHex, transparent: true, opacity: 0.55,
+          map: softOrbTex, color: colHex, transparent: true, opacity: 0.36,
           blending: THREE.AdditiveBlending, depthWrite: false
         });
         const halo = new THREE.Sprite(haloMat);
-        halo.scale.set(0.32, 0.32, 1);
+        halo.scale.set(0.28, 0.28, 1);
         grp.add(crystal, halo);
         grp.visible = false;
         grp.userData = {
           mode: 'idle', // 'fall' | 'rest'
           vx: 0, vy: 0, vz: 0,
           twinklePhase: Math.random() * Math.PI * 2,
-          twinkleSpeed: 2.2 + Math.random() * 2.8,
-          baseScale: 0.72 + Math.random() * 0.68,
+          twinkleSpeed: 1.5 + Math.random() * 1.9,
+          baseScale: 0.4 + Math.random() * 1.35,
+          spinX: (Math.random() - 0.5) * 3.2,
+          spinY: (Math.random() - 0.5) * 3.8,
+          restAge: 0,
+          restLife: 10 + Math.random() * 12,
+          fadeDur: 4.5,
           crystal, halo, cMat, haloMat
         };
         scene.add(grp);
@@ -12065,21 +12094,36 @@
           _stardustCursor = (_stardustCursor + 1) % fallenStardust.length;
           const ud = sd.userData;
           // Target landing spot softly scattered beneath the meteor's streak inside the garden
-          const landX = Math.max(-hw, Math.min(hw, pos.x + (Math.random() - 0.5) * 4.2));
-          const landZ = Math.max(-hd, Math.min(hd, pos.z + (Math.random() - 0.5) * 3.8));
+          const landX = Math.max(-hw, Math.min(hw, pos.x + (Math.random() - 0.5) * 4.4));
+          const landZ = Math.max(-hd, Math.min(hd, pos.z + (Math.random() - 0.5) * 4.0));
           const startY = Math.max(1.2, pos.y + (Math.random() - 0.5) * 0.5);
-          const fallTime = 1.05 + Math.random() * 0.85;
+          const fallTime = 1.05 + Math.random() * 0.9;
           sd.position.set(
-            pos.x + (Math.random() - 0.5) * 0.45,
+            pos.x + (Math.random() - 0.5) * 0.48,
             startY,
-            pos.z + (Math.random() - 0.5) * 0.45
+            pos.z + (Math.random() - 0.5) * 0.48
           );
           ud.vx = (landX - sd.position.x) / fallTime;
           ud.vz = (landZ - sd.position.z) / fallTime;
           ud.vy = -startY / fallTime;
           ud.mode = 'fall';
           ud.twinklePhase = Math.random() * Math.PI * 2;
-          ud.baseScale = 0.72 + Math.random() * 0.68;
+          ud.twinkleSpeed = 1.4 + Math.random() * 1.8;
+          // Rich star-candy size variety: delicate specks (0.38) up to plump accent stars (1.85)
+          const rSize = Math.random();
+          ud.baseScale = rSize < 0.42
+            ? 0.38 + Math.random() * 0.34
+            : rSize < 0.82
+              ? 0.72 + Math.random() * 0.52
+              : 1.24 + Math.random() * 0.61;
+          ud.restAge = 0;
+          ud.restLife = 10 + Math.random() * 12;
+          ud.fadeDur = 4.2 + Math.random() * 1.8;
+          ud.spinX = (Math.random() - 0.5) * 3.2;
+          ud.spinY = (Math.random() - 0.5) * 3.8;
+          ud.crystal.rotation.set(Math.random() * 0.6, Math.random() * Math.PI * 2, Math.random() * 0.5);
+          ud.cMat.opacity = 0.82;
+          ud.haloMat.opacity = 0.34;
           sd.scale.setScalar(ud.baseScale);
           ud.cMat.opacity = 0.95;
           ud.haloMat.opacity = 0.65;
@@ -13138,36 +13182,51 @@
           meteorState.checkAccum = 0;
           if (meteorState.cooldown > 4) meteorState.cooldown = 0;
         }
-        // Animate persistent fallen stardust: drifts down from meteor and stays twinkling on the sand floor!
+        // Animate star-candy fallen stardust: drifts down, glows softly on sand floor, and gradually fades away!
         for (let di = 0; di < fallenStardust.length; di++) {
           const sd = fallenStardust[di];
           if (!sd.visible) continue;
           const ud = sd.userData;
           ud.twinklePhase += mDt * ud.twinkleSpeed;
+          const dayDim = nightNow ? 1.0 : 0.48;
           if (ud.mode === 'fall') {
-            sd.position.x += (ud.vx + Math.sin(ud.twinklePhase * 1.4) * 0.14) * mDt;
+            sd.position.x += (ud.vx + Math.sin(ud.twinklePhase * 1.3) * 0.14) * mDt;
             sd.position.y += ud.vy * mDt;
-            sd.position.z += (ud.vz + Math.cos(ud.twinklePhase * 1.2) * 0.14) * mDt;
-            ud.crystal.rotation.y += mDt * 4.5;
-            ud.crystal.rotation.x += mDt * 3.0;
-            const floorY = getSandHeightAt(sd.position.x, sd.position.z) + 0.032;
+            sd.position.z += (ud.vz + Math.cos(ud.twinklePhase * 1.1) * 0.14) * mDt;
+            ud.crystal.rotation.y += mDt * ud.spinY;
+            ud.crystal.rotation.x += mDt * ud.spinX;
+            const floorY = getSandHeightAt(sd.position.x, sd.position.z) + 0.028 * ud.baseScale;
             if (sd.position.y <= floorY) {
               sd.position.y = floorY;
               ud.mode = 'rest';
+              ud.restAge = 0;
               ud.vx = 0; ud.vy = 0; ud.vz = 0;
+              // Settle star candy gently flat-angled like scattered sugar stars on sand
+              ud.crystal.rotation.x = Math.PI * 0.5 + (Math.random() - 0.5) * 0.35;
             }
           } else {
-            // Resting on the garden floor: follows sand height & twinkles softly!
-            const floorY = getSandHeightAt(sd.position.x, sd.position.z) + 0.028;
+            // Resting on the garden floor: soft breathing glow then gradual fade-out
+            ud.restAge += mDt;
+            const fadeStart = ud.restLife;
+            const totalLife = fadeStart + ud.fadeDur;
+            if (ud.restAge >= totalLife) {
+              sd.visible = false;
+              continue;
+            }
+            let fadeMul = 1.0;
+            if (ud.restAge > fadeStart) {
+              const tFade = (ud.restAge - fadeStart) / Math.max(0.01, ud.fadeDur);
+              fadeMul = Math.max(0, 1 - tFade * tFade * (3 - 2 * tFade));
+            }
+            const floorY = getSandHeightAt(sd.position.x, sd.position.z) + 0.024 * ud.baseScale;
             sd.position.y += (floorY - sd.position.y) * Math.min(1, mDt * 6);
-            ud.crystal.rotation.y += mDt * 0.9;
-            const tw = 0.55 + 0.45 * Math.sin(ud.twinklePhase);
-            const dayDim = nightNow ? 1.0 : 0.42;
-            ud.cMat.opacity = (0.58 + 0.42 * tw) * dayDim;
-            ud.haloMat.opacity = (0.28 + 0.44 * tw) * dayDim;
-            const hSc = 0.24 + 0.18 * tw;
+            ud.crystal.rotation.z += mDt * 0.22;
+            const tw = 0.5 + 0.5 * Math.sin(ud.twinklePhase);
+            ud.cMat.opacity = (0.48 + 0.36 * tw) * dayDim * fadeMul;
+            ud.haloMat.opacity = (0.18 + 0.26 * tw) * dayDim * fadeMul;
+            const hSc = 0.22 + 0.14 * tw;
             ud.halo.scale.set(hSc, hSc, 1);
-            sd.scale.setScalar(ud.baseScale * (0.82 + 0.26 * tw));
+            sd.scale.setScalar(ud.baseScale * (0.90 + 0.14 * tw) * (0.72 + 0.28 * fadeMul));
           }
         }
         for (let si = 0; si < meteorSparkles.length; si++) {
