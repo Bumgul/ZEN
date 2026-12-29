@@ -556,13 +556,64 @@
     .zen-share-album-backdrop #lblShareAlbumHint {
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
     }
+    .zen-about-album-dock {
+      position: absolute;
+      top: 50%;
+      left: calc(100% - 76px);
+      transform: translateY(-50%);
+      z-index: 5;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (min-width: 640px) {
+      .zen-about-album-dock {
+        left: calc(100% - 48px);
+      }
+    }
+    .zen-about-album-dock .zen-album-3d-btn {
+      padding: 10px;
+      gap: 10px;
+    }
+    .zen-about-album-dock .zen-album-3d-btn:hover {
+      transform: translateX(8px) translateY(-2px);
+    }
+    .zen-about-album-dock .zen-album-3d-book {
+      width: 168px;
+      height: 216px;
+      transform: rotateY(-18deg) rotateX(6deg);
+    }
+    @media (min-width: 640px) {
+      .zen-about-album-dock .zen-album-3d-book {
+        width: 204px;
+        height: 262px;
+      }
+    }
+    .zen-about-album-dock .zen-album-3d-polaroid {
+      width: 92px;
+      height: 112px;
+      border-radius: 5px;
+      padding: 6px 6px 20px 6px;
+    }
+    @media (min-width: 640px) {
+      .zen-about-album-dock .zen-album-3d-polaroid {
+        width: 112px;
+        height: 136px;
+        padding: 7px 7px 24px 7px;
+      }
+    }
+    .zen-about-album-dock .zen-album-3d-photo svg {
+      width: 30px;
+      height: 30px;
+    }
+    .zen-about-album-dock .zen-album-3d-label {
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
     @media (max-width: 520px) {
       .zen-about-album-dock {
-        left: calc(100% + 6px);
+        left: calc(100% - 102px);
       }
       .zen-about-album-dock .zen-red-dot {
-        top: -5px;
-        left: -5px;
+        top: -6px;
+        left: 108px;
         right: auto;
       }
       .zen-share-album-backdrop {
@@ -572,18 +623,6 @@
         top: -6px;
         left: 108px;
         right: auto;
-      }
-    }
-    .zen-about-album-dock {
-      position: absolute;
-      left: calc(100% + 10px);
-      top: 50%;
-      transform: translateY(-50%);
-      z-index: 10;
-    }
-    @media (min-width: 640px) {
-      .zen-about-album-dock {
-        left: calc(100% + 22px);
       }
     }
     .zen-album-3d-btn.is-drop-target { transform: scale(1.12) translateY(-4px); }
@@ -1191,7 +1230,7 @@
       <!-- Hidden Creator / About ZEN Modal (opens only when clicking top-left ZEN) -->
       <div id="aboutZenModal" role="dialog" aria-modal="true" aria-labelledby="aboutZenTitle" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[3px] overflow-x-hidden overflow-y-auto">
         <div class="zen-about-stage">
-        <div id="aboutZenCard" class="glass-panel relative w-full max-h-[82dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/20 space-y-4 text-left">
+        <div id="aboutZenCard" class="glass-panel relative z-20 w-full max-h-[82dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/20 space-y-4 text-left">
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-2.5">
               <div class="w-8 h-8 rounded-full bg-current/10 flex items-center justify-center shrink-0">
