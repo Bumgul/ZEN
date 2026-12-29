@@ -84,6 +84,10 @@
       font-family: 'Noto Serif KR', Georgia, serif;
     }
 
+    html.is-touch-device .glass-panel {
+      backdrop-filter: blur(8px) saturate(1.15) !important;
+      -webkit-backdrop-filter: blur(8px) saturate(1.15) !important;
+    }
     .glass-panel {
       background: var(--panel-bg);
       backdrop-filter: blur(10px);
@@ -1780,12 +1784,19 @@
 
   <script>
     (() => {
-      // --- Adaptive Quality Profile (PC high-res fine sand vs Mobile balanced smooth sand) ---
+      // --- Adaptive Quality Profile (PC high-res fine sand vs Mobile & Tablet balanced smooth sand) ---
       const _isCoarsePtr = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-      const _SAND_SIM_W = _isCoarsePtr ? 480 : 640;
-      const _SAND_SIM_H = _isCoarsePtr ? 360 : 480;
-      const _SAND_MESH_W = _SAND_SIM_W / 2;
-      const _SAND_MESH_H = _SAND_SIM_H / 2;
+      const _uaStr = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      const _hasMultiTouch = (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 1);
+      const _isTouchDevice = _isCoarsePtr || _hasMultiTouch || /iPad|iPhone|iPod|Android|Tablet/i.test(_uaStr);
+      const _isTabletLike = _isTouchDevice && Math.min(window.innerWidth || 0, window.innerHeight || 0) >= 600;
+      if (_isTouchDevice && typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.classList.add('is-touch-device');
+      }
+      const _SAND_SIM_W = _isTouchDevice ? 480 : 640;
+      const _SAND_SIM_H = _isTouchDevice ? 360 : 480;
+      const _SAND_MESH_W = _isTouchDevice ? 160 : (_SAND_SIM_W / 2);
+      const _SAND_MESH_H = _isTouchDevice ? 120 : (_SAND_SIM_H / 2);
 
       // --- State ---
       const state = {
@@ -1927,8 +1938,8 @@
 
           const sr = this.ctx.sampleRate;
 
-          // Lush 3.2s Stereo Exhibition Hall Reverb Impulse Response
-          const revLen = Math.floor(sr * 3.2);
+          // Lush Stereo Exhibition Hall Reverb Impulse Response (1.7s on touch/tablet for smooth low-CPU DSP, 2.6s on PC)
+          const revLen = Math.floor(sr * (_isTouchDevice ? 1.7 : 2.6));
           const revBuf = this.ctx.createBuffer(2, revLen, sr);
           for (let ch = 0; ch < 2; ch++) {
             const d = revBuf.getChannelData(ch);
@@ -2168,12 +2179,54 @@
           lfo.start();
         },
 
+        ensureRunning() {
+          if (!this.ctx) this.init();
+          if (!this.ctx) return false;
+          if (this.ctx.state !== 'running') {
+            try {
+              const p = this.ctx.resume();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (_) {}
+            // iOS / iPadOS Safari silent 1-sample buffer unlock inside direct user gesture
+            try {
+              if (!this._silentUnlockBuf && typeof this.ctx.createBuffer === 'function') {
+                this._silentUnlockBuf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
+              }
+              if (this._silentUnlockBuf && typeof this.ctx.createBufferSource === 'function') {
+                const src = this.ctx.createBufferSource();
+                src.buffer = this._silentUnlockBuf;
+                src.connect(this.ctx.destination);
+                if (typeof src.start === 'function') src.start(0);
+              }
+            } catch (_) {}
+          }
+          if (state.soundEnabled && this.master && this.master.gain.value < 0.05) {
+            const now = this.ctx.currentTime;
+            try {
+              this.master.gain.cancelScheduledValues(now);
+              this.master.gain.setValueAtTime(this.master.gain.value, now);
+              this.master.gain.linearRampToValueAtTime(0.96, now + 0.35);
+            } catch (_) {
+              this.master.gain.value = 0.96;
+            }
+          }
+          return this.ctx.state === 'running';
+        },
+
         setEnabled(on) {
           this.init();
           if (!this.ctx) return;
-          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          if (this.ctx.state !== 'running') {
+            try {
+              const p = this.ctx.resume();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (_) {}
+          }
           const now = this.ctx.currentTime;
           this.master.gain.cancelScheduledValues(now);
+          if (typeof this.master.gain.setValueAtTime === 'function') {
+            this.master.gain.setValueAtTime(this.master.gain.value, now);
+          }
           this.master.gain.linearRampToValueAtTime(on ? 0.96 : 0.0, now + 0.45);
           this.setMusicEnabled(state.musicEnabled);
         },
@@ -2181,7 +2234,12 @@
         setMusicEnabled(on) {
           this.init();
           if (!this.ctx) return;
-          if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+          if (this.ctx.state !== 'running') {
+            try {
+              const p = this.ctx.resume();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (_) {}
+          }
           const now = this.ctx.currentTime;
           if (this.master && this.master.gain.value < 0.1) {
             this.master.gain.setTargetAtTime(0.96, now, 0.25);
@@ -3946,12 +4004,26 @@
       camera.position.set(0, 21.5, 2.2);
       camera.lookAt(0, 0, 0);
 
-      const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' });
+      function getOptimalPixelRatio(vwArg, vhArg) {
+        const rawDpr = window.devicePixelRatio || 1;
+        const maxDpr = _isTouchDevice ? 1.38 : 1.75;
+        let target = Math.min(rawDpr, maxDpr);
+        const vw = Math.max(320, vwArg || window.innerWidth || 1024);
+        const vh = Math.max(320, vhArg || window.innerHeight || 768);
+        // Balanced crispness + smooth FPS: 720k px budget on phones, 1.15M px on tablets/unfolded foldables
+        if (_isTouchDevice) {
+          const pixelBudget = Math.min(vw, vh) >= 600 ? 1150000 : 720000;
+          const budgetDpr = Math.sqrt(pixelBudget / (vw * vh));
+          target = Math.min(target, Math.max(1.0, Math.round(budgetDpr * 100) / 100));
+        }
+        return target;
+      }
+      const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !_isTouchDevice, powerPreference: 'high-performance' });
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = _isTouchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _isCoarsePtr ? 1.45 : 1.75));
+      renderer.setPixelRatio(getOptimalPixelRatio());
       const _maxAniso = (renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function')
         ? renderer.capabilities.getMaxAnisotropy()
         : 1;
@@ -3985,8 +4057,9 @@
       const sunLight = new THREE.DirectionalLight(0xffe9cc, 0.76);
       sunLight.position.set(-8.5, 11.5, -4.5);
       sunLight.castShadow = true;
-      sunLight.shadow.mapSize.width = 1024;
-      sunLight.shadow.mapSize.height = 1024;
+      const _shadowRes = _isTouchDevice ? 768 : 1024;
+      sunLight.shadow.mapSize.width = _shadowRes;
+      sunLight.shadow.mapSize.height = _shadowRes;
       sunLight.shadow.camera.near = 2;
       sunLight.shadow.camera.far = 38;
       // --- Procedural 360° HDRI Atmospheric Sky Dome (dynamic clouds, sun/moon glow, stars, horizon mist) ---
@@ -4266,10 +4339,10 @@
 
         // Pre-tile fine grain onto adaptive full-garden canvas (2048x1536 PC / 1536x1152 Mobile) so tex.repeat stays (1, 1).
         // Crucial in Three.js r128: MeshStandardMaterial shares map's uvTransform with normalMap.
-        const fullW = _isCoarsePtr ? 1536 : 2048;
-        const fullH = _isCoarsePtr ? 1152 : 1536;
-        const tileX = _isCoarsePtr ? 6.5 : 8.0;
-        const tileY = _isCoarsePtr ? 4.875 : 6.0;
+        const fullW = _isTouchDevice ? 1280 : 2048;
+        const fullH = _isTouchDevice ? 960 : 1536;
+        const tileX = _isTouchDevice ? 6.0 : 8.0;
+        const tileY = _isTouchDevice ? 4.5 : 6.0;
         const fullC = document.createElement('canvas');
         fullC.width = fullW;
         fullC.height = fullH;
@@ -5030,7 +5103,7 @@
       // --- Procedural 3D Traditional Japanese Garden Objects ---
 
       const lanternLights = [];
-      const LANTERN_POOL_SIZE = 8;
+      const LANTERN_POOL_SIZE = _isTouchDevice ? 4 : 8;
       const _lanternLightPool = [];
       const _tmpLanternWorldPos = new THREE.Vector3();
       for (let _pi = 0; _pi < LANTERN_POOL_SIZE; _pi++) {
@@ -8608,21 +8681,23 @@
           }
         }
 
-        // Update vertex heights (downsampled 2x2 from heightMap with hoisted row indices)
-        const vMinX = minX >> 1;
-        const vMaxX = Math.min(meshSegW - 1, (maxX + 1) >> 1);
-        const vMinY = minY >> 1;
-        const vMaxY = Math.min(meshSegH - 1, (maxY + 1) >> 1);
+        // Update vertex heights (downsampled from heightMap supporting both 2x desktop & 3x mobile/tablet meshes)
+        const stepX = (w - 1) / Math.max(1, meshSegW - 1);
+        const stepY = (h - 1) / Math.max(1, meshSegH - 1);
+        const vMinX = Math.max(0, Math.floor(minX / stepX) - 1);
+        const vMaxX = Math.min(meshSegW - 1, Math.ceil(maxX / stepX) + 1);
+        const vMinY = Math.max(0, Math.floor(minY / stepY) - 1);
+        const vMaxY = Math.min(meshSegH - 1, Math.ceil(maxY / stepY) + 1);
         const wMax = w - 1;
         const hMax = h - 1;
         for (let vy = vMinY; vy <= vMaxY; vy++) {
-          const sy = vy * 2 < hMax ? vy * 2 : hMax;
+          const sy = Math.min(hMax, Math.round(vy * stepY));
           const rC = sy * w;
           const rU = (sy > 0 ? sy - 1 : 0) * w;
           const rD = (sy < hMax ? sy + 1 : hMax) * w;
           const vRow = vy * meshSegW;
           for (let vx = vMinX; vx <= vMaxX; vx++) {
-            const sx = vx * 2 < wMax ? vx * 2 : wMax;
+            const sx = Math.min(wMax, Math.round(vx * stepX));
             const sxL = sx > 0 ? sx - 1 : 0;
             const sxR = sx < wMax ? sx + 1 : wMax;
             const avgH = (
@@ -9650,6 +9725,12 @@
 
         if (state.dirtyBox) {
           if (state.batchSandUpdate) {
+            state.dirtyBox = null;
+          } else if (state.isDrawing && !silent && _hasRenderedFirstFrame) {
+            // Defer GPU normal/AO/vertex upload to once-per-frame in animate() (eliminates 120Hz tablet double-uploads!)
+            state.pendingSyncBox = expandBox(state.pendingSyncBox, state.dirtyBox.minX, state.dirtyBox.minY, state.dirtyBox.maxX, state.dirtyBox.maxY);
+            state.relaxBox = expandBox(state.relaxBox, state.dirtyBox.minX, state.dirtyBox.minY, state.dirtyBox.maxX, state.dirtyBox.maxY);
+            state.relaxStepsLeft = 2;
             state.dirtyBox = null;
           } else {
             relaxSand(state.dirtyBox, 1);
@@ -12917,7 +12998,15 @@
         saveUndo();
         state.isDrawing = true;
         const startPos = deflectWorldCursor(hit.pt.x, hit.pt.z);
-        state.preStrokeHeightMap = (state.tool === 'rake') ? new Float32Array(state.heightMap) : null;
+        if (state.tool === 'rake') {
+          if (!state._preStrokeBuf || state._preStrokeBuf.length !== state.heightMap.length) {
+            state._preStrokeBuf = new Float32Array(state.heightMap.length);
+          }
+          state._preStrokeBuf.set(state.heightMap);
+          state.preStrokeHeightMap = state._preStrokeBuf;
+        } else {
+          state.preStrokeHeightMap = null;
+        }
         state.strokePts = (state.tool === 'rake') ? [{ x: startPos.x, z: startPos.z }] : null;
         _lastStylusMoveMs = performance.now();
         state.targetWorldPt = { x: hit.pt.x, z: hit.pt.z };
@@ -13178,6 +13267,7 @@
       function handleResize() {
         const rect = container.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
+        renderer.setPixelRatio(getOptimalPixelRatio(rect.width, rect.height));
         const rawAspect = rect.width / rect.height;
         camera.aspect = rawAspect;
 
@@ -13310,7 +13400,9 @@
         const modalPaused = _hasRenderedFirstFrame && (
           (typeof shareSheetModal !== 'undefined' && shareSheetModal && !shareSheetModal.classList.contains('hidden')) ||
           (typeof aboutZenModal !== 'undefined' && aboutZenModal && !aboutZenModal.classList.contains('hidden')) ||
-          (typeof guideZenModal !== 'undefined' && guideZenModal && !guideZenModal.classList.contains('hidden'))
+          (typeof guideZenModal !== 'undefined' && guideZenModal && !guideZenModal.classList.contains('hidden')) ||
+          (typeof zenAlbumModal !== 'undefined' && zenAlbumModal && !zenAlbumModal.classList.contains('hidden')) ||
+          (typeof zenAlbumLightbox !== 'undefined' && zenAlbumLightbox && !zenAlbumLightbox.classList.contains('hidden'))
         );
         if (document.hidden || modalPaused) {
           state.lastFrameMs = 0;
@@ -13332,9 +13424,14 @@
               applySeason(nextS, true);
             }
           }
-          applyContinuousTime(state.timePhase);
+          state._timeApplyAcc = (state._timeApplyAcc || 0) + dt;
+          const timeApplyInterval = state.timeSpeed >= 3 ? 0.032 : 0.12;
+          if (state._timeApplyAcc >= timeApplyInterval) {
+            state._timeApplyAcc = 0;
+            applyContinuousTime(state.timePhase);
+          }
           _shadowThrottleAcc += dt;
-          const shadowInterval = state.timeSpeed >= 3 ? 0 : 0.065;
+          const shadowInterval = state.timeSpeed >= 3 ? 0.08 : 0.45;
           if (_shadowThrottleAcc >= shadowInterval) {
             _shadowThrottleAcc = 0;
             requestShadowUpdate();
@@ -13393,7 +13490,7 @@
           requestShadowUpdate();
         } else if (state.isDrawing || state.autoAsmr) {
           _shadowThrottleAcc += dt;
-          if (_shadowThrottleAcc >= 0.033) {
+          if (_shadowThrottleAcc >= (_isTouchDevice ? 0.14 : 0.09)) {
             _shadowThrottleAcc = 0;
             requestShadowUpdate();
           }
@@ -14805,16 +14902,25 @@
           camera.lookAt(showcaseState.panX, 0.25, showcaseState.panZ);
         }
 
+        // Flush batched sand heightmap/normal/AO GPU upload at most ONCE per animation frame
+        if (state.pendingSyncBox) {
+          const pb = state.pendingSyncBox;
+          state.pendingSyncBox = null;
+          relaxSand(pb, 1);
+          syncSandMesh(pb);
+          state.didSyncSandThisFrame = true;
+        }
         const curToolVis = !!toolCursor.visible;
-        if (
-          curToolVis !== _prevToolVis ||
-          (curToolVis && (
-            Math.abs(toolCursor.position.x - _prevToolX) > 1e-4 ||
-            Math.abs(toolCursor.position.y - _prevToolY) > 1e-4 ||
-            Math.abs(toolCursor.position.z - _prevToolZ) > 1e-4 ||
-            Math.abs(toolCursor.rotation.y - _prevToolYaw) > 1e-4
-          ))
-        ) {
+        state._toolShadowAcc = (state._toolShadowAcc || 0) + dt;
+        const toolVisChanged = curToolVis !== _prevToolVis;
+        const toolMovedEnough = curToolVis && (
+          Math.abs(toolCursor.position.x - _prevToolX) > 0.04 ||
+          Math.abs(toolCursor.position.y - _prevToolY) > 0.04 ||
+          Math.abs(toolCursor.position.z - _prevToolZ) > 0.04 ||
+          Math.abs(toolCursor.rotation.y - _prevToolYaw) > 0.05
+        );
+        if (toolVisChanged || (toolMovedEnough && state._toolShadowAcc >= (_isTouchDevice ? 0.14 : 0.08))) {
+          state._toolShadowAcc = 0;
           _prevToolVis = curToolVis;
           _prevToolX = toolCursor.position.x;
           _prevToolY = toolCursor.position.y;
@@ -16495,13 +16601,36 @@
           handleResize();
         });
       };
-      // Unlock default-on ASMR audio seamlessly on the very first touch/click
-      const unlockAudioOnce = () => {
-        if (state.soundEnabled && !audio.ctx) {
+      // Persistent multi-gesture audio unlock for iPadOS / iOS Safari, Android Tablets & Desktop
+      // (Never detaches prematurely on pointerdown if AudioContext is still 'suspended' or 'interrupted')
+      const unlockAudioGesture = () => {
+        if (!state.soundEnabled) return;
+        const wasInit = !!audio.ctx;
+        if (!wasInit) {
           audio.setEnabled(true);
         }
+        const running = audio.ensureRunning();
+        if (running && audio.ctx && audio.ctx.state === 'running') {
+          window.removeEventListener('touchstart', unlockAudioGesture, true);
+          window.removeEventListener('touchend', unlockAudioGesture, true);
+          window.removeEventListener('pointerdown', unlockAudioGesture, true);
+          window.removeEventListener('click', unlockAudioGesture, true);
+        }
       };
-      window.addEventListener('pointerdown', unlockAudioOnce, { once: true });
+      window.addEventListener('touchstart', unlockAudioGesture, { capture: true, passive: true });
+      window.addEventListener('touchend', unlockAudioGesture, { capture: true, passive: true });
+      window.addEventListener('pointerdown', unlockAudioGesture, { capture: true, passive: true });
+      window.addEventListener('click', unlockAudioGesture, { capture: true, passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && state.soundEnabled && audio.ctx && audio.ctx.state !== 'running') {
+          // Re-arm gesture unlock if iOS/iPadOS interrupted audio while backgrounded
+          window.addEventListener('touchstart', unlockAudioGesture, { capture: true, passive: true });
+          window.addEventListener('touchend', unlockAudioGesture, { capture: true, passive: true });
+          window.addEventListener('pointerdown', unlockAudioGesture, { capture: true, passive: true });
+          window.addEventListener('click', unlockAudioGesture, { capture: true, passive: true });
+          audio.ensureRunning();
+        }
+      });
 
       function applyLanguage(lang, silent = true) {
         if (!I18N[lang]) lang = 'ko';
@@ -17488,16 +17617,19 @@
         // Aim for ~1800-2000px along the cropped square edge without exceeding GPU safe limits
         const fRect = (showcaseCropFrame && showcaseState.active) ? showcaseCropFrame.getBoundingClientRect() : null;
         const cropCssSide = (fRect && fRect.width > 0) ? Math.min(fRect.width, fRect.height) : Math.min(cssW, cssH);
-        const desiredPR = Math.max(prevPR, Math.min(4.0, 1920 / Math.max(120, cropCssSide)));
-        // Cap total backing-store dimension at 4096px to avoid mobile WebGL OOM
-        const maxSafePR = Math.min(4096 / cssW, 4096 / cssH);
+        const targetSqDim = _isTouchDevice ? 1080 : 1920;
+        const maxBackingDim = _isTouchDevice ? 2048 : 4096;
+        const maxCapPr = _isTouchDevice ? 2.0 : 4.0;
+        const desiredPR = Math.max(prevPR, Math.min(maxCapPr, targetSqDim / Math.max(120, cropCssSide)));
+        // Cap total backing-store dimension safely (2048px mobile / 4096px PC) to prevent iOS Safari & Android OOM crashes
+        const maxSafePR = Math.min(maxBackingDim / cssW, maxBackingDim / cssH);
         targetPR = Math.max(prevPR, Math.min(desiredPR, maxSafePR));
 
         toolCursor.visible = false;
         selectRing.visible = false;
 
         const sq = document.createElement('canvas');
-        const OUT_SQ = 1920;
+        const OUT_SQ = targetSqDim;
         sq.width = OUT_SQ;
         sq.height = OUT_SQ;
         const ctx = sq.getContext('2d');
@@ -17817,7 +17949,7 @@
         const isStarry = frameId === 'starry_night';
         const W = 1080;
         const H = 1320;
-        const SCALE = 2; // Crisp 2160x2640 HD Polaroid PNG export
+        const SCALE = _isTouchDevice ? 1 : 2; // 1080x1320 (5.7MB) safe HD on mobile/tablet, 2160x2640 on PC
         const pad = 64;
         const photoSize = W - pad * 2; // 952x952 logical (1904x1904 real pixels)
         const chinTop = pad + photoSize; // 1016
