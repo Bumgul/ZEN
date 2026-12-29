@@ -4149,7 +4149,7 @@
       state.toolScale = getResponsiveToolScale();
       const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !_isTouchDevice, powerPreference: 'high-performance' });
       renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = _isTouchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
       renderer.setPixelRatio(getOptimalPixelRatio());
@@ -4186,7 +4186,7 @@
       const sunLight = new THREE.DirectionalLight(0xffe9cc, 0.76);
       sunLight.position.set(-8.5, 11.5, -4.5);
       sunLight.castShadow = true;
-      const _shadowRes = _isTouchDevice ? 768 : 1024;
+      const _shadowRes = _isTouchDevice ? 1024 : 1536;
       sunLight.shadow.mapSize.width = _shadowRes;
       sunLight.shadow.mapSize.height = _shadowRes;
       sunLight.shadow.camera.near = 2;
@@ -4325,9 +4325,9 @@
       sunLight.shadow.camera.right = 12;
       sunLight.shadow.camera.top = 9.5;
       sunLight.shadow.camera.bottom = -9.5;
-      sunLight.shadow.radius = 3.5;
-      sunLight.shadow.bias = -0.0006;
-      sunLight.shadow.normalBias = 0.035;
+      sunLight.shadow.radius = 2.6;
+      sunLight.shadow.bias = -0.00045;
+      sunLight.shadow.normalBias = 0.022;
       scene.add(sunLight);
 
       // High-Detail 512x512 Procedural Material Profiles for 3 Sand Types
@@ -8425,6 +8425,7 @@
             const ud = ch.userData;
             if (ud && (ud.isWeatherSnow || ud.isContactAO || ud.isGlowHalo || ud.isIceOverlay || ud.isPondWater || ud.noMerge)) continue;
             if (ch.material.transparent && (ch.material.opacity !== undefined && ch.material.opacity < 0.99)) continue;
+            if (ch.scale && (ch.scale.x * ch.scale.y * ch.scale.z) < 0) continue;
             if (typeof ch.updateMatrix !== 'function' || !ch.matrix || !ch.matrix.elements) continue;
             const geo = ch.geometry;
             const pos = geo.attributes && geo.attributes.position;
@@ -8503,13 +8504,25 @@
               const oldM = b.meshes[i];
               container.remove(oldM);
               if (oldM.geometry && !(oldM.geometry.userData && oldM.geometry.userData.shared)) {
-                try { oldM.geometry.dispose(); } catch (_) {}
+                candidateDispose.add(oldM.geometry);
               }
             }
           });
         };
 
+        const candidateDispose = new Set();
         mergeContainer(root);
+        if (candidateDispose.size > 0) {
+          const stillUsed = new Set();
+          root.traverse((n) => {
+            if (n && n.geometry) stillUsed.add(n.geometry);
+          });
+          candidateDispose.forEach((g) => {
+            if (!stillUsed.has(g)) {
+              try { g.dispose(); } catch (_) {}
+            }
+          });
+        }
       }
 
       function buildSnowMeshForGroup(group, type) {
@@ -13595,10 +13608,10 @@
           }
 
           // Update directional sun shadow frustum so shadows stay crisp edge-to-edge
-          sunLight.shadow.camera.left   = -newW * 0.64;
-          sunLight.shadow.camera.right  =  newW * 0.64;
-          sunLight.shadow.camera.top    =  newD * 0.64;
-          sunLight.shadow.camera.bottom = -newD * 0.64;
+          sunLight.shadow.camera.left   = -newW * 0.56;
+          sunLight.shadow.camera.right  =  newW * 0.56;
+          sunLight.shadow.camera.top    =  newD * 0.56;
+          sunLight.shadow.camera.bottom = -newD * 0.56;
           sunLight.shadow.camera.updateProjectionMatrix();
 
           if (typeof rebuildToolCursor === 'function') rebuildToolCursor();
