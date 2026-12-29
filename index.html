@@ -1827,6 +1827,7 @@
         wetness: 0,
         soundEnabled: true,
         musicEnabled: true,
+        toolScale: 1.0,
         breathOpen: false,
         autoAsmr: false,
         autoPath: [],
@@ -1901,6 +1902,7 @@
       }
 
       // --- Media-Art Binaural ASMR & Mind-Centering Soundscape Engine ---
+      const SILENT_WAV_URI = 'data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
       const audio = {
         ctx: null,
         master: null,
@@ -1925,38 +1927,141 @@
         grainNoiseBuffer: null,
         chimeInterval: null,
         lastGrainTime: 0,
+        _htmlAudioEl: null,
+        _htmlAudioUnlocked: false,
+        _pendingUnlockChime: false,
+        _hasPlayedWelcomeChime: false,
+
+        _configureAudioSession() {
+          // iPadOS / iOS 17+ Safari: switch audio session from 'ambient' (muted by Silent Bell) to 'playback'
+          try {
+            if (typeof navigator !== 'undefined' && navigator.audioSession && navigator.audioSession.type !== 'playback') {
+              navigator.audioSession.type = 'playback';
+            }
+          } catch (_) {}
+        },
+
+        _unlockHtmlAudio() {
+          // Play a 20ms silent PCM WAV via HTML5 <audio playsinline> inside user gesture so iPadOS/iOS switches
+          // hardware audio category to 'playback' (unmuting WebAudio even when iPad Silent Mode is enabled)
+          if (this._htmlAudioUnlocked || typeof document === 'undefined' || typeof Audio === 'undefined') return;
+          try {
+            if (!this._htmlAudioEl) {
+              const el = new Audio(SILENT_WAV_URI);
+              el.setAttribute('playsinline', '');
+              el.setAttribute('webkit-playsinline', '');
+              el.preload = 'auto';
+              el.muted = false;
+              el.volume = 1.0;
+              this._htmlAudioEl = el;
+            }
+            const p = this._htmlAudioEl.play();
+            if (p && typeof p.then === 'function') {
+              p.then(() => {
+                this._htmlAudioUnlocked = true;
+              }).catch(() => {});
+            } else {
+              this._htmlAudioUnlocked = true;
+            }
+          } catch (_) {}
+        },
+
+        _syncMasterGain(immediate = false) {
+          if (!this.ctx || !this.master) return;
+          const now = this.ctx.currentTime || 0;
+          const targetMaster = state.soundEnabled ? 0.96 : 0.0;
+          try {
+            if (typeof this.master.gain.cancelScheduledValues === 'function') {
+              this.master.gain.cancelScheduledValues(now);
+            }
+            if (immediate || this.ctx.state !== 'running') {
+              this.master.gain.value = targetMaster;
+              if (typeof this.master.gain.setValueAtTime === 'function') {
+                this.master.gain.setValueAtTime(targetMaster, now);
+              }
+            } else {
+              const cur = Number.isFinite(this.master.gain.value) ? this.master.gain.value : 0;
+              if (typeof this.master.gain.setValueAtTime === 'function') {
+                this.master.gain.setValueAtTime(cur, now);
+              }
+              if (typeof this.master.gain.linearRampToValueAtTime === 'function') {
+                this.master.gain.linearRampToValueAtTime(targetMaster, now + 0.28);
+              } else {
+                this.master.gain.value = targetMaster;
+              }
+            }
+          } catch (_) {
+            this.master.gain.value = targetMaster;
+          }
+          const droneTarget = (state.soundEnabled && state.musicEnabled) ? (_isTouchDevice ? 0.022 : 0.0085) : 0.0;
+          const ambTarget = (state.soundEnabled && state.musicEnabled) ? (_isTouchDevice ? 0.088 : 0.055) : 0.0;
+          if (this.droneGain) {
+            try { this.droneGain.gain.setTargetAtTime(droneTarget, now, 0.30); } catch (_) { this.droneGain.gain.value = droneTarget; }
+          }
+          if (this.ambientGain) {
+            try { this.ambientGain.gain.setTargetAtTime(ambTarget, now, 0.30); } catch (_) { this.ambientGain.gain.value = ambTarget; }
+          }
+        },
+
+        _onContextRunning() {
+          this._syncMasterGain(false);
+          if (this._pendingUnlockChime && state.soundEnabled && state.musicEnabled) {
+            this._pendingUnlockChime = false;
+            this._hasPlayedWelcomeChime = true;
+            try { this.playChime(0, _isTouchDevice ? 0.48 : 0.38); } catch (_) {}
+          }
+        },
 
         init() {
           if (this.ctx) return;
+          this._configureAudioSession();
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           if (!AudioCtx) return;
           this.ctx = new AudioCtx();
+          // Call resume() IMMEDIATELY inside the user gesture BEFORE heavy buffer synthesis so WebKit never expires the gesture token
+          try {
+            const rp = this.ctx.resume();
+            if (rp && typeof rp.then === 'function') {
+              rp.then(() => this._onContextRunning()).catch(() => {});
+            }
+          } catch (_) {}
+          try {
+            this.ctx.onstatechange = () => {
+              if (this.ctx && this.ctx.state === 'running') {
+                this._onContextRunning();
+              }
+            };
+          } catch (_) {}
 
           this.master = this.ctx.createGain();
-          this.master.gain.value = 0.0;
+          this.master.gain.value = state.soundEnabled ? 0.96 : 0.0;
           this.master.connect(this.ctx.destination);
 
-          const sr = this.ctx.sampleRate;
+          const sr = this.ctx.sampleRate || 44100;
 
-          // Lush Stereo Exhibition Hall Reverb Impulse Response (1.7s on touch/tablet for smooth low-CPU DSP, 2.6s on PC)
-          const revLen = Math.floor(sr * (_isTouchDevice ? 1.7 : 2.6));
-          const revBuf = this.ctx.createBuffer(2, revLen, sr);
-          for (let ch = 0; ch < 2; ch++) {
-            const d = revBuf.getChannelData(ch);
-            let lp = 0;
-            for (let i = 0; i < revLen; i++) {
-              const decay = Math.pow(1 - i / revLen, 2.7);
-              const w = (Math.random() * 2 - 1) * decay;
-              lp = lp * 0.62 + w * 0.38;
-              d[i] = lp * 0.55;
-            }
-          }
-          this.convolver = this.ctx.createConvolver();
-          this.convolver.buffer = revBuf;
+          // Lush Stereo Exhibition Hall Reverb Impulse Response (1.5s on touch/tablet for smooth low-CPU DSP, 2.6s on PC)
           this.reverbSend = this.ctx.createGain();
           this.reverbSend.gain.value = 0.44;
-          this.reverbSend.connect(this.convolver);
-          this.convolver.connect(this.master);
+          try {
+            const revLen = Math.floor(sr * (_isTouchDevice ? 1.5 : 2.6));
+            const revBuf = this.ctx.createBuffer(2, revLen, sr);
+            for (let ch = 0; ch < 2; ch++) {
+              const d = revBuf.getChannelData(ch);
+              let lp = 0;
+              for (let i = 0; i < revLen; i++) {
+                const decay = Math.pow(1 - i / revLen, 2.7);
+                const w = (Math.random() * 2 - 1) * decay;
+                lp = lp * 0.62 + w * 0.38;
+                d[i] = lp * 0.55;
+              }
+            }
+            this.convolver = this.ctx.createConvolver();
+            this.convolver.buffer = revBuf;
+            this.reverbSend.connect(this.convolver);
+            this.convolver.connect(this.master);
+          } catch (_) {
+            this.convolver = null;
+          }
 
           // Warm silky pink-brown noise buffer for soft close-mic sand & air textures (no harsh white hiss)
           const bufferSize = sr * 4;
@@ -2001,7 +2106,11 @@
           sandWet.connect(this.reverbSend);
 
           // Binaural stereo sand bus routed through the warm de-harshing filter chain
-          this.sandPanner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+          try {
+            this.sandPanner = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+          } catch (_) {
+            this.sandPanner = null;
+          }
           const sandDest = this.sandPanner || this.sandWarmShelf;
           if (this.sandPanner) {
             this.sandPanner.pan.value = 0;
@@ -2089,9 +2198,9 @@
           windSrc.loop = true;
           const windFilter = this.ctx.createBiquadFilter();
           windFilter.type = 'lowpass';
-          windFilter.frequency.value = 260;
+          windFilter.frequency.value = _isTouchDevice ? 360 : 260;
           this.ambientGain = this.ctx.createGain();
-          this.ambientGain.gain.value = 0.055;
+          this.ambientGain.gain.value = _isTouchDevice ? 0.088 : 0.055;
           windSrc.connect(windFilter);
           windFilter.connect(this.ambientGain);
           this.ambientGain.connect(this.master);
@@ -2146,12 +2255,12 @@
           this.snowAmbGain.connect(this.reverbSend);
           snowAmbSrc.start();
 
-          // Whisper-quiet ASMR Sanctuary Drone (delicate breathing room tone)
+          // Whisper-quiet ASMR Sanctuary Drone (delicate breathing room tone; slightly warmer presence on tablet speakers)
           this.droneGain = this.ctx.createGain();
-          this.droneGain.gain.value = 0.0085;
+          this.droneGain.gain.value = _isTouchDevice ? 0.022 : 0.0085;
           const droneFilter = this.ctx.createBiquadFilter();
           droneFilter.type = 'lowpass';
-          droneFilter.frequency.value = 280;
+          droneFilter.frequency.value = _isTouchDevice ? 420 : 280;
           this.droneGain.connect(droneFilter);
           droneFilter.connect(this.master);
           droneFilter.connect(this.reverbSend);
@@ -2174,20 +2283,26 @@
           lfo.type = 'sine';
           lfo.frequency.value = 1 / 12.0;
           lfoGain.gain.value = 0.0032;
-          lfo.connect(lfoGain);
-          lfoGain.connect(this.droneGain.gain);
-          lfo.start();
+          try {
+            lfo.connect(lfoGain);
+            lfoGain.connect(this.droneGain.gain);
+            lfo.start();
+          } catch (_) {}
         },
 
         ensureRunning() {
+          this._configureAudioSession();
+          this._unlockHtmlAudio();
           if (!this.ctx) this.init();
           if (!this.ctx) return false;
           if (this.ctx.state !== 'running') {
             try {
               const p = this.ctx.resume();
-              if (p && typeof p.catch === 'function') p.catch(() => {});
+              if (p && typeof p.then === 'function') {
+                p.then(() => this._onContextRunning()).catch(() => {});
+              }
             } catch (_) {}
-            // iOS / iPadOS Safari silent 1-sample buffer unlock inside direct user gesture
+            // iOS / iPadOS Safari silent 1-sample WebAudio buffer unlock inside direct user gesture
             try {
               if (!this._silentUnlockBuf && typeof this.ctx.createBuffer === 'function') {
                 this._silentUnlockBuf = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
@@ -2200,65 +2315,58 @@
               }
             } catch (_) {}
           }
-          if (state.soundEnabled && this.master && this.master.gain.value < 0.05) {
-            const now = this.ctx.currentTime;
-            try {
-              this.master.gain.cancelScheduledValues(now);
-              this.master.gain.setValueAtTime(this.master.gain.value, now);
-              this.master.gain.linearRampToValueAtTime(0.96, now + 0.35);
-            } catch (_) {
-              this.master.gain.value = 0.96;
-            }
+          if (state.soundEnabled && this.ctx.state === 'running' && this.master && this.master.gain.value < 0.5) {
+            this._syncMasterGain(false);
           }
           return this.ctx.state === 'running';
         },
 
         setEnabled(on) {
+          state.soundEnabled = !!on;
+          this._configureAudioSession();
+          if (on) this._unlockHtmlAudio();
           this.init();
           if (!this.ctx) return;
-          if (this.ctx.state !== 'running') {
+          if (on && this.ctx.state !== 'running') {
             try {
               const p = this.ctx.resume();
-              if (p && typeof p.catch === 'function') p.catch(() => {});
+              if (p && typeof p.then === 'function') {
+                p.then(() => this._onContextRunning()).catch(() => {});
+              }
             } catch (_) {}
           }
-          const now = this.ctx.currentTime;
-          this.master.gain.cancelScheduledValues(now);
-          if (typeof this.master.gain.setValueAtTime === 'function') {
-            this.master.gain.setValueAtTime(this.master.gain.value, now);
-          }
-          this.master.gain.linearRampToValueAtTime(on ? 0.96 : 0.0, now + 0.45);
+          this._syncMasterGain(!on ? false : (this.ctx.state !== 'running'));
           this.setMusicEnabled(state.musicEnabled);
         },
 
         setMusicEnabled(on) {
+          this._configureAudioSession();
+          if (on) this._unlockHtmlAudio();
           this.init();
           if (!this.ctx) return;
-          if (this.ctx.state !== 'running') {
+          if (on && this.ctx.state !== 'running') {
+            this._pendingUnlockChime = true;
             try {
               const p = this.ctx.resume();
-              if (p && typeof p.catch === 'function') p.catch(() => {});
+              if (p && typeof p.then === 'function') {
+                p.then(() => this._onContextRunning()).catch(() => {});
+              }
             } catch (_) {}
           }
-          const now = this.ctx.currentTime;
-          if (this.master && this.master.gain.value < 0.1) {
-            this.master.gain.setTargetAtTime(0.96, now, 0.25);
-          }
-          if (this.droneGain) {
-            this.droneGain.gain.setTargetAtTime(on ? 0.0085 : 0.0, now, 0.40);
-          }
-          if (this.ambientGain) {
-            this.ambientGain.gain.setTargetAtTime(on ? 0.055 : 0.0, now, 0.40);
-          }
+          this._syncMasterGain(false);
           clearInterval(this.chimeInterval);
           if (on) {
-            this.playChime(0, 0.38);
+            if (this.ctx.state === 'running') {
+              this._pendingUnlockChime = false;
+              this._hasPlayedWelcomeChime = true;
+              this.playChime(0, _isTouchDevice ? 0.48 : 0.38);
+            }
             this.chimeInterval = setInterval(() => {
               if (typeof document !== 'undefined' && document.hidden) return;
-              if (state.musicEnabled && Math.random() < 0.62) {
+              if (state.musicEnabled && this.ctx && this.ctx.state === 'running' && Math.random() < 0.62) {
                 const pan = Math.random() * 1.3 - 0.65;
-                if (Math.random() < 0.30) this.playBambooClack(pan, 0.42);
-                else this.playChime(pan, 0.38);
+                if (Math.random() < 0.30) this.playBambooClack(pan, _isTouchDevice ? 0.50 : 0.42);
+                else this.playChime(pan, _isTouchDevice ? 0.46 : 0.38);
               }
             }, 9200);
           }
@@ -2659,7 +2767,9 @@
         },
 
         updateRake(speed, displacedVolume, xNorm = 0.5, tool = 'rake', localWet = 0) {
-          if (!this.ctx || !state.soundEnabled || !this.fineFilter || !this.crispFilter || !this.deepFilter || !this.crispGain || !this.fineGain || !this.deepGain) return;
+          if (!state.soundEnabled) return;
+          if (!this.ctx || this.ctx.state !== 'running') this.ensureRunning();
+          if (!this.ctx || !this.fineFilter || !this.crispFilter || !this.deepFilter || !this.crispGain || !this.fineGain || !this.deepGain) return;
           const now = this.ctx.currentTime;
           const rawPan = xNorm * 2 - 1;
           const pan = state.autoAsmr
@@ -4018,6 +4128,25 @@
         }
         return target;
       }
+      function getResponsiveToolScale(vwArg, vhArg) {
+        const vw = Math.max(240, vwArg || window.innerWidth || 1024);
+        const vh = Math.max(240, vhArg || window.innerHeight || 768);
+        const minDim = Math.min(vw, vh);
+        const maxDim = Math.max(vw, vh);
+        // Smoothly scale rake/stylus/trowel across Phone (0.78~0.88), Tablet/Foldable (0.90~1.00), Desktop (1.00~1.16)
+        let s;
+        if (minDim <= 420) {
+          s = 0.78 + ((minDim - 320) / 100) * 0.06;
+        } else if (minDim <= 640) {
+          s = 0.84 + ((minDim - 420) / 220) * 0.08;
+        } else if (minDim <= 900) {
+          s = 0.92 + ((minDim - 640) / 260) * 0.08;
+        } else {
+          s = 1.00 + Math.min(0.16, ((maxDim - 1280) / 1000) * 0.14);
+        }
+        return Math.max(0.76, Math.min(1.16, Number(s.toFixed(3))));
+      }
+      state.toolScale = getResponsiveToolScale();
       const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !_isTouchDevice, powerPreference: 'high-performance' });
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = _isTouchDevice ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -5030,70 +5159,71 @@
         }
         if (state.tool === 'place') return;
 
+        const ts = state.toolScale || 1.0;
         if (state.tool === 'rake') {
           const n = state.tines;
           if (n === 1) {
             // Single-tine zen drawing stick ("막대")
-            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.082, 2.25, 7), toolWoodMat);
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * ts, 0.082 * ts, 2.25 * ts, 7), toolWoodMat);
             stick.rotation.z = Math.PI / 5.2;
-            stick.position.set(-0.56, 0.90, 0);
+            stick.position.set(-0.56 * ts, 0.90 * ts, 0);
             stick.castShadow = true;
             toolCursor.add(stick);
-            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.24, 6), toolWoodMat);
+            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058 * ts, 0.24 * ts, 6), toolWoodMat);
             tip.rotation.x = Math.PI;
-            tip.position.set(0, 0.12, 0);
+            tip.position.set(0, 0.12 * ts, 0);
             tip.castShadow = true;
             toolCursor.add(tip);
             return;
           }
-          const spacing = 7.8 / (400 / 24);
-          const barLen = (n - 1) * spacing + 0.42;
+          const spacing = (7.8 * ts) / (400 / 24);
+          const barLen = (n - 1) * spacing + 0.42 * ts;
           // Crossbar
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, barLen), toolWoodMat);
-          bar.position.y = 0.33;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16 * ts, 0.16 * ts, barLen), toolWoodMat);
+          bar.position.y = 0.33 * ts;
           bar.castShadow = true;
           toolCursor.add(bar);
           // Handle angled up
-          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.064, 2.25, 6), toolWoodMat);
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * ts, 0.064 * ts, 2.25 * ts, 6), toolWoodMat);
           handle.rotation.z = Math.PI / 3.2;
-          handle.position.set(-1.02, 0.96, 0);
+          handle.position.set(-1.02 * ts, 0.96 * ts, 0);
           handle.castShadow = true;
           toolCursor.add(handle);
           // Tines
           const half = ((n - 1) * spacing) / 2;
           for (let i = 0; i < n; i++) {
-            const tine = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.36, 0.064), toolWoodMat);
-            tine.position.set(0, 0.16, i * spacing - half);
+            const tine = new THREE.Mesh(new THREE.BoxGeometry(0.064 * ts, 0.36 * ts, 0.064 * ts), toolWoodMat);
+            tine.position.set(0, 0.16 * ts, i * spacing - half);
             tine.castShadow = true;
             toolCursor.add(tine);
           }
         } else if (state.tool === 'stylus') {
-          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.095, 2.15, 7), toolBambooMat);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.068 * ts, 0.095 * ts, 2.15 * ts, 7), toolBambooMat);
           rod.rotation.z = Math.PI / 5;
-          rod.position.set(-0.54, 0.86, 0);
+          rod.position.set(-0.54 * ts, 0.86 * ts, 0);
           rod.castShadow = true;
           toolCursor.add(rod);
         } else if (state.tool === 'smooth' || state.tool === 'smooth_wide') {
           const isWide = state.tool === 'smooth_wide';
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(isWide ? 0.24 : 0.20, isWide ? 0.11 : 0.10, isWide ? 2.95 : 1.68), toolWoodMat);
-          blade.position.y = 0.11;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry((isWide ? 0.24 : 0.20) * ts, (isWide ? 0.11 : 0.10) * ts, (isWide ? 2.95 : 1.68) * ts), toolWoodMat);
+          blade.position.y = 0.11 * ts;
           blade.castShadow = true;
           toolCursor.add(blade);
           if (isWide) {
-            const braceL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.85), toolWoodMat);
-            braceL.position.set(-0.18, 0.20, -0.52);
+            const braceL = new THREE.Mesh(new THREE.BoxGeometry(0.10 * ts, 0.09 * ts, 0.85 * ts), toolWoodMat);
+            braceL.position.set(-0.18 * ts, 0.20 * ts, -0.52 * ts);
             braceL.rotation.y = 0.38;
             braceL.castShadow = true;
             toolCursor.add(braceL);
-            const braceR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.85), toolWoodMat);
-            braceR.position.set(-0.18, 0.20, 0.52);
+            const braceR = new THREE.Mesh(new THREE.BoxGeometry(0.10 * ts, 0.09 * ts, 0.85 * ts), toolWoodMat);
+            braceR.position.set(-0.18 * ts, 0.20 * ts, 0.52 * ts);
             braceR.rotation.y = -0.38;
             braceR.castShadow = true;
             toolCursor.add(braceR);
           }
-          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, isWide ? 1.85 : 1.62, 6), toolWoodMat);
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * ts, 0.056 * ts, (isWide ? 1.85 : 1.62) * ts, 6), toolWoodMat);
           grip.rotation.z = Math.PI / 3.4;
-          grip.position.set(isWide ? -0.78 : -0.68, isWide ? 0.70 : 0.64, 0);
+          grip.position.set((isWide ? -0.78 : -0.68) * ts, (isWide ? 0.70 : 0.64) * ts, 0);
           grip.castShadow = true;
           toolCursor.add(grip);
         }
@@ -8249,7 +8379,137 @@
         if (swayNodes.length > 0) group.userData.swayNodes = swayNodes;
         // --- Procedural Thick 3D Snow-Cap & Rain-Wetness Layer for Every Garden Object ---
         attachObjectWeatherLayers(group, type);
+        mergeStaticMeshesByMaterial(group);
         return group;
+      }
+
+      // Zero-visual-loss draw-call batcher: merges static sibling meshes sharing identical material & shadow flags
+      // (Cuts tree/bamboo/border draw calls & shadow-caster counts by 6~15x for smooth 60fps on tablets & phones)
+      function mergeStaticMeshesByMaterial(root) {
+        if (!root || !root.children || root.children.length < 2) return;
+        const protectedAnchors = new Set();
+        for (let i = 0; i < lanternLights.length; i++) {
+          const e = lanternLights[i];
+          if (e && e.anchor) protectedAnchors.add(e.anchor);
+        }
+        const _matKeyMap = new WeakMap();
+        let _matKeySeq = 1;
+        const getMatId = (mat) => {
+          let id = _matKeyMap.get(mat);
+          if (!id) { id = _matKeySeq++; _matKeyMap.set(mat, id); }
+          return id;
+        };
+        const _normMat = (typeof THREE.Matrix3 === 'function') ? new THREE.Matrix3() : null;
+        const _vPos = new THREE.Vector3();
+        const _vNorm = new THREE.Vector3();
+
+        const mergeContainer = (container) => {
+          if (!container || !container.children || container.children.length === 0) return;
+          // First recurse into child Groups (e.g. swayNodes pivots) so wind-swaying clusters stay independent
+          const kids = container.children.slice();
+          for (let i = 0; i < kids.length; i++) {
+            const ch = kids[i];
+            if (ch && !ch.isMesh && ch.children && ch.children.length > 1) {
+              if (!(ch.userData && ch.userData.isIceOverlay)) {
+                mergeContainer(ch);
+              }
+            }
+          }
+          // Bucket direct mergeable Mesh children by (material, castShadow, receiveShadow, hasNorm, hasUv, hasColor)
+          const buckets = new Map();
+          for (let i = 0; i < kids.length; i++) {
+            const ch = kids[i];
+            if (!ch || !ch.geometry || !ch.material || Array.isArray(ch.material)) continue;
+            if (ch.children && ch.children.length > 0) continue;
+            if (protectedAnchors.has(ch)) continue;
+            const ud = ch.userData;
+            if (ud && (ud.isWeatherSnow || ud.isContactAO || ud.isGlowHalo || ud.isIceOverlay || ud.isPondWater || ud.noMerge)) continue;
+            if (ch.material.transparent && (ch.material.opacity !== undefined && ch.material.opacity < 0.99)) continue;
+            if (typeof ch.updateMatrix !== 'function' || !ch.matrix || !ch.matrix.elements) continue;
+            const geo = ch.geometry;
+            const pos = geo.attributes && geo.attributes.position;
+            if (!pos || pos.count === 0 || typeof pos.getX !== 'function') continue;
+            const hasNorm = !!(geo.attributes.normal && typeof geo.attributes.normal.getX === 'function');
+            const hasUv = !!(geo.attributes.uv && typeof geo.attributes.uv.getX === 'function');
+            const hasColor = !!(geo.attributes.color && typeof geo.attributes.color.getX === 'function');
+            const key = `${getMatId(ch.material)}_${ch.castShadow ? 1 : 0}_${ch.receiveShadow ? 1 : 0}_${hasNorm ? 1 : 0}_${hasUv ? 1 : 0}_${hasColor ? 1 : 0}`;
+            let b = buckets.get(key);
+            if (!b) { b = { mat: ch.material, castShadow: !!ch.castShadow, receiveShadow: !!ch.receiveShadow, hasNorm, hasUv, hasColor, meshes: [] }; buckets.set(key, b); }
+            b.meshes.push(ch);
+          }
+
+          buckets.forEach((b) => {
+            if (b.meshes.length < 2) return;
+            let totalVerts = 0;
+            for (let i = 0; i < b.meshes.length; i++) {
+              const g = b.meshes[i].geometry;
+              totalVerts += g.index ? g.index.count : g.attributes.position.count;
+            }
+            if (totalVerts <= 0) return;
+            const outPos = new Float32Array(totalVerts * 3);
+            const outNorm = b.hasNorm ? new Float32Array(totalVerts * 3) : null;
+            const outUv = b.hasUv ? new Float32Array(totalVerts * 2) : null;
+            const outColor = b.hasColor ? new Float32Array(totalVerts * 3) : null;
+            let vOff = 0;
+
+            for (let i = 0; i < b.meshes.length; i++) {
+              const mesh = b.meshes[i];
+              mesh.updateMatrix();
+              const m = mesh.matrix;
+              if (_normMat && b.hasNorm) _normMat.getNormalMatrix(m);
+              const g = mesh.geometry;
+              const pos = g.attributes.position;
+              const norm = b.hasNorm ? g.attributes.normal : null;
+              const uv = b.hasUv ? g.attributes.uv : null;
+              const col = b.hasColor ? g.attributes.color : null;
+              const idx = g.index;
+              const count = idx ? idx.count : pos.count;
+
+              for (let k = 0; k < count; k++) {
+                const vi = idx ? idx.getX(k) : k;
+                _vPos.set(pos.getX(vi), pos.getY(vi), pos.getZ(vi)).applyMatrix4(m);
+                const p3 = vOff * 3;
+                outPos[p3] = _vPos.x; outPos[p3 + 1] = _vPos.y; outPos[p3 + 2] = _vPos.z;
+                if (outNorm) {
+                  _vNorm.set(norm.getX(vi), norm.getY(vi), norm.getZ(vi));
+                  if (_normMat && typeof _vNorm.applyMatrix3 === 'function') _vNorm.applyMatrix3(_normMat).normalize();
+                  outNorm[p3] = _vNorm.x; outNorm[p3 + 1] = _vNorm.y; outNorm[p3 + 2] = _vNorm.z;
+                }
+                if (outUv) {
+                  const p2 = vOff * 2;
+                  outUv[p2] = uv.getX(vi); outUv[p2 + 1] = uv.getY(vi);
+                }
+                if (outColor) {
+                  outColor[p3] = col.getX(vi); outColor[p3 + 1] = col.getY(vi); outColor[p3 + 2] = col.getZ(vi);
+                }
+                vOff++;
+              }
+            }
+
+            const mergedGeo = new THREE.BufferGeometry();
+            mergedGeo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+            if (outNorm) mergedGeo.setAttribute('normal', new THREE.BufferAttribute(outNorm, 3));
+            if (outUv) mergedGeo.setAttribute('uv', new THREE.BufferAttribute(outUv, 2));
+            if (outColor) mergedGeo.setAttribute('color', new THREE.BufferAttribute(outColor, 3));
+            if (typeof mergedGeo.computeBoundingBox === 'function') mergedGeo.computeBoundingBox();
+            if (typeof mergedGeo.computeBoundingSphere === 'function') mergedGeo.computeBoundingSphere();
+
+            const mergedMesh = new THREE.Mesh(mergedGeo, b.mat);
+            mergedMesh.castShadow = b.castShadow;
+            mergedMesh.receiveShadow = b.receiveShadow;
+            container.add(mergedMesh);
+
+            for (let i = 0; i < b.meshes.length; i++) {
+              const oldM = b.meshes[i];
+              container.remove(oldM);
+              if (oldM.geometry && !(oldM.geometry.userData && oldM.geometry.userData.shared)) {
+                try { oldM.geometry.dispose(); } catch (_) {}
+              }
+            }
+          });
+        };
+
+        mergeContainer(root);
       }
 
       function buildSnowMeshForGroup(group, type) {
@@ -9564,10 +9824,11 @@
       function stirPetalsAt(wx, wz, dirX = 0, dirZ = 0, mode = 'hover', xNorm = 0.5) {
         const isTap = mode === 'tap';
         const isRake = mode === 'rake';
+        const _tsPetal = state.toolScale || 1.0;
         const pushRad = isTap
           ? 2.15
           : isRake
-            ? (state.tool === 'smooth_wide' ? 2.15 : state.tool === 'smooth' ? 1.48 : (state.tines === 5 ? 1.28 : 1.02))
+            ? (state.tool === 'smooth_wide' ? 2.15 : state.tool === 'smooth' ? 1.48 : (state.tines === 5 ? 1.28 : 1.02)) * _tsPetal
             : 1.75;
         const maxH = isTap ? 2.4 : isRake ? 1.15 : 2.1;
         const radSq = pushRad * pushRad;
@@ -9665,12 +9926,13 @@
 
         // Account for outer-tine arc travel when turning so outer grooves NEVER break or gap!
         const tines = state.tines;
-        const spacing = 7.8;
+        const ts = state.toolScale || 1.0;
+        const spacing = 7.8 * ts;
         const isSmoothTool = (state.tool === 'smooth' || state.tool === 'smooth_wide');
         const halfSpan = state.tool === 'rake'
           ? ((tines - 1) * spacing) * 0.5
           : isSmoothTool
-            ? (state.tool === 'smooth_wide' ? 24.5 : 14.0)
+            ? (state.tool === 'smooth_wide' ? 24.5 : 14.0) * ts
             : 0;
         const effectiveDist = dist + Math.abs(dYaw) * halfSpan;
         if (effectiveDist < 0.08) return;
@@ -9710,13 +9972,13 @@
           if (state.tool === 'smooth' || state.tool === 'smooth_wide') {
             const isAutoErase = !!(state.autoAsmr && state.autoAnim && state.autoAnim.isErasing);
             const def = isAutoErase ? { x: cx, y: cy } : deflectAroundObjects(cx, cy);
-            const halfBladeW = isAutoErase ? 1.60 : (state.tool === 'smooth_wide' ? 1.50 : 0.86);
-            const halfThickW = isAutoErase ? 0.28 : (state.tool === 'smooth_wide' ? 0.19 : 0.16);
+            const halfBladeW = isAutoErase ? 1.60 : (state.tool === 'smooth_wide' ? 1.50 : 0.86) * ts;
+            const halfThickW = isAutoErase ? 0.28 : (state.tool === 'smooth_wide' ? 0.19 : 0.16) * Math.max(0.85, ts);
             displacedTotal += applyTrowelPhysics(def.x, def.y, dirX, dirY, halfBladeW, halfThickW, isAutoErase);
           } else if (state.tool === 'stylus') {
             const def = deflectAroundObjects(cx, cy);
             const depthMul = state.autoAsmr ? 1.08 : 1.0;
-            displacedTotal += applyStylusPhysics(def.x, def.y, dirX, dirY, 6.2, 1.04 * depthMul, 0.50 * depthMul, 0.88);
+            displacedTotal += applyStylusPhysics(def.x, def.y, dirX, dirY, 6.2 * ts, 1.04 * depthMul, 0.50 * depthMul, 0.88);
           } else {
             const depthMul = state.autoAsmr ? 1.08 : 1.0;
             displacedTotal += applyRakeHeadPhysics(cx, cy, dirX, dirY, tines, spacing, 0.96 * depthMul, 0.56 * depthMul, 0.92);
@@ -10457,6 +10719,9 @@
           scene.add(newMesh);
           it.mesh = newMesh;
         });
+        if (renderer && renderer.renderLists && typeof renderer.renderLists.dispose === 'function') {
+          try { renderer.renderLists.dispose(); } catch (_) {}
+        }
         settleAllItemHeights();
         syncLanternLightPool();
 
@@ -10546,6 +10811,7 @@
           try { renderer.renderLists.dispose(); } catch (_) {}
         }
         selectItem(null);
+        requestShadowUpdate();
       }
 
       function selectItem(item) {
@@ -10958,6 +11224,7 @@
         syncSandMesh(null);
         applyContinuousTime(state.timePhase);
         syncLanternLightPool();
+        requestShadowUpdate();
         audio.stopRake();
         if (presetRareTypeSpawned && rareSpawnedPositions.length > 0) {
           audio.playChime(0, 0.95);
@@ -13268,6 +13535,9 @@
         const rect = container.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         renderer.setPixelRatio(getOptimalPixelRatio(rect.width, rect.height));
+        const nextToolScale = getResponsiveToolScale(rect.width, rect.height);
+        const toolScaleChanged = Math.abs(nextToolScale - (state.toolScale || 1.0)) > 0.015;
+        state.toolScale = nextToolScale;
         const rawAspect = rect.width / rect.height;
         camera.aspect = rawAspect;
 
@@ -13333,6 +13603,10 @@
 
           if (typeof rebuildToolCursor === 'function') rebuildToolCursor();
           if (typeof syncSandMesh === 'function') syncSandMesh(null);
+          requestShadowUpdate();
+        } else if (toolScaleChanged) {
+          if (typeof rebuildToolCursor === 'function') rebuildToolCursor();
+          requestShadowUpdate();
         }
 
         // Fit camera cleanly to the adapted garden border with balanced breathing room for top/bottom UI
@@ -13431,7 +13705,7 @@
             applyContinuousTime(state.timePhase);
           }
           _shadowThrottleAcc += dt;
-          const shadowInterval = state.timeSpeed >= 3 ? 0.08 : 0.45;
+          const shadowInterval = state.timeSpeed >= 3 ? 0.032 : 0.14;
           if (_shadowThrottleAcc >= shadowInterval) {
             _shadowThrottleAcc = 0;
             requestShadowUpdate();
@@ -13486,14 +13760,23 @@
           }
         }
 
-        if (state.draggingItem) {
+        const _tcVis = !!toolCursor.visible;
+        const _tcMoved = (_tcVis !== _prevToolVis)
+          || (_tcVis && (
+            Math.abs(toolCursor.position.x - _prevToolX) > 0.002
+            || Math.abs(toolCursor.position.y - _prevToolY) > 0.002
+            || Math.abs(toolCursor.position.z - _prevToolZ) > 0.002
+            || Math.abs(toolCursor.rotation.y - _prevToolYaw) > 0.004
+          ));
+        if (_tcMoved) {
+          _prevToolVis = _tcVis;
+          _prevToolX = toolCursor.position.x;
+          _prevToolY = toolCursor.position.y;
+          _prevToolZ = toolCursor.position.z;
+          _prevToolYaw = toolCursor.rotation.y;
+        }
+        if (state.draggingItem || state.isDrawing || state.autoAsmr || _tcMoved) {
           requestShadowUpdate();
-        } else if (state.isDrawing || state.autoAsmr) {
-          _shadowThrottleAcc += dt;
-          if (_shadowThrottleAcc >= (_isTouchDevice ? 0.14 : 0.09)) {
-            _shadowThrottleAcc = 0;
-            requestShadowUpdate();
-          }
         }
 
         // Update night fireflies (zero-closure indexed loop + squared-distance early-out)
@@ -14910,24 +15193,6 @@
           syncSandMesh(pb);
           state.didSyncSandThisFrame = true;
         }
-        const curToolVis = !!toolCursor.visible;
-        state._toolShadowAcc = (state._toolShadowAcc || 0) + dt;
-        const toolVisChanged = curToolVis !== _prevToolVis;
-        const toolMovedEnough = curToolVis && (
-          Math.abs(toolCursor.position.x - _prevToolX) > 0.04 ||
-          Math.abs(toolCursor.position.y - _prevToolY) > 0.04 ||
-          Math.abs(toolCursor.position.z - _prevToolZ) > 0.04 ||
-          Math.abs(toolCursor.rotation.y - _prevToolYaw) > 0.05
-        );
-        if (toolVisChanged || (toolMovedEnough && state._toolShadowAcc >= (_isTouchDevice ? 0.14 : 0.08))) {
-          state._toolShadowAcc = 0;
-          _prevToolVis = curToolVis;
-          _prevToolX = toolCursor.position.x;
-          _prevToolY = toolCursor.position.y;
-          _prevToolZ = toolCursor.position.z;
-          _prevToolYaw = toolCursor.rotation.y;
-          requestShadowUpdate();
-        }
         if (hdriSkyDome.visible) hdriSkyUniforms.uTime.value = nowMs * 0.001;
         renderer.render(scene, camera);
         _hasRenderedFirstFrame = true;
@@ -15113,9 +15378,35 @@
         styleDrawer.addEventListener('click', (e) => e.stopPropagation());
       }
 
+      let _pendingStyleName = null;
+      let _styleRafId = 0;
+      let _lastStyleAt = 0;
+      function scheduleStyleApply(styleName) {
+        if (!STYLE_LABELS[styleName] || styleName === state.gardenStyle) return;
+        _pendingStyleName = styleName;
+        if (_styleRafId) return;
+        const flush = () => {
+          _styleRafId = 0;
+          const now = performance.now();
+          if (now - _lastStyleAt < 140) {
+            _styleRafId = requestAnimationFrame(flush);
+            return;
+          }
+          const next = _pendingStyleName;
+          _pendingStyleName = null;
+          if (!next) return;
+          _lastStyleAt = now;
+          try {
+            applyGardenStyle(next);
+          } catch (err) {
+            console.error('Style apply error:', err);
+          }
+        };
+        _styleRafId = requestAnimationFrame(flush);
+      }
       document.querySelectorAll('.style-opt').forEach(btn => {
         btn.addEventListener('click', () => {
-          applyGardenStyle(btn.dataset.setStyle);
+          scheduleStyleApply(btn.dataset.setStyle);
         });
       });
 
@@ -15314,7 +15605,9 @@
       });
 
       document.getElementById('btnSound').addEventListener('click', () => {
+        state.soundEnabled = true;
         state.musicEnabled = !state.musicEnabled;
+        audio.ensureRunning();
         audio.setMusicEnabled(state.musicEnabled);
         document.getElementById('btnSound').classList.toggle('active', state.musicEnabled);
         document.getElementById('iconMusic').classList.toggle('opacity-35', !state.musicEnabled);
@@ -16603,6 +16896,7 @@
       };
       // Persistent multi-gesture audio unlock for iPadOS / iOS Safari, Android Tablets & Desktop
       // (Never detaches prematurely on pointerdown if AudioContext is still 'suspended' or 'interrupted')
+      audio._configureAudioSession();
       const unlockAudioGesture = () => {
         if (!state.soundEnabled) return;
         const wasInit = !!audio.ctx;
@@ -16610,7 +16904,7 @@
           audio.setEnabled(true);
         }
         const running = audio.ensureRunning();
-        if (running && audio.ctx && audio.ctx.state === 'running') {
+        if (running && audio.ctx && audio.ctx.state === 'running' && (audio._htmlAudioUnlocked || typeof Audio === 'undefined')) {
           window.removeEventListener('touchstart', unlockAudioGesture, true);
           window.removeEventListener('touchend', unlockAudioGesture, true);
           window.removeEventListener('pointerdown', unlockAudioGesture, true);
