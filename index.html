@@ -5011,7 +5011,7 @@
               entry.anchor.getWorldPosition(_tmpLanternWorldPos);
               pl.position.copy(_tmpLanternWorldPos);
             }
-            pl.intensity = Math.max(0.08, entry.baseLightVal || 0.9);
+            pl.intensity = Math.max(0.0, entry.baseLightVal ?? 0.9);
           } else {
             entry.poolLight = null;
           }
@@ -10546,8 +10546,8 @@
         state._sandUndoDirty = true;
         relaxSand({ minX: 1, minY: 1, maxX: state.simW - 2, maxY: state.simH - 2 }, 1);
         syncSandMesh(null);
-        syncLanternLightPool();
         applyContinuousTime(state.timePhase);
+        syncLanternLightPool();
         audio.stopRake();
         if (presetRareTypeSpawned && rareSpawnedPositions.length > 0) {
           audio.playChime(0, 0.95);
@@ -13018,7 +13018,7 @@
             const emiFactor = Math.max(0.64, Math.min(1.26, 1.0 + wave * 1.15 + breezeDip * 1.10));
 
             if (entry.poolLight) {
-              entry.poolLight.intensity = Math.max(0.08, (entry.baseLightVal || 0.9) * lightFactor);
+              entry.poolLight.intensity = Math.max(0.0, (entry.baseLightVal ?? 0.9) * lightFactor);
               if (state.draggingItem && state.draggingItem.mesh === entry.owner && entry.anchor && typeof entry.anchor.getWorldPosition === 'function') {
                 entry.anchor.getWorldPosition(_tmpLanternWorldPos);
                 entry.poolLight.position.copy(_tmpLanternWorldPos);
@@ -13050,7 +13050,7 @@
           }
         }
 
-        if (state.draggingItem || showcaseState.active) {
+        if (state.draggingItem) {
           requestShadowUpdate();
         } else if (state.isDrawing || state.autoAsmr) {
           _shadowThrottleAcc += dt;
