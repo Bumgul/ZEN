@@ -450,6 +450,585 @@
       color: #ffffff;
       box-shadow: 0 0 18px rgba(164, 196, 255, 0.52), 0 0 10px rgba(255, 224, 136, 0.38);
     }
+
+    /* --- Unified Top-Right Red Dot Notification --- */
+    .zen-red-dot {
+      position: absolute;
+      top: -2px;
+      right: -2px;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background: #ef4444;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92), 0 0 8px rgba(239, 68, 68, 0.72);
+      pointer-events: none;
+      z-index: 30;
+      animation: zenDotPulse 2.2s ease-in-out infinite;
+    }
+    @keyframes zenDotPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.16); }
+    }
+
+    /* --- 3D Floating Linen Photo Album Widget (Shared in Share Studio & ZEN Menu) --- */
+    .zen-album-3d-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      background: transparent;
+      border: 0;
+      padding: 6px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      perspective: 720px;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .zen-album-3d-btn:hover { transform: translateY(-2px); }
+    /* Keep ZEN menu dead-center while docking the 3D album cleanly beside its right edge */
+    .zen-about-stage {
+      position: relative;
+      width: min(24rem, calc(100vw - 88px));
+      margin: auto;
+      flex-shrink: 0;
+    }
+    /* Centered Polaroid Studio with large 3D ZEN Album peeking from behind the right edge */
+    .zen-share-stage {
+      position: relative;
+      width: min(340px, calc(100vw - 88px));
+      margin: auto;
+      flex-shrink: 0;
+    }
+    .zen-share-album-backdrop {
+      position: absolute;
+      top: 42%;
+      left: calc(100% - 76px);
+      transform: translateY(-50%);
+      z-index: 5;
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @media (min-width: 640px) {
+      .zen-share-album-backdrop {
+        left: calc(100% - 54px);
+      }
+    }
+    .zen-share-album-backdrop .zen-album-3d-btn {
+      padding: 10px;
+      gap: 10px;
+    }
+    .zen-share-album-backdrop .zen-album-3d-btn:hover {
+      transform: translateX(8px) translateY(-2px);
+    }
+    .zen-share-album-backdrop .zen-album-3d-btn.is-drop-target {
+      transform: translateX(16px) scale(1.05);
+    }
+    .zen-share-album-backdrop .zen-album-3d-book {
+      width: 168px;
+      height: 216px;
+      transform: rotateY(-18deg) rotateX(6deg);
+    }
+    @media (min-width: 640px) {
+      .zen-share-album-backdrop .zen-album-3d-book {
+        width: 204px;
+        height: 262px;
+      }
+    }
+    .zen-share-album-backdrop .zen-album-3d-polaroid {
+      width: 92px;
+      height: 112px;
+      border-radius: 5px;
+      padding: 6px 6px 20px 6px;
+    }
+    @media (min-width: 640px) {
+      .zen-share-album-backdrop .zen-album-3d-polaroid {
+        width: 112px;
+        height: 136px;
+        padding: 7px 7px 24px 7px;
+      }
+    }
+    .zen-share-album-backdrop .zen-album-3d-photo svg {
+      width: 30px;
+      height: 30px;
+    }
+    .zen-share-album-backdrop .zen-album-3d-label,
+    .zen-share-album-backdrop #lblShareAlbumHint {
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+    }
+    @media (max-width: 520px) {
+      .zen-about-album-dock {
+        left: calc(100% + 6px);
+      }
+      .zen-about-album-dock .zen-red-dot {
+        top: -5px;
+        left: -5px;
+        right: auto;
+      }
+      .zen-share-album-backdrop {
+        left: calc(100% - 102px);
+      }
+      .zen-share-album-backdrop .zen-red-dot {
+        top: -6px;
+        left: 108px;
+        right: auto;
+      }
+    }
+    .zen-about-album-dock {
+      position: absolute;
+      left: calc(100% + 10px);
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 10;
+    }
+    @media (min-width: 640px) {
+      .zen-about-album-dock {
+        left: calc(100% + 22px);
+      }
+    }
+    .zen-album-3d-btn.is-drop-target { transform: scale(1.12) translateY(-4px); }
+    .zen-album-3d-btn.is-receiving { animation: albumReceiveBounce 0.48s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes albumReceiveBounce {
+      0% { transform: scale(1.12); }
+      45% { transform: scale(0.94); }
+      75% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    .zen-album-3d-book {
+      position: relative;
+      width: 68px;
+      height: 86px;
+      transform-style: preserve-3d;
+      transform: rotateY(-20deg) rotateX(9deg);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+    }
+    @media (min-width: 640px) {
+      .zen-album-3d-book { width: 82px; height: 104px; }
+    }
+    .zen-album-3d-btn:hover .zen-album-3d-book {
+      transform: rotateY(-26deg) rotateX(6deg) translateY(-2px);
+    }
+    .zen-album-3d-btn.is-drop-target .zen-album-3d-book {
+      transform: rotateY(-12deg) rotateX(4deg);
+      filter: drop-shadow(0 0 18px rgba(255, 224, 146, 0.68));
+    }
+    /* Back cover & clean crisp paper stack */
+    .zen-album-3d-pages {
+      position: absolute;
+      inset: 3px -4px 2px 5px;
+      border-radius: 3px 7px 7px 3px;
+      background: linear-gradient(90deg, #e5e0d5 0%, #f8f6f0 60%, #ece7dc 100%);
+      box-shadow:
+        2px 3px 0 0 #d8d2c5,
+        8px 14px 24px rgba(0, 0, 0, 0.28);
+      transform: translateZ(-6px);
+      overflow: hidden;
+    }
+    .zen-album-3d-pages::after {
+      content: "";
+      position: absolute;
+      top: 2px; bottom: 2px; right: 0; width: 5px;
+      background: repeating-linear-gradient(90deg, rgba(120,112,98,0.18) 0 1px, transparent 1px 2.2px);
+    }
+    /* Calm ZEN Washi & Hinoki Cloth Hardcover (Zero text, clean mounted Polaroid photo only!) */
+    .zen-album-3d-cover {
+      position: absolute;
+      inset: 0;
+      border-radius: 3px 9px 9px 3px;
+      background:
+        linear-gradient(90deg, rgba(138,125,108,0.28) 0 10px, rgba(255,255,255,0.42) 10px 11px, transparent 11px),
+        radial-gradient(circle at 75% 22%, rgba(255,255,255,0.48), transparent 58%),
+        linear-gradient(155deg, #f3efe6 0%, #e7e0d2 62%, #dcd4c4 100%);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      box-shadow:
+        inset 0 0 0 1px rgba(96, 86, 72, 0.14),
+        0 10px 22px rgba(0, 0, 0, 0.24);
+      transform-origin: left center;
+      transform: translateZ(3px) rotateY(0deg);
+      transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 8px 10px 16px;
+    }
+    .zen-album-3d-btn.is-drop-target .zen-album-3d-cover {
+      transform: translateZ(4px) rotateY(-54deg);
+    }
+    .zen-album-3d-cover {
+      overflow: hidden;
+    }
+    .zen-album-3d-cover::before,
+    .zen-album-3d-cover::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .zen-album-3d-polaroid {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Tier 3 (3 Special Polaroids): 칠기 금박 (Urushi Gold Lacquer Cover) */
+    .zen-album-3d-btn[data-album-tier="3"] .zen-album-3d-cover {
+      background:
+        linear-gradient(90deg, rgba(226, 188, 108, 0.42) 0 9px, rgba(248, 224, 158, 0.68) 9px 10.5px, transparent 10.5px),
+        radial-gradient(circle at 76% 18%, rgba(236, 198, 114, 0.22), transparent 58%),
+        linear-gradient(155deg, #2b231c 0%, #1c1612 58%, #130f0c 100%);
+      border-color: rgba(232, 196, 118, 0.62);
+      box-shadow:
+        inset 0 0 0 1px rgba(232, 196, 118, 0.28),
+        0 12px 26px rgba(0, 0, 0, 0.36);
+    }
+    .zen-album-3d-btn[data-album-tier="3"] .zen-album-3d-cover::before {
+      opacity: 1;
+      inset: 6px 6px 6px 14px;
+      border-radius: 2px 5px 5px 2px;
+      border: 1px solid rgba(232, 196, 118, 0.48);
+      box-shadow: inset 0 0 10px rgba(232, 196, 118, 0.12);
+    }
+    .zen-album-3d-btn[data-album-tier="3"] .zen-album-3d-cover::after {
+      opacity: 1;
+      background:
+        radial-gradient(circle at 22% 16%, rgba(246, 218, 146, 0.55) 0 1.2px, transparent 2px),
+        radial-gradient(circle at 86% 84%, rgba(246, 218, 146, 0.55) 0 1.2px, transparent 2px),
+        linear-gradient(128deg, transparent 28%, rgba(244, 214, 138, 0.14) 50%, transparent 72%);
+    }
+    .zen-album-3d-btn[data-album-tier="3"] .zen-album-3d-pages {
+      background: linear-gradient(90deg, #dcc89a 0%, #f5ebd2 60%, #e4d2a6 100%);
+      box-shadow: 2px 3px 0 0 #bfa264, 8px 14px 24px rgba(0, 0, 0, 0.32);
+    }
+    .zen-album-3d-btn[data-album-tier="3"] .zen-album-3d-polaroid {
+      box-shadow:
+        0 4px 12px rgba(0, 0, 0, 0.42),
+        0 0 0 1px rgba(232, 196, 118, 0.65);
+    }
+
+    /* Tier 4 (4 Special Polaroids): 나전칠기 (Najeon Mother-of-Pearl Lacquer Cover) */
+    .zen-album-3d-btn[data-album-tier="4"] .zen-album-3d-cover {
+      background:
+        linear-gradient(90deg, rgba(146, 232, 224, 0.34) 0 9px, rgba(236, 198, 238, 0.62) 9px 10.5px, transparent 10.5px),
+        radial-gradient(circle at 26% 82%, rgba(126, 232, 222, 0.22), transparent 54%),
+        radial-gradient(circle at 80% 18%, rgba(238, 186, 234, 0.22), transparent 56%),
+        linear-gradient(155deg, #171c26 0%, #10141d 55%, #0a0d14 100%);
+      border-color: rgba(176, 236, 230, 0.58);
+      box-shadow:
+        inset 0 0 0 1px rgba(238, 196, 234, 0.26),
+        0 12px 28px rgba(0, 0, 0, 0.4);
+    }
+    .zen-album-3d-btn[data-album-tier="4"] .zen-album-3d-cover::before {
+      opacity: 1;
+      inset: 5px 5px 5px 13px;
+      border-radius: 2px 6px 6px 2px;
+      border: 1px solid rgba(168, 240, 234, 0.46);
+      box-shadow:
+        inset 0 0 0 1px rgba(244, 200, 236, 0.22),
+        inset 0 0 14px rgba(138, 236, 228, 0.14);
+    }
+    .zen-album-3d-btn[data-album-tier="4"] .zen-album-3d-cover::after {
+      opacity: 1;
+      background:
+        linear-gradient(125deg, transparent 16%, rgba(142, 242, 232, 0.20) 36%, rgba(244, 194, 236, 0.18) 52%, rgba(250, 232, 174, 0.18) 66%, transparent 84%);
+    }
+    .zen-album-3d-btn[data-album-tier="4"] .zen-album-3d-pages {
+      background: linear-gradient(90deg, #cfdbe0 0%, #f1f6f8 60%, #e4dce8 100%);
+      box-shadow: 2px 3px 0 0 #9bb5be, 8px 14px 24px rgba(0, 0, 0, 0.34);
+    }
+    .zen-album-3d-btn[data-album-tier="4"] .zen-album-3d-polaroid {
+      box-shadow:
+        0 4px 14px rgba(0, 0, 0, 0.48),
+        0 0 0 1px rgba(176, 242, 236, 0.72),
+        0 0 10px rgba(238, 192, 234, 0.24);
+    }
+
+    /* Tier 5 (5+ Special Polaroids): 밤하늘 성운 (Starry Night Celestial Cover) */
+    @keyframes albumStarTwinkle {
+      0%, 100% { opacity: 0.78; }
+      50% { opacity: 1; }
+    }
+    .zen-album-3d-btn[data-album-tier="5"] .zen-album-3d-cover {
+      background:
+        linear-gradient(90deg, rgba(244, 214, 138, 0.42) 0 9px, rgba(255, 240, 188, 0.78) 9px 10.5px, transparent 10.5px),
+        radial-gradient(circle at 78% 18%, rgba(142, 194, 255, 0.28), transparent 52%),
+        radial-gradient(circle at 26% 84%, rgba(212, 152, 255, 0.22), transparent 54%),
+        linear-gradient(155deg, #16214a 0%, #0d1433 56%, #070b1e 100%);
+      border-color: rgba(248, 224, 152, 0.72);
+      box-shadow:
+        inset 0 0 0 1px rgba(176, 216, 255, 0.28),
+        0 14px 30px rgba(8, 12, 36, 0.56),
+        0 0 18px rgba(248, 224, 152, 0.18);
+    }
+    .zen-album-3d-btn[data-album-tier="5"] .zen-album-3d-cover::before {
+      opacity: 1;
+      inset: 5px 5px 5px 13px;
+      border-radius: 2px 6px 6px 2px;
+      border: 1px solid rgba(248, 224, 152, 0.58);
+      box-shadow:
+        inset 0 0 0 2px rgba(13, 20, 51, 0.75),
+        inset 0 0 0 3px rgba(178, 218, 255, 0.32);
+    }
+    .zen-album-3d-btn[data-album-tier="5"] .zen-album-3d-cover::after {
+      opacity: 1;
+      background:
+        radial-gradient(circle at 24% 16%, rgba(255, 246, 204, 0.95) 0 1.4px, transparent 2.4px),
+        radial-gradient(circle at 82% 20%, rgba(186, 232, 255, 0.95) 0 1.3px, transparent 2.3px),
+        radial-gradient(circle at 76% 84%, rgba(255, 238, 178, 0.92) 0 1.4px, transparent 2.4px),
+        radial-gradient(circle at 28% 82%, rgba(232, 192, 255, 0.88) 0 1.2px, transparent 2.2px),
+        radial-gradient(circle at 54% 12%, rgba(255, 250, 226, 0.9) 0 1px, transparent 2px),
+        radial-gradient(circle at 88% 52%, rgba(186, 232, 255, 0.85) 0 1px, transparent 2px),
+        radial-gradient(circle at 52% 88%, rgba(255, 236, 176, 0.88) 0 1.1px, transparent 2.1px);
+      animation: albumStarTwinkle 3.2s ease-in-out infinite;
+    }
+    .zen-album-3d-btn[data-album-tier="5"] .zen-album-3d-pages {
+      background: linear-gradient(90deg, #d8bc78 0%, #f7ecc8 58%, #e2c886 100%);
+      box-shadow: 2px 3px 0 0 #b8964c, 8px 14px 26px rgba(6, 10, 28, 0.45);
+    }
+    .zen-album-3d-btn[data-album-tier="5"] .zen-album-3d-polaroid {
+      box-shadow:
+        0 4px 16px rgba(0, 0, 0, 0.52),
+        0 0 0 1px rgba(250, 228, 158, 0.82),
+        0 0 14px rgba(178, 218, 255, 0.32);
+    }
+    /* Clean Miniature Polaroid Photo Mounted on the Front Cover */
+    .zen-album-3d-polaroid {
+      width: 42px;
+      height: 50px;
+      border-radius: 3px;
+      background: #fdfcf9;
+      padding: 3.5px 3.5px 10px 3.5px;
+      box-shadow:
+        0 3px 8px rgba(48, 38, 28, 0.22),
+        0 0 0 0.5px rgba(90, 78, 62, 0.14);
+      transform: rotate(-3deg);
+      transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    @media (min-width: 640px) {
+      .zen-album-3d-polaroid { width: 50px; height: 60px; padding: 4px 4px 12px 4px; }
+    }
+    .zen-album-3d-btn:hover .zen-album-3d-polaroid {
+      transform: rotate(0deg) scale(1.04);
+    }
+    .zen-album-3d-photo {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 1.5px;
+      overflow: hidden;
+      background: linear-gradient(155deg, #ece8df 0%, #dcd6c9 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #6b6154;
+    }
+    .zen-album-3d-photo img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .zen-album-3d-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.92);
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.48);
+      white-space: nowrap;
+    }
+
+    /* --- 4-Photo Pocket Holder Album Modal --- */
+    .album-page-sheet {
+      background:
+        radial-gradient(circle at 20% 15%, rgba(255,255,255,0.65), transparent 55%),
+        linear-gradient(160deg, #f6f1e6 0%, #ece4d3 100%);
+      color: #2c2620;
+      box-shadow:
+        inset 0 0 0 1px rgba(120, 98, 72, 0.16),
+        inset 12px 0 22px -12px rgba(60, 44, 28, 0.22),
+        0 24px 60px rgba(0, 0, 0, 0.48);
+    }
+    .album-pocket-slot {
+      position: relative;
+      aspect-ratio: 1 / 1.12;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.42);
+      border: 1.5px dashed rgba(120, 102, 82, 0.26);
+      padding: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.22s ease, box-shadow 0.22s ease;
+    }
+    .album-pocket-slot.is-filled {
+      border-style: solid;
+      border-color: rgba(120, 102, 82, 0.22);
+      background: rgba(255, 255, 255, 0.68);
+      box-shadow: 0 4px 14px rgba(40, 30, 18, 0.12), inset 0 1px 0 rgba(255,255,255,0.9);
+      cursor: pointer;
+    }
+    .album-pocket-slot.is-filled:hover {
+      transform: translateY(-2px) scale(1.015);
+      box-shadow: 0 10px 22px rgba(40, 30, 18, 0.18);
+    }
+    /* Subtle luminous glow & delicate shimmer sweep for Special Polaroids inside the Album */
+    @keyframes albumSpecialShimmer {
+      0%, 62% { background-position: -140% 0; opacity: 0; }
+      74% { opacity: 0.95; }
+      100% { background-position: 220% 0; opacity: 0; }
+    }
+    .album-pocket-slot.is-special-polaroid {
+      border-color: rgba(212, 174, 96, 0.56);
+      box-shadow:
+        0 4px 16px rgba(196, 156, 72, 0.22),
+        0 0 0 1px rgba(232, 198, 122, 0.34),
+        inset 0 1px 0 rgba(255, 252, 240, 0.92);
+    }
+    .album-pocket-slot.is-special-polaroid[data-special-frame="bamboo_celadon"] {
+      border-color: rgba(112, 188, 162, 0.56);
+      box-shadow:
+        0 4px 16px rgba(96, 172, 146, 0.22),
+        0 0 0 1px rgba(142, 212, 188, 0.34),
+        inset 0 1px 0 rgba(246, 255, 250, 0.92);
+    }
+    .album-pocket-slot.is-special-polaroid[data-special-frame="imperial_gold"] {
+      border-color: rgba(232, 192, 102, 0.72);
+      box-shadow:
+        0 5px 18px rgba(214, 168, 68, 0.30),
+        0 0 0 1px rgba(246, 214, 132, 0.48),
+        inset 0 1px 0 rgba(255, 246, 214, 0.92);
+    }
+    .album-pocket-slot.is-special-polaroid[data-special-frame="celestial_najeon"] {
+      border-color: rgba(146, 224, 218, 0.68);
+      box-shadow:
+        0 5px 18px rgba(132, 216, 212, 0.28),
+        0 0 12px rgba(226, 178, 226, 0.22),
+        inset 0 1px 0 rgba(244, 255, 254, 0.92);
+    }
+    .album-pocket-slot.is-special-polaroid[data-special-frame="starry_night"] {
+      border-color: rgba(172, 206, 255, 0.74);
+      box-shadow:
+        0 5px 20px rgba(82, 128, 228, 0.30),
+        0 0 14px rgba(248, 224, 152, 0.28),
+        inset 0 1px 0 rgba(240, 246, 255, 0.92);
+    }
+    .album-pocket-slot.is-special-polaroid::before {
+      content: "";
+      position: absolute;
+      inset: 4px;
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 3;
+      background-image: linear-gradient(
+        118deg,
+        transparent 34%,
+        rgba(255, 250, 232, 0.42) 48%,
+        rgba(255, 255, 255, 0.64) 51%,
+        rgba(255, 244, 208, 0.34) 55%,
+        transparent 68%
+      );
+      background-size: 240% 100%;
+      animation: albumSpecialShimmer 5.2s ease-in-out infinite;
+    }
+    .album-pocket-slot.is-special-polaroid[data-special-frame="celestial_najeon"]::before {
+      background-image: linear-gradient(
+        118deg,
+        transparent 30%,
+        rgba(154, 244, 236, 0.36) 45%,
+        rgba(255, 255, 255, 0.62) 50%,
+        rgba(244, 194, 238, 0.36) 56%,
+        transparent 70%
+      );
+    }
+    .album-pocket-slot.is-special-polaroid[data-special-frame="starry_night"]::before {
+      background-image: linear-gradient(
+        118deg,
+        transparent 30%,
+        rgba(176, 220, 255, 0.38) 45%,
+        rgba(255, 248, 214, 0.68) 50%,
+        rgba(222, 186, 255, 0.34) 56%,
+        transparent 70%
+      );
+    }
+    #albumLightboxImg.is-special-lightbox {
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 26px rgba(246, 214, 138, 0.34);
+    }
+    #albumLightboxImg.is-special-lightbox[data-special-frame="celestial_najeon"] {
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 28px rgba(154, 242, 234, 0.36);
+    }
+    #albumLightboxImg.is-special-lightbox[data-special-frame="starry_night"] {
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 30px rgba(168, 208, 255, 0.42);
+    }
+
+    /* Album Cover Theme Picker Swatches */
+    .album-cover-opt {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 9999px;
+      border: 1px solid rgba(90, 74, 56, 0.2);
+      background: rgba(255, 255, 255, 0.56);
+      color: #4a3c2e;
+      font-size: 10px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+    .album-cover-opt:hover {
+      background: rgba(255, 255, 255, 0.85);
+    }
+    .album-cover-opt.is-active {
+      border-color: #3a2e23;
+      background: #3a2e23;
+      color: #f9f6ee;
+      box-shadow: 0 3px 10px rgba(58, 46, 35, 0.24);
+    }
+    .album-cover-opt.is-locked {
+      opacity: 0.46;
+      border-style: dashed;
+    }
+    .album-cover-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+    }
+    .album-cover-swatch[data-tier="0"] {
+      background: linear-gradient(145deg, #f3efe6, #dcd4c4);
+    }
+    .album-cover-swatch[data-tier="3"] {
+      background: linear-gradient(145deg, #2b231c 30%, #e4be6c 100%);
+    }
+    .album-cover-swatch[data-tier="4"] {
+      background: linear-gradient(145deg, #141a24 20%, #8de8e0 65%, #efb8ea 100%);
+    }
+    .album-cover-swatch[data-tier="5"] {
+      background: linear-gradient(145deg, #10193c 25%, #8ec2ff 68%, #fae096 100%);
+    }
+    /* Translucent plastic photo-holder sleeve reflection & corner mounts */
+    .album-pocket-slot.is-filled::after {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 7px;
+      background: linear-gradient(125deg, rgba(255,255,255,0.34) 0%, transparent 36%, transparent 72%, rgba(255,255,255,0.16) 100%);
+      pointer-events: none;
+    }
+    .album-page-flip-next { animation: albumFlipNext 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    .album-page-flip-prev { animation: albumFlipPrev 0.34s cubic-bezier(0.22, 1, 0.36, 1); }
+    @keyframes albumFlipNext {
+      0% { opacity: 0.35; transform: translateX(26px) rotateY(-10deg); }
+      100% { opacity: 1; transform: translateX(0) rotateY(0); }
+    }
+    @keyframes albumFlipPrev {
+      0% { opacity: 0.35; transform: translateX(-26px) rotateY(10deg); }
+      100% { opacity: 1; transform: translateX(0) rotateY(0); }
+    }
   </style>
 </head>
 <body data-time="morning" class="relative w-full h-[100dvh] overflow-hidden">
@@ -457,7 +1036,8 @@
   <!-- Top Bar -->
   <header id="topHeader" class="fixed top-4 left-1/2 -translate-x-1/2 w-[calc(100%-1.5rem)] sm:w-[calc(100%-2rem)] max-w-4xl flex items-center justify-between gap-1.5 sm:gap-2 z-20 pointer-events-none [&>*]:pointer-events-auto transition-opacity duration-300">
     <div class="flex items-center gap-1.5 shrink-0">
-      <button id="btnAboutZen" type="button" class="tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 sm:gap-2 min-w-0 shadow-sm cursor-pointer" title="ZEN 소개 및 언어 설정" aria-haspopup="dialog" aria-controls="aboutZenModal">
+      <button id="btnAboutZen" type="button" class="relative tool-btn glass-panel h-9 px-2.5 sm:px-3 rounded-full flex items-center gap-1.5 sm:gap-2 min-w-0 shadow-sm cursor-pointer" title="ZEN 소개 및 언어 설정" aria-haspopup="dialog" aria-controls="aboutZenModal">
+        <span id="zenBtnRedDot" class="zen-red-dot hidden" aria-hidden="true"></span>
         <svg class="w-4 h-4 shrink-0 opacity-80" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 17c3-2 6 2 9 0s6 2 9 0" />
           <path d="M3 12c3-2 6 2 9 0s6 2 9 0" />
@@ -609,8 +1189,9 @@
 
 
       <!-- Hidden Creator / About ZEN Modal (opens only when clicking top-left ZEN) -->
-      <div id="aboutZenModal" role="dialog" aria-modal="true" aria-labelledby="aboutZenTitle" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[3px]">
-        <div id="aboutZenCard" class="glass-panel relative w-full max-w-sm max-h-[85dvh] overflow-y-auto rounded-3xl p-6 shadow-2xl border border-white/20 space-y-4 text-left">
+      <div id="aboutZenModal" role="dialog" aria-modal="true" aria-labelledby="aboutZenTitle" class="hidden fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/35 backdrop-blur-[3px] overflow-x-hidden overflow-y-auto">
+        <div class="zen-about-stage">
+        <div id="aboutZenCard" class="glass-panel relative w-full max-h-[82dvh] overflow-y-auto rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/20 space-y-4 text-left">
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-2.5">
               <div class="w-8 h-8 rounded-full bg-current/10 flex items-center justify-center shrink-0">
@@ -672,6 +1253,25 @@
               <span>@tass.art_cu</span>
             </a>
           </div>
+        </div>
+        <!-- Identical 3D Floating Photo Album docked beside the centered ZEN Menu -->
+        <div class="zen-about-album-dock">
+          <button id="aboutAlbum3dBtn" type="button" class="zen-album-3d-btn shrink-0" aria-label="정원 앨범 열기">
+            <div class="zen-album-3d-book">
+              <span id="aboutAlbumRedDot" class="zen-red-dot hidden" aria-hidden="true"></span>
+              <div class="zen-album-3d-pages"></div>
+              <div class="zen-album-3d-cover">
+                <div class="zen-album-3d-polaroid">
+                  <div class="zen-album-3d-photo">
+                    <svg class="w-4 h-4 opacity-55" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-2 6 2 9 0s6 2 9 0"/><path d="M3 12c3-2 6 2 9 0s6 2 9 0"/><circle cx="12" cy="6.5" r="2.3"/></svg>
+                    <img id="aboutAlbumCoverImg" alt="" class="hidden" />
+                  </div>
+                </div>
+              </div>
+            </div>
+            <span class="zen-album-3d-label"><span id="lblAboutAlbum">앨범</span> · <span id="aboutAlbumCount">0</span></span>
+          </button>
+        </div>
         </div>
       </div>
 
@@ -903,31 +1503,21 @@
         <span id="lblToggleShowcaseMode">구경하기</span>
       </button>
       <div id="showcaseActionBar" class="glass-panel rounded-full p-1.5 flex items-center gap-2 shadow-xl pointer-events-auto">
-        <button id="btnSaveGardenPhoto" type="button" class="tool-btn h-10 px-4 sm:px-5 rounded-full flex items-center gap-2 text-xs font-medium cursor-pointer">
+        <button id="btnSaveGardenPhoto" type="button" class="tool-btn active h-10 px-5 sm:px-6 rounded-full flex items-center gap-2 text-xs font-medium cursor-pointer">
           <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+            <circle cx="12" cy="13" r="4" />
           </svg>
-          <span id="lblSaveGardenPhoto">저장하기</span>
-        </button>
-        <button id="btnShareGarden" type="button" class="tool-btn active h-10 px-4 sm:px-5 rounded-full flex items-center gap-2 text-xs font-medium cursor-pointer">
-          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="18" cy="5" r="3" />
-            <circle cx="6" cy="12" r="3" />
-            <circle cx="18" cy="19" r="3" />
-            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-          </svg>
-          <span id="lblShareGarden">공유하기</span>
+          <span id="lblSaveGardenPhoto">사진찍기</span>
         </button>
       </div>
     </div>
   </div>
 
   <!-- Digital Polaroid Photo & Share Studio Modal -->
-  <div id="shareSheetModal" role="dialog" aria-modal="true" aria-labelledby="shareSheetTitle" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[6px] overflow-y-auto">
-    <div id="shareSheetCard" class="w-full max-w-[340px] flex flex-col items-center gap-3.5 my-auto">
+  <div id="shareSheetModal" role="dialog" aria-modal="true" aria-labelledby="shareSheetTitle" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[6px] overflow-x-hidden overflow-y-auto">
+    <div id="shareSheetRow" class="zen-share-stage">
+    <div id="shareSheetCard" class="relative z-20 w-full flex flex-col items-center gap-3.5">
       <!-- Top Row: Title + Close -->
       <div class="w-full flex items-center justify-between px-1 text-white">
         <h2 id="shareSheetTitle" class="serif-kr text-xs font-semibold tracking-[0.18em] opacity-90">ZEN POLAROID</h2>
@@ -981,17 +1571,24 @@
 
       <!-- Primary Save & Share Actions -->
       <div class="w-full glass-panel rounded-2xl p-2.5 space-y-2 shadow-xl border border-white/20">
-        <div class="grid grid-cols-2 gap-2">
-          <button id="btnPolaroidDownload" type="button" class="tool-btn h-10 px-3 rounded-xl bg-current/[0.08] hover:bg-current/[0.16] flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <div class="grid grid-cols-3 gap-1.5">
+          <button id="btnPolaroidDownload" type="button" class="tool-btn h-10 px-2 rounded-xl bg-current/[0.08] hover:bg-current/[0.16] flex items-center justify-center gap-1 text-[11px] font-medium cursor-pointer">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="15" x2="12" y2="3" />
             </svg>
             <span id="lblPolaroidSave">사진 저장</span>
           </button>
-          <button id="btnPolaroidNativeShare" type="button" class="tool-btn active h-10 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button id="btnPolaroidArchive" type="button" class="tool-btn h-10 px-2 rounded-xl bg-current/[0.08] hover:bg-current/[0.16] flex items-center justify-center gap-1 text-[11px] font-medium cursor-pointer">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+            </svg>
+            <span id="lblPolaroidArchive">보관하기</span>
+          </button>
+          <button id="btnPolaroidNativeShare" type="button" class="tool-btn active h-10 px-2 rounded-xl flex items-center justify-center gap-1 text-[11px] font-medium cursor-pointer">
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <circle cx="18" cy="5" r="3" />
               <circle cx="6" cy="12" r="3" />
               <circle cx="18" cy="19" r="3" />
@@ -1030,6 +1627,94 @@
           <span class="truncate">bumgul.github.io/ZEN</span>
           <span class="shrink-0 opacity-70" aria-hidden="true">↗</span>
         </a>
+      </div>
+    </div>
+    <!-- Large 3D ZEN Album peeking from behind the right edge of the centered Polaroid (Easy Swipe/Drag-to-Archive & Click-to-Open!) -->
+    <div class="zen-share-album-backdrop">
+      <button id="shareAlbum3dBtn" type="button" class="zen-album-3d-btn shrink-0" aria-label="정원 앨범 열기">
+        <div class="zen-album-3d-book">
+          <span id="shareAlbumRedDot" class="zen-red-dot hidden" aria-hidden="true"></span>
+          <div class="zen-album-3d-pages"></div>
+          <div class="zen-album-3d-cover">
+            <div class="zen-album-3d-polaroid">
+              <div class="zen-album-3d-photo">
+                <svg class="w-4 h-4 opacity-55" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-2 6 2 9 0s6 2 9 0"/><path d="M3 12c3-2 6 2 9 0s6 2 9 0"/><circle cx="12" cy="6.5" r="2.3"/></svg>
+                <img id="shareAlbumCoverImg" alt="" class="hidden" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <span class="zen-album-3d-label"><span id="lblShareAlbum">앨범</span> · <span id="shareAlbumCount">0</span></span>
+        <span id="lblShareAlbumHint" class="text-[10px] text-white/75 tracking-tight">끌어서 보관</span>
+      </button>
+    </div>
+    </div>
+  </div>
+
+  <!-- 4-Photo Pocket Holder Album Modal -->
+  <div id="zenAlbumModal" role="dialog" aria-modal="true" aria-labelledby="zenAlbumTitle" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-3 sm:p-5 bg-black/65 backdrop-blur-[7px] overflow-y-auto">
+    <div id="zenAlbumCard" class="album-page-sheet relative w-full max-w-[520px] rounded-[24px] p-4 sm:p-6 my-auto space-y-3.5 select-none">
+      <!-- Album Header -->
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#5a4a38]/15">
+        <div class="flex items-center gap-2">
+          <span class="serif-kr text-xs sm:text-sm font-semibold tracking-[0.18em] text-[#3a2e23]" id="zenAlbumTitle">ZEN ALBUM</span>
+          <span id="zenAlbumStats" class="text-[11px] text-[#6d5c4a] font-mono">0장</span>
+        </div>
+        <button id="btnCloseZenAlbum" type="button" class="w-8 h-8 rounded-full bg-[#3a2e23]/10 hover:bg-[#3a2e23]/20 flex items-center justify-center text-[#3a2e23] transition-colors cursor-pointer" aria-label="닫기">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Special Polaroid Collection Progress & Selectable Album Cover Picker -->
+      <div id="zenAlbumCoverBar" class="flex flex-wrap items-center justify-between gap-2 pb-1">
+        <span id="zenAlbumSpecialProgress" class="text-[10.5px] font-medium text-[#6d5c4a]">특별 수집 0/6종</span>
+        <div id="zenAlbumCoverPicker" class="flex items-center gap-1 flex-wrap"></div>
+      </div>
+
+      <!-- 2x2 Pocket Holder Grid (4 photos per page) -->
+      <div id="zenAlbumPageStage" style="perspective: 900px;">
+        <div id="zenAlbumGrid" class="grid grid-cols-2 gap-3 sm:gap-4"></div>
+      </div>
+
+      <!-- Empty State Message -->
+      <p id="zenAlbumEmptyHint" class="hidden text-center text-xs text-[#6d5c4a]/80 py-1">정원 사진을 찍어 앨범에 모아보세요</p>
+
+      <!-- Page Turn Controls -->
+      <div class="flex items-center justify-between pt-2 border-t border-[#5a4a38]/15">
+        <button id="btnAlbumPrev" type="button" class="h-9 px-3.5 rounded-xl bg-[#3a2e23]/10 hover:bg-[#3a2e23]/20 disabled:opacity-30 text-xs font-medium text-[#3a2e23] flex items-center gap-1 cursor-pointer transition-colors">
+          <span>‹</span><span id="lblAlbumPrev">이전</span>
+        </button>
+        <span id="zenAlbumPageLabel" class="font-mono text-xs text-[#574838] tracking-wider">1 / 1</span>
+        <button id="btnAlbumNext" type="button" class="h-9 px-3.5 rounded-xl bg-[#3a2e23]/10 hover:bg-[#3a2e23]/20 disabled:opacity-30 text-xs font-medium text-[#3a2e23] flex items-center gap-1 cursor-pointer transition-colors">
+          <span id="lblAlbumNext">다음</span><span>›</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Album Full Photo Lightbox Modal -->
+  <div id="zenAlbumLightbox" role="dialog" aria-modal="true" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-[8px]">
+    <div id="zenAlbumLightboxCard" class="w-full max-w-[380px] flex flex-col items-center gap-3">
+      <div class="w-full flex items-center justify-between text-white px-1">
+        <span id="albumLightboxMeta" class="font-mono text-[11px] opacity-80">2026. 12. 29</span>
+        <button id="btnCloseAlbumLightbox" type="button" class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center text-white cursor-pointer" aria-label="닫기">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <img id="albumLightboxImg" alt="ZEN Album Photo" class="w-full max-h-[68dvh] object-contain rounded-2xl shadow-2xl" />
+      <div class="w-full grid grid-cols-2 gap-2">
+        <button id="btnAlbumPhotoSave" type="button" class="h-10 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+          <span id="lblAlbumPhotoSave">저장하기</span>
+        </button>
+        <button id="btnAlbumPhotoDelete" type="button" class="h-10 rounded-xl bg-red-500/25 hover:bg-red-500/40 text-red-100 text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+          <span id="lblAlbumPhotoDelete">삭제</span>
+        </button>
       </div>
     </div>
   </div>
@@ -1832,8 +2517,11 @@
         updateRake(speed, displacedVolume, xNorm = 0.5, tool = 'rake', localWet = 0) {
           if (!this.ctx || !state.soundEnabled || !this.fineFilter || !this.crispFilter || !this.deepFilter || !this.crispGain || !this.fineGain || !this.deepGain) return;
           const now = this.ctx.currentTime;
-          const pan = Math.max(-0.92, Math.min(0.92, xNorm * 2 - 1));
-          if (this.sandPanner) this.sandPanner.pan.setTargetAtTime(pan, now, 0.025);
+          const rawPan = xNorm * 2 - 1;
+          const pan = state.autoAsmr
+            ? Math.max(-0.96, Math.min(0.96, Math.tanh(rawPan * 1.42)))
+            : Math.max(-0.92, Math.min(0.92, rawPan));
+          if (this.sandPanner) this.sandPanner.pan.setTargetAtTime(pan, now, state.autoAsmr ? 0.018 : 0.025);
 
           // Blend overall rain saturation & local wet-sand patches, plus winter snow-cushion muffling
           const wet = Math.max(0, Math.min(1, Math.max((state.wetness || 0) * 0.95, localWet * 1.15)));
@@ -1849,7 +2537,8 @@
           const driftA = Math.sin(now * 2.1) * 0.11 + Math.sin(now * 5.3) * 0.04;
           const driftB = Math.cos(now * 1.7) * 0.10;
           const velNorm = Math.min(1, Math.max(0.14, speed / 7.5));
-          const volBoost = Math.min(1.45, 0.76 + displacedVolume * 0.05);
+          const asmrPresence = state.autoAsmr ? 1.24 : 1.0;
+          const volBoost = Math.min(1.55, (0.76 + displacedVolume * 0.05) * asmrPresence);
           const sp = SAND_PROFILES[state.sandType] || SAND_PROFILES.white;
           const crispMult = sp.crispMult || 1.0;
           const sandToneRatio = sp.fineHz / 1320;
@@ -8320,6 +9009,103 @@
         return totalRemoved * areaNorm;
       }
 
+      // Unified single-ridge overwrite rake physics:
+      // Sweeps old cross-grooves cleanly away (zero dotted-line artifacts) and sculpts strictly ONE unbroken ridge between every pair of tines.
+      function applyRakeHeadPhysics(cx, cy, dirX, dirY, tines = 5, spacing = 7.8, valleyDepth = 0.96, ridgeHeight = 0.56, overwriteStrength = 0.92) {
+        const w = state.simW;
+        const h = state.simH;
+        const hm = state.heightMap;
+        const { sx, sy } = getSimAxisScale();
+        const invSx = 1 / Math.max(1e-4, sx);
+        const invSy = 1 / Math.max(1e-4, sy);
+        const dLen = Math.hypot(dirX, dirY) || 1;
+        const ux = dirX / dLen;
+        const uy = dirY / dLen;
+        const nx = -uy;
+        const ny = ux;
+
+        const halfSpan = ((tines - 1) * spacing) * 0.5;
+        const outerPad = tines > 1 ? (spacing * 0.84) : 6.0;
+        const halfAcross = halfSpan + outerPad;
+        const halfThick = tines > 1 ? 3.1 : 3.4;
+
+        // Oriented bounding box in sim pixels
+        const extSimX = (Math.abs(ux) * halfThick + Math.abs(nx) * halfAcross) * sx + 1.5;
+        const extSimY = (Math.abs(uy) * halfThick + Math.abs(ny) * halfAcross) * sy + 1.5;
+        const minX = Math.max(1, Math.floor(cx - extSimX));
+        const maxX = Math.min(w - 2, Math.ceil(cx + extSimX));
+        const minY = Math.max(1, Math.floor(cy - extSimY));
+        const maxY = Math.min(h - 2, Math.ceil(cy + extSimY));
+
+        const invSimW = state.worldW / Math.max(1, w - 1);
+        const invSimH = state.worldD / Math.max(1, h - 1);
+        const halfW = state.worldW * 0.5;
+        const halfD = state.worldD * 0.5;
+        const hasItems = state.items.length > 0;
+        const rm = state.relaxMask;
+        const invHalfThick = 1 / halfThick;
+        const invSpacing = 1 / Math.max(0.1, spacing);
+        const invOuterPad = 1 / outerPad;
+        const shoulderPeak = ridgeHeight * 0.74;
+        let totalDisplaced = 0;
+
+        for (let y = minY; y <= maxY; y++) {
+          const row = y * w;
+          const dyB = (y - cy) * invSy;
+          const wz = y * invSimH - halfD;
+          const dyUy = dyB * uy;
+          const dyNy = dyB * ny;
+          for (let x = minX; x <= maxX; x++) {
+            const dxB = (x - cx) * invSx;
+            const along = Math.abs(dxB * ux + dyUy);
+            if (along >= halfThick) continue;
+            const across = dxB * nx + dyNy;
+            const absAcross = Math.abs(across);
+            if (absAcross >= halfAcross) continue;
+
+            if (hasItems && isInsideAnyItemWorld(x * invSimW - halfW, wz, 0.03)) continue;
+
+            const uAlong = along * invHalfThick;
+            const wAlong = uAlong <= 0.44 ? 1.0 : 0.5 * (1 + Math.cos(Math.PI * ((uAlong - 0.44) / 0.56)));
+
+            let targetH, wEdge;
+            if (tines > 1 && absAcross <= halfSpan) {
+              // Strictly ONE crisp unbroken sand mountain between every adjacent pair of tines
+              const u = (across + halfSpan) * invSpacing;
+              const phase = u - Math.floor(u);
+              const wave = -Math.cos(Math.PI * 2 * phase);
+              targetH = wave < 0 ? (wave * valleyDepth) : (Math.pow(wave, 0.84) * ridgeHeight);
+              wEdge = 1.0;
+            } else {
+              const outU = (absAcross - halfSpan) * invOuterPad;
+              if (outU < 0.46) {
+                const k = outU / 0.46;
+                targetH = -valleyDepth + (valleyDepth + shoulderPeak) * (0.5 * (1 - Math.cos(Math.PI * k)));
+                wEdge = 1.0;
+              } else {
+                const k = (outU - 0.46) / 0.54;
+                const fade = 0.5 * (1 + Math.cos(Math.PI * k));
+                targetH = shoulderPeak * fade;
+                wEdge = fade;
+              }
+            }
+
+            const idx = row + x;
+            const blend = wAlong * wEdge * overwriteStrength;
+            const prevH = hm[idx];
+            const nextH = prevH + (targetH - prevH) * blend;
+            hm[idx] = nextH;
+            totalDisplaced += Math.abs(nextH - prevH);
+            if (rm) {
+              const m = wAlong * wEdge * 0.62;
+              if (m > rm[idx]) rm[idx] = m;
+            }
+          }
+        }
+        state.dirtyBox = expandBox(state.dirtyBox, minX - 2, minY - 2, maxX + 2, maxY + 2);
+        return totalDisplaced * (1 / Math.max(0.5, sx * sy)) * 0.14;
+      }
+
       function applyTrowelPhysics(cx, cy, dirX, dirY, halfBladeW = 0.86, halfThickW = 0.16, cleanErase = false) {
         const w = state.simW;
         const h = state.simH;
@@ -8547,16 +9333,11 @@
             displacedTotal += applyTrowelPhysics(def.x, def.y, dirX, dirY, halfBladeW, halfThickW, isAutoErase);
           } else if (state.tool === 'stylus') {
             const def = deflectAroundObjects(cx, cy);
-            displacedTotal += applyTinePhysics(def.x, def.y, dirX, dirY, 4.4, -1.2, 0.72);
+            const depthMul = state.autoAsmr ? 1.08 : 1.0;
+            displacedTotal += applyRakeHeadPhysics(def.x, def.y, dirX, dirY, 1, 6.2, 1.08 * depthMul, 0.54 * depthMul, 0.92);
           } else {
-            for (let i = 0; i < tines; i++) {
-              const offset = i * spacing - halfSpan;
-              const tx = cx + normX * offset * simSx;
-              const ty = cy + normY * offset * simSy;
-              const wTine = simToWorld(tx, ty);
-              if (isInsideAnyItemWorld(wTine.x, wTine.z, 0.03)) continue;
-              displacedTotal += applyTinePhysics(tx, ty, dirX, dirY, 3.35, -1.05, 0.72);
-            }
+            const depthMul = state.autoAsmr ? 1.08 : 1.0;
+            displacedTotal += applyRakeHeadPhysics(cx, cy, dirX, dirY, tines, spacing, 0.96 * depthMul, 0.56 * depthMul, 0.92);
           }
         }
 
@@ -8847,7 +9628,28 @@
           shareTooltip: '정원 3D 감상 및 공유',
           shareAria: '공유하기',
           showcaseDragHint: '드래그하여 정원을 돌려보세요',
-          saveGardenPhoto: '저장하기',
+          saveGardenPhoto: '사진찍기',
+          albumLabel: '앨범',
+          albumArchiveBtn: '보관하기',
+          albumDragHint: '끌어서 보관',
+          albumEmptyHint: '정원 사진을 찍어 앨범에 모아보세요',
+          albumPrev: '이전',
+          albumNext: '다음',
+          albumPhotoSave: '저장하기',
+          albumPhotoDelete: '삭제',
+          albumCountUnit: '장',
+          albumArchivedToast: '앨범에 압축 보관했어요',
+          albumAlreadyArchivedToast: '이미 앨범에 보관된 사진이에요',
+          albumSavedDeviceToast: '앨범 사진을 저장했어요',
+          albumDeletedToast: '앨범에서 사진을 삭제했어요',
+          albumTier3Toast: '특별한 폴라로이드 3종 수집 · 칠기 금박 앨범 표지가 열렸어요!',
+          albumTier4Toast: '특별한 폴라로이드 4종 수집 · 나전칠기 앨범 표지가 열렸어요!',
+          albumTier5Toast: '특별한 폴라로이드 5종 수집 · 밤하늘 성운 앨범 표지가 열렸어요!',
+          albumSpecialProgressPrefix: '특별 수집',
+          albumTypeUnit: '종',
+          albumCoverChangedToast: '앨범 표지를 바꿨어요',
+          albumCoverLockedToast: '특별한 폴라로이드 {req}종류를 모으면 열려요 ({cur}/{req}종)',
+          albumCoverNames: { '0': '기본', '3': '칠기 금박', '4': '나전칠기', '5': '밤하늘' },
           shareGarden: '공유하기',
           savedPhotoToast: '완성된 정원 사진을 저장했어요',
           shareSheetTitle: '정원 공유하기',
@@ -8945,7 +9747,28 @@
           shareTooltip: '3D Showcase & Share',
           shareAria: 'Share',
           showcaseDragHint: 'Drag to rotate your garden',
-          saveGardenPhoto: 'Save Photo',
+          saveGardenPhoto: 'Take Photo',
+          albumLabel: 'Album',
+          albumArchiveBtn: 'Archive',
+          albumDragHint: 'Drag to save',
+          albumEmptyHint: 'Take photos of your garden to collect them here',
+          albumPrev: 'Prev',
+          albumNext: 'Next',
+          albumPhotoSave: 'Save',
+          albumPhotoDelete: 'Delete',
+          albumCountUnit: '',
+          albumArchivedToast: 'Saved to album',
+          albumAlreadyArchivedToast: 'Already saved in album',
+          albumSavedDeviceToast: 'Photo saved',
+          albumDeletedToast: 'Removed from album',
+          albumTier3Toast: '3 Special Polaroid types · Urushi Gold cover unlocked!',
+          albumTier4Toast: '4 Special Polaroid types · Najeon Pearl cover unlocked!',
+          albumTier5Toast: '5 Special Polaroid types · Starry Night cover unlocked!',
+          albumSpecialProgressPrefix: 'Special',
+          albumTypeUnit: '',
+          albumCoverChangedToast: 'Album cover updated',
+          albumCoverLockedToast: 'Collect {req} unique special Polaroids to unlock ({cur}/{req})',
+          albumCoverNames: { '0': 'Washi', '3': 'Urushi Gold', '4': 'Najeon', '5': 'Starry' },
           shareGarden: 'Share',
           savedPhotoToast: 'Saved your garden photo',
           shareSheetTitle: 'Share Your Garden',
@@ -9043,7 +9866,28 @@
           shareTooltip: '3D鑑賞・共有',
           shareAria: '共有する',
           showcaseDragHint: 'ドラッグして庭園を回転できます',
-          saveGardenPhoto: '保存する',
+          saveGardenPhoto: '写真を撮る',
+          albumLabel: 'アルバム',
+          albumArchiveBtn: 'アルバムへ',
+          albumDragHint: 'ドラッグで保管',
+          albumEmptyHint: '庭の写真を撮ってアルバムに集めましょう',
+          albumPrev: '前へ',
+          albumNext: '次へ',
+          albumPhotoSave: '保存する',
+          albumPhotoDelete: '削除',
+          albumCountUnit: '枚',
+          albumArchivedToast: 'アルバムに保管しました',
+          albumAlreadyArchivedToast: 'すでにアルバムに保管されています',
+          albumSavedDeviceToast: '写真を保存しました',
+          albumDeletedToast: 'アルバムから削除しました',
+          albumTier3Toast: '特別なポラロイド3種収集 · 漆器金箔表紙が解放されました！',
+          albumTier4Toast: '特別なポラロイド4種収集 · 螺鈿漆器表紙が解放されました！',
+          albumTier5Toast: '特別なポラロイド5種収集 · 星空表紙が解放されました！',
+          albumSpecialProgressPrefix: '特別収集',
+          albumTypeUnit: '種',
+          albumCoverChangedToast: 'アルバムの表紙を変更しました',
+          albumCoverLockedToast: '特別なポラロイドを{req}種類集めると解放されます ({cur}/{req}種)',
+          albumCoverNames: { '0': '和紙', '3': '漆器金箔', '4': '螺鈿漆器', '5': '星空' },
           shareGarden: '共有する',
           savedPhotoToast: '庭園の写真を保存しました',
           shareSheetTitle: '庭園を共有する',
@@ -9141,7 +9985,28 @@
           shareTooltip: '3D 欣赏与分享',
           shareAria: '分享',
           showcaseDragHint: '拖动即可自由旋转庭院',
-          saveGardenPhoto: '保存图片',
+          saveGardenPhoto: '拍照',
+          albumLabel: '相册',
+          albumArchiveBtn: '收入相册',
+          albumDragHint: '拖入相册',
+          albumEmptyHint: '拍下庭院照片收藏到相册吧',
+          albumPrev: '上一页',
+          albumNext: '下一页',
+          albumPhotoSave: '保存',
+          albumPhotoDelete: '删除',
+          albumCountUnit: '张',
+          albumArchivedToast: '已压缩收入相册',
+          albumAlreadyArchivedToast: '该照片已在相册中',
+          albumSavedDeviceToast: '照片已保存',
+          albumDeletedToast: '已从相册删除',
+          albumTier3Toast: '已收集3种特别拍立得 · 解锁黑漆金箔相册封面！',
+          albumTier4Toast: '已收集4种特别拍立得 · 解锁螺钿漆器相册封面！',
+          albumTier5Toast: '已收集5种特别拍立得 · 解锁星空夜色相册封面！',
+          albumSpecialProgressPrefix: '特别收集',
+          albumTypeUnit: '种',
+          albumCoverChangedToast: '已更换相册封面',
+          albumCoverLockedToast: '收集{req}种不同特别拍立得即可解锁 ({cur}/{req}种)',
+          albumCoverNames: { '0': '和纸', '3': '黑漆金箔', '4': '螺钿漆器', '5': '星空' },
           shareGarden: '分享',
           savedPhotoToast: '已保存庭院照片',
           shareSheetTitle: '分享你的庭院',
@@ -10313,6 +11178,43 @@
       visitorShadow.visible = false;
       scene.add(visitorShadow);
 
+      // Pre-allocated visual ASMR sand-grain puff pool (tiny sunlit grains kicking off rake tines)
+      const sandGrainPuffs = [];
+      const _sandGrainPuffGeo = new THREE.OctahedronGeometry(0.036, 0);
+      (_sandGrainPuffGeo.userData = _sandGrainPuffGeo.userData || {}).shared = true;
+      const _sandGrainPuffMat = new THREE.MeshStandardMaterial({
+        color: 0xf4eee2, roughness: 0.88, metalness: 0.0, flatShading: true, transparent: true, opacity: 0.82
+      });
+      (_sandGrainPuffMat.userData = _sandGrainPuffMat.userData || {}).shared = true;
+      for (let i = 0; i < 24; i++) {
+        const gMesh = new THREE.Mesh(_sandGrainPuffGeo, _sandGrainPuffMat);
+        gMesh.visible = false;
+        gMesh.userData = { vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.36, baseScale: 0.85 };
+        scene.add(gMesh);
+        sandGrainPuffs.push(gMesh);
+      }
+      let _sandGrainPuffCursor = 0;
+      let _sandGrainEmitAccum = 0;
+      function emitSandGrainPuff(wx, wz, dirX, dirZ, count = 2) {
+        const tintHex = state.sandType === 'dark' ? 0x8f8a82 : state.sandType === 'warm' ? 0xebe0ca : state.sandType === 'moss' ? 0xcbd4b8 : 0xf6f1e6;
+        _sandGrainPuffMat.color.setHex(tintHex);
+        const nx = -dirZ, nz = dirX;
+        for (let k = 0; k < count; k++) {
+          const m = sandGrainPuffs[_sandGrainPuffCursor];
+          _sandGrainPuffCursor = (_sandGrainPuffCursor + 1) % sandGrainPuffs.length;
+          const side = (Math.random() < 0.5 ? -1 : 1) * (0.14 + Math.random() * 0.42);
+          m.position.set(wx + nx * side, 0.04 + Math.random() * 0.04, wz + nz * side);
+          m.userData.vx = nx * side * (1.1 + Math.random() * 0.9) - dirX * (0.25 + Math.random() * 0.35);
+          m.userData.vy = 0.55 + Math.random() * 0.55;
+          m.userData.vz = nz * side * (1.1 + Math.random() * 0.9) - dirZ * (0.25 + Math.random() * 0.35);
+          m.userData.maxLife = 0.28 + Math.random() * 0.16;
+          m.userData.life = m.userData.maxLife;
+          m.userData.baseScale = 0.65 + Math.random() * 0.70;
+          m.scale.setScalar(m.userData.baseScale);
+          m.visible = true;
+        }
+      }
+
       const rainRipples = [];
       const rippleGeo = new THREE.RingGeometry(0.06, 0.095, 14);
       for (let i = 0; i < 52; i++) {
@@ -10741,18 +11643,20 @@
         }
       }
 
-      function triggerSeasonalEvent() {
+      function triggerSeasonalEvent(customOrigin = null) {
         const s = state.season;
         const hasVisibleVisitor = !!(visitorState.active && visitorGroup.visible &&
           Math.abs(visitorGroup.position.x) <= state.worldW * 0.48 &&
           Math.abs(visitorGroup.position.z) <= state.worldD * 0.48);
-        const origin = hasVisibleVisitor
-          ? visitorGroup.position.clone()
-          : new THREE.Vector3(
-              (Math.random() - 0.5) * state.worldW * 0.45,
-              0.65,
-              (Math.random() - 0.5) * state.worldD * 0.45
-            );
+        const origin = customOrigin
+          ? customOrigin.clone()
+          : hasVisibleVisitor
+            ? visitorGroup.position.clone()
+            : new THREE.Vector3(
+                (Math.random() - 0.5) * state.worldW * 0.45,
+                0.65,
+                (Math.random() - 0.5) * state.worldD * 0.45
+              );
         if (s === 'summer') {
           // Keep the frog in the garden enjoying the rain only if the summer frog is actually present
           if (hasVisibleVisitor && visitorState.type === 'summer') {
@@ -10950,17 +11854,17 @@
         fireflies.push(f);
       }
 
-      // --- Night Shooting Star (Meteor) Hidden Event (Sculpted Celestial Starburst Comet, 3% Probability) ---
-      const METEOR_SPAWN_CHANCE = 0.03; // 3% probability per night-sky check
+      // --- Night Shooting Star (Meteor) Hidden Event (Luminous Bloom Comet + Persistent Fallen Stardust, 1.41% Probability) ---
+      const METEOR_SPAWN_CHANCE = 0.0141; // 1.41% probability per night-sky check
       const meteorGroup = new THREE.Group();
       meteorGroup.visible = false;
 
-      // Sculpted 3D Multi-Axis Faceted Starburst Head
+      // Sculpted 3D Multi-Axis Faceted Starburst Head (Additive luminous bloom)
       const meteorHead = new THREE.Group();
-      const meteorCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
-      const meteorHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff2b2, transparent: true, opacity: 0.96 });
-      const meteorAccentMat = new THREE.MeshBasicMaterial({ color: 0xb8eeff, transparent: true, opacity: 0.88 });
-      const meteorGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe494, transparent: true, opacity: 0.42 });
+      const meteorCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false });
+      const meteorHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff6cc, transparent: true, opacity: 1.0, blending: THREE.AdditiveBlending, depthWrite: false });
+      const meteorAccentMat = new THREE.MeshBasicMaterial({ color: 0xc2f2ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+      const meteorGlowMat = new THREE.MeshBasicMaterial({ color: 0xffe89e, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false });
 
       const coreJewel = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), meteorCoreMat);
       meteorHead.add(coreJewel);
@@ -10978,40 +11882,77 @@
       const meteorGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.34, 1), meteorGlowMat);
       meteorHead.add(meteorGlow);
       // Delicate spinning golden orbital ring around the star
-      const meteorHaloRingMat = new THREE.MeshBasicMaterial({ color: 0xffe9a6, transparent: true, opacity: 0.72 });
-      const meteorHaloRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.02, 5, 12), meteorHaloRingMat);
+      const meteorHaloRingMat = new THREE.MeshBasicMaterial({ color: 0xffefa8, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false });
+      const meteorHaloRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.024, 5, 14), meteorHaloRingMat);
       meteorHaloRing.rotation.x = Math.PI * 0.35;
       meteorHead.add(meteorHaloRing);
       meteorGroup.add(meteorHead);
 
+      // Intense Multi-Layer Celestial Bloom Sprites (core flash + wide ethereal halo + luminous tail bloom)
+      const meteorCoreBloomMat = new THREE.SpriteMaterial({
+        map: softOrbTex, color: 0xfffdf0, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const meteorCoreBloom = new THREE.Sprite(meteorCoreBloomMat);
+      meteorCoreBloom.scale.set(3.2, 3.2, 1);
+      meteorGroup.add(meteorCoreBloom);
+
+      const meteorOuterBloomMat = new THREE.SpriteMaterial({
+        map: softHaloTex, color: 0xffe39a, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const meteorOuterBloom = new THREE.Sprite(meteorOuterBloomMat);
+      meteorOuterBloom.scale.set(6.4, 6.4, 1);
+      meteorGroup.add(meteorOuterBloom);
+
+      const meteorTailBloomMat = new THREE.SpriteMaterial({
+        map: softOrbTex, color: 0x9ae8ff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const meteorTailBloom = new THREE.Sprite(meteorTailBloomMat);
+      meteorTailBloom.position.set(0, 0, -1.45);
+      meteorTailBloom.scale.set(3.6, 3.6, 1);
+      meteorGroup.add(meteorTailBloom);
+
+      // Soft sweeping starlight bloom reflection sliding across the sand floor underneath the passing meteor
+      const meteorGroundGlowMat = new THREE.MeshBasicMaterial({
+        map: softOrbTex, color: 0xffe8b0, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      });
+      const meteorGroundGlow = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), meteorGroundGlowMat);
+      meteorGroundGlow.rotation.x = -Math.PI / 2;
+      meteorGroundGlow.position.y = 0.05;
+      meteorGroundGlow.visible = false;
+      scene.add(meteorGroundGlow);
+
       // Multi-Layered Prismatic Aurora Comet Tail (white-gold core -> cyan stream -> violet outer veil + twin wings)
-      const meteorInnerTailGeo = new THREE.ConeGeometry(0.085, 3.5, 6);
+      const meteorInnerTailGeo = new THREE.ConeGeometry(0.11, 4.2, 6);
       meteorInnerTailGeo.rotateX(Math.PI / 2);
-      meteorInnerTailGeo.translate(0, 0, -1.75);
-      const meteorInnerTailMat = new THREE.MeshBasicMaterial({ color: 0xfff9d8, transparent: true, opacity: 0.88 });
+      meteorInnerTailGeo.translate(0, 0, -2.1);
+      const meteorInnerTailMat = new THREE.MeshBasicMaterial({ color: 0xfffce4, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
       const meteorInnerTail = new THREE.Mesh(meteorInnerTailGeo, meteorInnerTailMat);
       meteorGroup.add(meteorInnerTail);
 
-      const meteorTailGeo = new THREE.ConeGeometry(0.165, 4.7, 7);
+      const meteorTailGeo = new THREE.ConeGeometry(0.22, 5.6, 7);
       meteorTailGeo.rotateX(Math.PI / 2);
-      meteorTailGeo.translate(0, 0, -2.35);
-      const meteorTailMat = new THREE.MeshBasicMaterial({ color: 0x8ee2ff, transparent: true, opacity: 0.58 });
+      meteorTailGeo.translate(0, 0, -2.8);
+      const meteorTailMat = new THREE.MeshBasicMaterial({ color: 0x8ee8ff, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false });
       const meteorTail = new THREE.Mesh(meteorTailGeo, meteorTailMat);
       meteorGroup.add(meteorTail);
 
-      const meteorOuterTailGeo = new THREE.ConeGeometry(0.28, 5.8, 7);
+      const meteorOuterTailGeo = new THREE.ConeGeometry(0.38, 6.8, 7);
       meteorOuterTailGeo.rotateX(Math.PI / 2);
-      meteorOuterTailGeo.translate(0, 0, -2.9);
-      const meteorOuterTailMat = new THREE.MeshBasicMaterial({ color: 0xc694ff, transparent: true, opacity: 0.26 });
+      meteorOuterTailGeo.translate(0, 0, -3.4);
+      const meteorOuterTailMat = new THREE.MeshBasicMaterial({ color: 0xd0a0ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false });
       const meteorOuterTail = new THREE.Mesh(meteorOuterTailGeo, meteorOuterTailMat);
       meteorGroup.add(meteorOuterTail);
 
       // Twin sweeping feathered ribbon streams flanking the main tail
-      const wingTailGeo = new THREE.ConeGeometry(0.062, 3.6, 5);
+      const wingTailGeo = new THREE.ConeGeometry(0.08, 4.2, 5);
       wingTailGeo.rotateX(Math.PI / 2);
-      wingTailGeo.translate(0, 0, -1.8);
-      const meteorWingGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe38f, transparent: true, opacity: 0.52 });
-      const meteorWingCyanMat = new THREE.MeshBasicMaterial({ color: 0x9cf0ff, transparent: true, opacity: 0.48 });
+      wingTailGeo.translate(0, 0, -2.1);
+      const meteorWingGoldMat = new THREE.MeshBasicMaterial({ color: 0xffe89a, transparent: true, opacity: 0.68, blending: THREE.AdditiveBlending, depthWrite: false });
+      const meteorWingCyanMat = new THREE.MeshBasicMaterial({ color: 0xa4f4ff, transparent: true, opacity: 0.64, blending: THREE.AdditiveBlending, depthWrite: false });
       const wingL = new THREE.Mesh(wingTailGeo, meteorWingGoldMat);
       wingL.position.set(-0.14, 0.04, -0.18);
       wingL.rotation.y = 0.085;
@@ -11042,6 +11983,69 @@
         sp.userData = { life: 0, maxLife: 1, vx: 0, vy: 0, vz: 0 };
         scene.add(sp);
         meteorSparkles.push(sp);
+      }
+
+      // Pre-allocated Persistent Fallen Stardust Pool (falls from passing meteor and rests twinkling on the garden floor!)
+      const fallenStardust = [];
+      const _stardustCrystalGeo = new THREE.OctahedronGeometry(0.048, 0);
+      (_stardustCrystalGeo.userData = _stardustCrystalGeo.userData || {}).shared = true;
+      const stardustPalette = [0xfff4b8, 0x9ef0ff, 0xf2c8ff, 0xffffff, 0xffe184];
+      for (let i = 0; i < 56; i++) {
+        const colHex = stardustPalette[i % stardustPalette.length];
+        const grp = new THREE.Group();
+        const cMat = new THREE.MeshBasicMaterial({
+          color: colHex, transparent: true, opacity: 0.92,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        const crystal = new THREE.Mesh(_stardustCrystalGeo, cMat);
+        const haloMat = new THREE.SpriteMaterial({
+          map: softOrbTex, color: colHex, transparent: true, opacity: 0.55,
+          blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        const halo = new THREE.Sprite(haloMat);
+        halo.scale.set(0.32, 0.32, 1);
+        grp.add(crystal, halo);
+        grp.visible = false;
+        grp.userData = {
+          mode: 'idle', // 'fall' | 'rest'
+          vx: 0, vy: 0, vz: 0,
+          twinklePhase: Math.random() * Math.PI * 2,
+          twinkleSpeed: 2.2 + Math.random() * 2.8,
+          baseScale: 0.72 + Math.random() * 0.68,
+          crystal, halo, cMat, haloMat
+        };
+        scene.add(grp);
+        fallenStardust.push(grp);
+      }
+      let _stardustCursor = 0;
+      function emitFallenStardust(pos, count = 2) {
+        const hw = Math.max(4.0, state.worldW * 0.45);
+        const hd = Math.max(3.5, state.worldD * 0.44);
+        for (let k = 0; k < count; k++) {
+          const sd = fallenStardust[_stardustCursor];
+          _stardustCursor = (_stardustCursor + 1) % fallenStardust.length;
+          const ud = sd.userData;
+          // Target landing spot softly scattered beneath the meteor's streak inside the garden
+          const landX = Math.max(-hw, Math.min(hw, pos.x + (Math.random() - 0.5) * 4.2));
+          const landZ = Math.max(-hd, Math.min(hd, pos.z + (Math.random() - 0.5) * 3.8));
+          const startY = Math.max(1.2, pos.y + (Math.random() - 0.5) * 0.5);
+          const fallTime = 1.05 + Math.random() * 0.85;
+          sd.position.set(
+            pos.x + (Math.random() - 0.5) * 0.45,
+            startY,
+            pos.z + (Math.random() - 0.5) * 0.45
+          );
+          ud.vx = (landX - sd.position.x) / fallTime;
+          ud.vz = (landZ - sd.position.z) / fallTime;
+          ud.vy = -startY / fallTime;
+          ud.mode = 'fall';
+          ud.twinklePhase = Math.random() * Math.PI * 2;
+          ud.baseScale = 0.72 + Math.random() * 0.68;
+          sd.scale.setScalar(ud.baseScale);
+          ud.cMat.opacity = 0.95;
+          ud.haloMat.opacity = 0.65;
+          sd.visible = true;
+        }
       }
 
       const meteorState = {
@@ -12016,6 +13020,7 @@
         if (!nightNow && meteorState.active) {
           meteorState.active = false;
           meteorGroup.visible = false;
+          meteorGroundGlow.visible = false;
           meteorState.catchWindow = 0;
         }
         if (meteorState.active) {
@@ -12023,6 +13028,7 @@
           if (meteorState.progress >= 1) {
             meteorState.active = false;
             meteorGroup.visible = false;
+            meteorGroundGlow.visible = false;
             meteorState.catchWindow = 2.6;
             meteorState.cooldown = 12.0;
             meteorState.checkAccum = 0;
@@ -12038,29 +13044,44 @@
             companionStar1.rotation.y += mDt * 6.0;
             companionStar2.rotation.y -= mDt * 5.0;
             const fade = p < 0.14 ? (p / 0.14) : p > 0.78 ? Math.max(0, (1 - p) / 0.22) : 1;
+            const bloomPulse = 0.90 + 0.16 * Math.sin(nowMs * 0.022);
             meteorCoreMat.opacity = fade;
-            meteorHeadMat.opacity = fade * 0.96;
-            meteorAccentMat.opacity = fade * 0.88;
-            meteorGlowMat.opacity = fade * 0.44;
-            meteorHaloRingMat.opacity = fade * 0.74;
-            meteorInnerTailMat.opacity = fade * 0.88;
-            meteorTailMat.opacity = fade * 0.60;
-            meteorOuterTailMat.opacity = fade * 0.28;
-            meteorWingGoldMat.opacity = fade * 0.54;
-            meteorWingCyanMat.opacity = fade * 0.50;
+            meteorHeadMat.opacity = fade;
+            meteorAccentMat.opacity = fade * 0.95;
+            meteorGlowMat.opacity = fade * 0.72;
+            meteorHaloRingMat.opacity = fade * 0.88;
+            meteorInnerTailMat.opacity = fade * 0.96;
+            meteorTailMat.opacity = fade * 0.74;
+            meteorOuterTailMat.opacity = fade * 0.44;
+            meteorWingGoldMat.opacity = fade * 0.68;
+            meteorWingCyanMat.opacity = fade * 0.64;
+
+            // Radiant multi-layer celestial bloom + sweeping ground starlight glow
+            meteorCoreBloomMat.opacity = fade * 0.98;
+            meteorCoreBloom.scale.setScalar(3.1 * bloomPulse);
+            meteorOuterBloomMat.opacity = fade * 0.66;
+            meteorOuterBloom.scale.setScalar(6.4 * bloomPulse);
+            meteorTailBloomMat.opacity = fade * 0.56;
+            meteorGroundGlow.visible = true;
+            meteorGroundGlow.position.set(meteorGroup.position.x, 0.06, meteorGroup.position.z);
+            meteorGroundGlowMat.opacity = fade * 0.34 * bloomPulse;
+
             meteorState.sparkleAccum += mDt;
-            if (meteorState.sparkleAccum >= 0.055) {
+            if (meteorState.sparkleAccum >= 0.042) {
               meteorState.sparkleAccum = 0;
               emitMeteorSparkle(
                 meteorGroup.position,
-                (Math.random() - 0.5) * 0.55,
-                -0.16 - Math.random() * 0.38,
-                (Math.random() - 0.5) * 0.55,
-                0.78
+                (Math.random() - 0.5) * 0.65,
+                -0.18 - Math.random() * 0.42,
+                (Math.random() - 0.5) * 0.65,
+                0.88
               );
+              // Drop persistent stardust onto the garden floor as the meteor streaks overhead!
+              emitFallenStardust(meteorGroup.position, Math.random() < 0.55 ? 2 : 1);
             }
           }
         } else if (nightNow) {
+          meteorGroundGlow.visible = false;
           if (meteorState.cooldown > 0) {
             meteorState.cooldown -= mDt;
           } else {
@@ -12074,8 +13095,41 @@
           }
         } else {
           meteorGroup.visible = false;
+          meteorGroundGlow.visible = false;
           meteorState.checkAccum = 0;
           if (meteorState.cooldown > 4) meteorState.cooldown = 0;
+        }
+        // Animate persistent fallen stardust: drifts down from meteor and stays twinkling on the sand floor!
+        for (let di = 0; di < fallenStardust.length; di++) {
+          const sd = fallenStardust[di];
+          if (!sd.visible) continue;
+          const ud = sd.userData;
+          ud.twinklePhase += mDt * ud.twinkleSpeed;
+          if (ud.mode === 'fall') {
+            sd.position.x += (ud.vx + Math.sin(ud.twinklePhase * 1.4) * 0.14) * mDt;
+            sd.position.y += ud.vy * mDt;
+            sd.position.z += (ud.vz + Math.cos(ud.twinklePhase * 1.2) * 0.14) * mDt;
+            ud.crystal.rotation.y += mDt * 4.5;
+            ud.crystal.rotation.x += mDt * 3.0;
+            const floorY = getSandHeightAt(sd.position.x, sd.position.z) + 0.032;
+            if (sd.position.y <= floorY) {
+              sd.position.y = floorY;
+              ud.mode = 'rest';
+              ud.vx = 0; ud.vy = 0; ud.vz = 0;
+            }
+          } else {
+            // Resting on the garden floor: follows sand height & twinkles softly!
+            const floorY = getSandHeightAt(sd.position.x, sd.position.z) + 0.028;
+            sd.position.y += (floorY - sd.position.y) * Math.min(1, mDt * 6);
+            ud.crystal.rotation.y += mDt * 0.9;
+            const tw = 0.55 + 0.45 * Math.sin(ud.twinklePhase);
+            const dayDim = nightNow ? 1.0 : 0.42;
+            ud.cMat.opacity = (0.58 + 0.42 * tw) * dayDim;
+            ud.haloMat.opacity = (0.28 + 0.44 * tw) * dayDim;
+            const hSc = 0.24 + 0.18 * tw;
+            ud.halo.scale.set(hSc, hSc, 1);
+            sd.scale.setScalar(ud.baseScale * (0.82 + 0.26 * tw));
+          }
         }
         for (let si = 0; si < meteorSparkles.length; si++) {
           const sp = meteorSparkles[si];
@@ -12095,7 +13149,25 @@
           sp.scale.setScalar(0.35 + lf * 0.85);
         }
 
-        // Choreographed Karesansui Auto-Decorating ASMR Mode (critically-damped rotation + endless multi-tool loop)
+        // Update pre-allocated sunlit sand-grain puffs (visual ASMR)
+        for (let gi = 0; gi < sandGrainPuffs.length; gi++) {
+          const gMesh = sandGrainPuffs[gi];
+          if (!gMesh.visible) continue;
+          const ud = gMesh.userData;
+          ud.life -= mDt;
+          if (ud.life <= 0) { gMesh.visible = false; continue; }
+          gMesh.position.x += ud.vx * mDt;
+          gMesh.position.y += ud.vy * mDt;
+          gMesh.position.z += ud.vz * mDt;
+          ud.vy -= 3.6 * mDt;
+          if (gMesh.position.y < 0.02) gMesh.position.y = 0.02;
+          gMesh.rotation.x += mDt * 7.5;
+          gMesh.rotation.y += mDt * 5.2;
+          const lf = ud.life / Math.max(0.01, ud.maxLife);
+          gMesh.scale.setScalar(ud.baseScale * (0.35 + lf * 0.65));
+        }
+
+        // Choreographed Karesansui Auto-Decorating ASMR Mode (human pacing + binaural sweeps + touch-triggered events)
         if (state.autoAsmr && !state.isDrawing && state.autoAnim) {
           const anim = state.autoAnim;
           const clampDt = Math.min(dt, 0.045);
@@ -12109,13 +13181,9 @@
             anim.hasPos = false;
           }
 
-          // Occasionally trigger the current season's event automatically while admiring / raking in Auto ASMR mode
-          if (!state.eventActive) {
-            state.autoEventCooldown = (state.autoEventCooldown ?? (16 + Math.random() * 12)) - clampDt;
-            if (state.autoEventCooldown <= 0) {
-              triggerSeasonalEvent();
-              state.autoEventCooldown = 28 + Math.random() * 20;
-            }
+          // Cooldown ticks down, but seasonal events ONLY trigger when the moving rake physically brushes a visitor or object!
+          if (!state.eventActive && (state.autoEventCooldown || 0) > 0) {
+            state.autoEventCooldown = Math.max(0, state.autoEventCooldown - clampDt);
           }
 
           if (anim.phase === 'admire') {
@@ -12218,24 +13286,43 @@
                 anim.dist = 0;
                 anim.currX = anim.toX;
                 anim.currZ = anim.toZ;
+                anim.strokeTempo = 0.84 + Math.random() * 0.34;
+                anim.pacePhase = Math.random() * Math.PI * 2;
+                anim.microPause = 0.08 + Math.random() * 0.14;
                 state.lastSimPt = worldToSim(anim.toX, anim.toZ);
+                // Soft tactile wood-into-sand touch-down grain sound
+                const tdPan = Math.max(-0.94, Math.min(0.94, Math.tanh((anim.toX / Math.max(4, state.worldW * 0.5)) * 1.4)));
+                audio.triggerGrain(tdPan, state.tool === 'smooth_wide' ? 'smooth' : state.tool, 0.72, 4.2, state.wetness || 0, state.snowCover || 0);
               }
             } else if (anim.phase === 'rake') {
               const curSample = _sampleStrokeAt(stroke, anim.dist, _tmpStrokeSample);
+              // Natural human micro-pause on touch-down before pulling the rake smoothly
+              let pauseMult = 1.0;
+              if ((anim.microPause || 0) > 0) {
+                anim.microPause = Math.max(0, anim.microPause - clampDt);
+                pauseMult = 0.25;
+              }
               // Gentle ease-in/ease-out at stroke ends + natural slowdown around tight turns
-              const rampLen = Math.min(0.90, stroke.totalLen * 0.22);
+              const rampLen = Math.min(0.95, stroke.totalLen * 0.22);
               let edgeMult = 1.0;
               if (rampLen > 0.05) {
                 const startF = Math.min(1, anim.dist / rampLen);
                 const endF = Math.min(1, Math.max(0, (stroke.totalLen - anim.dist) / rampLen));
                 const edge = Math.min(startF, endF);
-                edgeMult = 0.45 + 0.55 * (edge * edge * (3 - 2 * edge));
+                edgeMult = 0.42 + 0.58 * (edge * edge * (3 - 2 * edge));
               }
-              const turnMult = Math.max(0.54, 1.0 - curSample.curv * 0.56);
-              // Subtle human-breath pacing makes the sand ASMR rhythm gently swell and settle
-              const breathCadence = 0.90 + 0.14 * Math.sin((nowMs * 0.001) * 0.85);
+              const turnMult = Math.max(0.50, 1.0 - curSample.curv * 0.62);
+              // Multi-harmonic human hand cadence (never robotic/constant speed!)
+              const tSec = nowMs * 0.001;
+              const pPh = anim.pacePhase || 0;
+              const humanCadence = (anim.strokeTempo || 1.0) * (
+                0.92
+                + 0.17 * Math.sin(tSec * 0.74 + pPh)
+                + 0.10 * Math.sin(tSec * 1.88 + pPh * 1.7)
+                + 0.05 * Math.cos(tSec * 3.12 + anim.dist * 0.45)
+              );
 
-              anim.dist += (stroke.speed || 1.72) * edgeMult * turnMult * breathCadence * clampDt;
+              anim.dist += (stroke.speed || 1.72) * pauseMult * edgeMult * turnMult * humanCadence * clampDt;
               const finishedStroke = anim.dist >= stroke.totalLen;
               const sampleD = finishedStroke ? stroke.totalLen : anim.dist;
 
@@ -12265,6 +13352,54 @@
                 const xNorm = Math.max(0, Math.min(1, (pt.x + state.worldW / 2) / state.worldW));
                 simulateStroke(state.lastSimPt, nextSim, xNorm, prevYaw, currYaw);
                 state.lastSimPt = nextSim;
+
+                // Visual ASMR: sunlit micro sand-grains hopping off moving tines
+                _sandGrainEmitAccum += clampDt;
+                if (_sandGrainEmitAccum >= 0.055 && !stroke.isErase) {
+                  _sandGrainEmitAccum = 0;
+                  emitSandGrainPuff(pt.x, pt.z, Math.cos(currYaw), -Math.sin(currYaw), state.tool === 'stylus' ? 1 : 2);
+                }
+
+                // Touch-triggered events in Auto-ASMR: brushing past the seasonal visitor or placed garden objects!
+                const nowTouch = performance.now();
+                if (visitorState.active && visitorGroup.visible && !state.eventActive && (state.autoEventCooldown || 0) <= 0) {
+                  const vDist = Math.hypot(visitorGroup.position.x - pt.x, visitorGroup.position.z - pt.z);
+                  if (vDist < 1.95) {
+                    triggerSeasonalEvent(visitorGroup.position);
+                    state.autoEventCooldown = 22 + Math.random() * 14;
+                  }
+                }
+                if (state.items.length > 0 && (nowTouch - (anim.lastBrushMs || 0)) > 620) {
+                  for (let bi = 0; bi < state.items.length; bi++) {
+                    const bIt = state.items[bi];
+                    const bSd = itemSignedDistance(pt.x, pt.z, bIt).dist;
+                    if (bSd < 0.72) {
+                      if (anim.lastBrushItemId !== bIt.id || (nowTouch - (anim.lastBrushMs || 0)) > 2600) {
+                        anim.lastBrushItemId = bIt.id;
+                        anim.lastBrushMs = nowTouch;
+                        const bPan = Math.max(-0.94, Math.min(0.94, Math.tanh((bIt.x / Math.max(4, state.worldW * 0.5)) * 1.4)));
+                        if (bIt.type === 'pine' || bIt.type === 'maple' || bIt.type === 'rare_sakura' || bIt.type === 'rare_golden_maple' || bIt.type === 'rare_xmas_tree') {
+                          audio.playPetalRustle(xNorm, 0.74, 4, true);
+                          emitLightRipple(bIt.x, bIt.z, 0xffe6f0, 1.35, 2.0);
+                        } else if (bIt.type === 'tsukubai' || bIt.type === 'bridge') {
+                          audio.playBambooClack(bPan, 0.44);
+                          emitLightRipple(bIt.x, bIt.z, 0xbfeaff, 1.45, 2.2);
+                        } else {
+                          audio.playToolBump(bIt.type, 0.48, xNorm);
+                          emitLightRipple(bIt.x, bIt.z, 0xf8ecd6, 1.20, 1.8);
+                        }
+                        // Organic micro-slowdown as the rake gently glides past the object
+                        anim.microPause = Math.max(anim.microPause || 0, 0.14);
+                        // Trigger seasonal event directly from the brushed object when ready!
+                        if (!state.eventActive && (state.autoEventCooldown || 0) <= 0) {
+                          triggerSeasonalEvent(_tmpVec3.set(bIt.x, 0.55, bIt.z));
+                          state.autoEventCooldown = 24 + Math.random() * 14;
+                        }
+                      }
+                      break;
+                    }
+                  }
+                }
               }
 
               if (finishedStroke) {
@@ -13531,6 +14666,9 @@
         }
         if (typeof wetSandMesh !== 'undefined' && wetSandMesh) wetSandMesh.visible = false;
         state.hasWetSand = false;
+        if (typeof fallenStardust !== 'undefined') {
+          for (let _di = 0; _di < fallenStardust.length; _di++) fallenStardust[_di].visible = false;
+        }
         clearAllItems();
         syncSandMesh(null);
         requestShadowUpdate();
@@ -14313,22 +15451,29 @@
           }
         });
 
-        // STAGE 5: Calligraphic Fine-Stylus Finishing Touches (세필 마무리 여백 물결 — 기존 선원 보호)
-        const ribbonZOffsets = [-limZ * 0.66, limZ * 0.66];
-        ribbonZOffsets.forEach((zBase, rIdx) => {
+        // STAGE 5: Binaural L<->R Intentional Stereo-Sweep Finishing Touches (좌우 바이노럴 변칙 궤적)
+        const stereoSweeps = [
+          // Sweep A: Wide far-left to far-right diagonal S-wave (vivid left-ear -> right-ear sweep)
+          { dir: 1, zStart: -limZ * 0.68, zEnd: -limZ * 0.24, amp: 0.72, spd: 1.52 },
+          // Sweep B: Far-right to far-left answering sweep across the lower half (right-ear -> left-ear)
+          { dir: -1, zStart: limZ * 0.68, zEnd: limZ * 0.20, amp: 0.68, spd: 1.44 },
+          // Sweep C: Asymmetric figure-8 binaural crossover sweeping ear-to-ear
+          { dir: flipDir ? -1 : 1, zStart: -limZ * 0.44, zEnd: limZ * 0.44, amp: 0.82, spd: 1.62 }
+        ];
+        stereoSweeps.forEach((sw, rIdx) => {
           const pts = [];
-          const l2r = rIdx % 2 === 0;
-          for (let s = 0; s <= 52; s++) {
-            const t = s / 52;
-            const wx = (l2r ? -1 : 1) * (limX * 0.84) * (1 - 2 * t);
-            const wz = zBase + Math.sin(wx * 0.34 + phaseShift + rIdx * 1.6) * 0.58;
-            pts.push({ x: wx, z: wz });
+          for (let s = 0; s <= 56; s++) {
+            const t = s / 56;
+            const wx = sw.dir * (limX * 0.92) * (2 * t - 1);
+            const wz = sw.zStart + (sw.zEnd - sw.zStart) * t + Math.sin(t * Math.PI * 2.5 + phaseShift + rIdx * 1.4) * sw.amp;
+            pts.push({ x: wx, z: Math.max(-limZ * 0.86, Math.min(limZ * 0.86, wz)) });
           }
           finalizeStroke(pts, {
-            tool: 'stylus',
-            speed: 1.56,
+            tool: rIdx === 2 ? 'rake' : 'stylus',
+            tines: rIdx === 2 ? 3 : 1,
+            speed: sw.spd,
             chimeAtStart: rIdx === 0,
-            deflectMargin: 0.48,
+            deflectMargin: 0.46,
             smoothPasses: 6
           });
         });
@@ -14354,18 +15499,37 @@
         return { strokes, styleName };
       }
 
+      function isSandAlreadyFlat() {
+        const hm = state.heightMap;
+        if (!hm) return true;
+        const w = state.simW, h = state.simH;
+        const invW = state.worldW / Math.max(1, w - 1);
+        const invH = state.worldD / Math.max(1, h - 1);
+        const halfW = state.worldW * 0.5, halfD = state.worldD * 0.5;
+        const hasItems = state.items.length > 0;
+        let openSamples = 0, groovedSamples = 0;
+        for (let y = 4; y < h - 4; y += 6) {
+          const wz = y * invH - halfD;
+          const row = y * w;
+          for (let x = 4; x < w - 4; x += 6) {
+            const wx = x * invW - halfW;
+            // Ignore the natural displacement lip immediately around placed objects
+            if (hasItems && isInsideAnyItemWorld(wx, wz, 0.58)) continue;
+            openSamples++;
+            if (Math.abs(hm[row + x]) > 0.12) groovedSamples++;
+          }
+        }
+        return openSamples === 0 || (groovedSamples / openSamples) < 0.015;
+      }
+
       function startAutoAsmr() {
         saveUndo();
-        // Keep the user's current garden state intact! Only gently erase if sand already has deep grooves.
-        let hasGrooves = false;
-        const hm = state.heightMap;
-        for (let i = 0; i < hm.length; i += 23) {
-          if (Math.abs(hm[i]) > 0.18) { hasGrooves = true; break; }
-        }
+        // Skip flattening completely if open sand is already flat -> start right at the decorating stage!
+        const needsErase = !isSandAlreadyFlat();
 
-        const cycle = buildChoreographedGardenStrokes(hasGrooves);
+        const cycle = buildChoreographedGardenStrokes(needsErase);
         state.autoAsmr = true;
-        state.autoEventCooldown = 14 + Math.random() * 12;
+        state.autoEventCooldown = 6 + Math.random() * 6;
         state.autoStrokes = cycle.strokes;
         state.autoAnim = {
           strokeIdx: 0,
@@ -14825,6 +15989,14 @@
           clearInterval(audio.chimeInterval);
           audio.chimeInterval = null;
         }
+        try {
+          if (typeof revokeAlbumThumbUrls === 'function') revokeAlbumThumbUrls();
+          if (typeof closeAlbumLightbox === 'function') closeAlbumLightbox();
+          if (typeof _activeCoverUrl === 'string' && _activeCoverUrl) {
+            URL.revokeObjectURL(_activeCoverUrl);
+            _activeCoverUrl = null;
+          }
+        } catch (_) {}
       });
       glCanvas.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
@@ -14939,6 +16111,23 @@
         setText('shareSheetTitle', t.shareSheetTitle);
         setText('lblCopyShareLink', t.copyLinkBtn);
         setText('lblPolaroidSave', t.polaroidSaveBtn);
+        setText('lblPolaroidArchive', t.albumArchiveBtn);
+        setText('lblAboutAlbum', t.albumLabel);
+        setText('lblShareAlbum', t.albumLabel);
+        setText('lblShareAlbumHint', t.albumDragHint);
+        setText('zenAlbumEmptyHint', t.albumEmptyHint);
+        setText('lblAlbumPrev', t.albumPrev);
+        setText('lblAlbumNext', t.albumNext);
+        setText('lblAlbumPhotoSave', t.albumPhotoSave);
+        setText('lblAlbumPhotoDelete', t.albumPhotoDelete);
+        setAria('aboutAlbum3dBtn', t.albumLabel);
+        setAria('shareAlbum3dBtn', t.albumLabel);
+        setAria('btnCloseZenAlbum', t.closeAria);
+        setAria('btnCloseAlbumLightbox', t.closeAria);
+        const _albModalEl = document.getElementById('zenAlbumModal');
+        if (typeof renderAlbumPage === 'function' && _albModalEl && !_albModalEl.classList.contains('hidden')) {
+          renderAlbumPage(0);
+        }
         setText('lblCropFrameHint', t.cropFrameHint);
         setText('lblPolaroidShare', t.shareGarden);
         setText('lblSheetShareInsta', t.sheetShareInsta);
@@ -16070,6 +17259,9 @@
 
       function applyPolaroidFrameTheme(frameId) {
         _activePolaroidFrame = frameId || 'classic';
+        if (typeof _archivedFrameIdsForShot !== 'undefined') {
+          _currentPolaroidArchived = _archivedFrameIdsForShot.has(_activePolaroidFrame);
+        }
         const frameEl = document.getElementById('polaroidPrintFrame');
         const artEl = document.getElementById('polaroidFrameArt');
         const hankoEl = document.getElementById('polaroidHankoSeal');
@@ -16885,26 +18077,88 @@
           }
         };
 
+        let dragStartX = 0, dragStartY = 0, dragStartTime = 0, lastDragDx = 0, isAlbumDragging = false, overAlbumDrop = false;
+        const albumTargetBtn = () => document.getElementById('shareAlbum3dBtn');
+        const checkOverAlbum = (cx, cy, dx = 0) => {
+          if (dx >= 48) return true;
+          const btn = albumTargetBtn();
+          if (!btn || !btn.getBoundingClientRect) return false;
+          const r = btn.getBoundingClientRect();
+          if (!r || r.width === 0) return false;
+          const pad = 56;
+          return cx >= r.left - pad && cx <= r.right + pad && cy >= r.top - pad && cy <= r.bottom + pad;
+        };
+
         const resetTilt = () => {
           tiltDragging = false;
-          card.style.transition = 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1)';
+          isAlbumDragging = false;
+          overAlbumDrop = false;
+          lastDragDx = 0;
+          const btn = albumTargetBtn();
+          if (btn) btn.classList.remove('is-drop-target');
+          card.style.transition = 'transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease';
           card.style.transform = 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+          card.style.opacity = '1';
           if (sheen) sheen.style.opacity = '0';
         };
 
         card.addEventListener('pointerdown', (e) => {
           if (e.target && e.target.id === 'polaroidCaptionInput') return;
           tiltDragging = true;
+          isAlbumDragging = false;
+          dragStartX = e.clientX;
+          dragStartY = e.clientY;
+          dragStartTime = performance.now();
+          lastDragDx = 0;
           applyTilt(e.clientX, e.clientY);
           try { if (card.setPointerCapture) card.setPointerCapture(e.pointerId); } catch (_) {}
         });
         card.addEventListener('pointermove', (e) => {
           if (e.target && e.target.id === 'polaroidCaptionInput' && !tiltDragging) return;
+          if (tiltDragging) {
+            const dx = e.clientX - dragStartX;
+            const dy = e.clientY - dragStartY;
+            lastDragDx = dx;
+            if (!isAlbumDragging && Math.hypot(dx, dy) > 14) {
+              isAlbumDragging = true;
+            }
+            if (isAlbumDragging) {
+              overAlbumDrop = checkOverAlbum(e.clientX, e.clientY, dx);
+              const btn = albumTargetBtn();
+              if (btn) btn.classList.toggle('is-drop-target', overAlbumDrop);
+              const dragRot = Math.max(-18, Math.min(18, dx * 0.09));
+              const dragScale = overAlbumDrop ? 0.68 : 0.92;
+              card.style.transition = 'transform 0.05s linear';
+              card.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) rotate(${dragRot.toFixed(1)}deg) scale(${dragScale})`;
+              return;
+            }
+          }
           if (e.pointerType === 'mouse' || tiltDragging) {
             applyTilt(e.clientX, e.clientY);
           }
         });
-        card.addEventListener('pointerup', resetTilt);
+        const finishDrag = (e) => {
+          const dt = Math.max(16, performance.now() - dragStartTime);
+          const vx = lastDragDx / dt;
+          const gentleRightFlick = isAlbumDragging && lastDragDx >= 30 && vx >= 0.22;
+          if (isAlbumDragging && (overAlbumDrop || gentleRightFlick) && typeof archiveCurrentPolaroid === 'function') {
+            isAlbumDragging = false;
+            tiltDragging = false;
+            overAlbumDrop = false;
+            const btn = albumTargetBtn();
+            if (btn) btn.classList.remove('is-drop-target');
+            if (_currentPolaroidArchived) {
+              archiveCurrentPolaroid({ animate: false, silent: false, fromDrag: false });
+              resetTilt();
+              return;
+            }
+            archiveCurrentPolaroid({ animate: true, silent: false, fromDrag: true });
+            setTimeout(resetTilt, 380);
+            return;
+          }
+          resetTilt();
+        };
+        card.addEventListener('pointerup', finishDrag);
         card.addEventListener('pointercancel', resetTilt);
         card.addEventListener('pointerleave', () => {
           if (!tiltDragging) resetTilt();
@@ -16924,7 +18178,11 @@
         releasePolaroidBuffers();
       }
 
+      let _currentPolaroidArchived = false;
+      const _archivedFrameIdsForShot = new Set();
       function openPolaroidStudio(mode = 'save') {
+        _currentPolaroidArchived = false;
+        _archivedFrameIdsForShot.clear();
         releasePolaroidBuffers();
         _capturedPolaroidStickers = detectPolaroidStickers();
         _capturedSquareCanvas = captureSquareGardenFrame();
@@ -16953,7 +18211,7 @@
         if (_dBar) { _dBar.href = getShareUrl(); const _sp = _dBar.querySelector('span'); if (_sp) _sp.textContent = _shortcutDisplay; }
         const _pCard = document.getElementById('polaroidPrintFrame');
         const _pSheen = document.getElementById('polaroidTiltSheen');
-        if (_pCard) { _pCard.style.transition = ''; _pCard.style.transform = ''; }
+        if (_pCard) { _pCard.style.transition = ''; _pCard.style.transform = ''; _pCard.style.opacity = '1'; }
         if (_pSheen) _pSheen.style.opacity = '0';
         if (shareSheetModal) shareSheetModal.classList.remove('hidden');
         audio.playChime(0, 0.55);
@@ -16966,6 +18224,9 @@
       }
 
       function downloadPolaroidPhoto(includeInviteCta = false) {
+        if (typeof archiveCurrentPolaroid === 'function' && !_currentPolaroidArchived) {
+          archiveCurrentPolaroid({ animate: false, silent: true });
+        }
         try {
           const cvs = renderPolaroidCanvas(includeInviteCta);
           const d = new Date();
@@ -17066,12 +18327,15 @@ ${url}`;
       }
 
       async function triggerNativePolaroidShare() {
+        if (typeof archiveCurrentPolaroid === 'function' && !_currentPolaroidArchived) {
+          archiveCurrentPolaroid({ animate: false, silent: true });
+        }
         const res = await tryNativeWebShare(true);
         if (res === 'shared' || res === 'aborted') return;
 
         // If native OS Web Share API is unavailable, copy link + save Polaroid cleanly
         try {
-          const payload = `${shareText}\n${url}`;
+          const payload = `${buildShareMessageText()}\n${getShareUrl()}`;
           if (navigator.clipboard && navigator.clipboard.writeText) {
             await navigator.clipboard.writeText(payload);
           }
@@ -17152,6 +18416,9 @@ ${url}`;
 
       if (btnSheetShareX) {
         btnSheetShareX.addEventListener('click', async () => {
+          if (typeof archiveCurrentPolaroid === 'function' && !_currentPolaroidArchived) {
+            archiveCurrentPolaroid({ animate: false, silent: true });
+          }
           const url = getShareUrl();
           const text = buildShareMessageText();
           if (isMobileShareEnv() && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -17164,6 +18431,9 @@ ${url}`;
       }
       if (btnSheetShareInsta) {
         btnSheetShareInsta.addEventListener('click', async () => {
+          if (typeof archiveCurrentPolaroid === 'function' && !_currentPolaroidArchived) {
+            archiveCurrentPolaroid({ animate: false, silent: true });
+          }
           const t = getT();
           const url = getShareUrl();
           const payload = `${buildShareMessageText()}
@@ -17183,6 +18453,700 @@ ${url}`;
           }
         });
       }
+
+      // =========================================================================
+      // ZEN 3D POLAROID ALBUM ENGINE (IndexedDB + 2-Tier WebP/JPEG Compression)
+      // =========================================================================
+      const ALBUM_DB_NAME = 'zen_garden_album_v1';
+      const ALBUM_STORE_NAME = 'photos';
+      const MAX_ALBUM_PHOTOS = 60;
+      const PHOTOS_PER_PAGE = 4;
+
+      const zenBtnRedDot = document.getElementById('zenBtnRedDot');
+      const aboutAlbum3dBtn = document.getElementById('aboutAlbum3dBtn');
+      const aboutAlbumRedDot = document.getElementById('aboutAlbumRedDot');
+      const aboutAlbumCount = document.getElementById('aboutAlbumCount');
+      const shareAlbum3dBtn = document.getElementById('shareAlbum3dBtn');
+      const shareAlbumRedDot = document.getElementById('shareAlbumRedDot');
+      const shareAlbumCount = document.getElementById('shareAlbumCount');
+      const btnPolaroidArchive = document.getElementById('btnPolaroidArchive');
+
+      const zenAlbumModal = document.getElementById('zenAlbumModal');
+      const zenAlbumCard = document.getElementById('zenAlbumCard');
+      const zenAlbumGrid = document.getElementById('zenAlbumGrid');
+      const zenAlbumStats = document.getElementById('zenAlbumStats');
+      const zenAlbumPageLabel = document.getElementById('zenAlbumPageLabel');
+      const zenAlbumEmptyHint = document.getElementById('zenAlbumEmptyHint');
+      const btnCloseZenAlbum = document.getElementById('btnCloseZenAlbum');
+      const btnAlbumPrev = document.getElementById('btnAlbumPrev');
+      const btnAlbumNext = document.getElementById('btnAlbumNext');
+
+      const zenAlbumLightbox = document.getElementById('zenAlbumLightbox');
+      const zenAlbumLightboxCard = document.getElementById('zenAlbumLightboxCard');
+      const albumLightboxImg = document.getElementById('albumLightboxImg');
+      const albumLightboxMeta = document.getElementById('albumLightboxMeta');
+      const btnCloseAlbumLightbox = document.getElementById('btnCloseAlbumLightbox');
+      const btnAlbumPhotoSave = document.getElementById('btnAlbumPhotoSave');
+      const btnAlbumPhotoDelete = document.getElementById('btnAlbumPhotoDelete');
+
+      let _albumDbPromise = null;
+      let _albumMemFallback = [];
+      let _albumRecords = []; // ordered oldest -> newest so new photos fill the newest pocket!
+      let _albumPageIdx = 0;
+      let _activeAlbumUrls = new Set();
+      let _activeLightboxUrl = null;
+      let _activeLightboxRecord = null;
+      let _activeCoverUrl = null;
+      let _activeCoverRecId = null;
+      let _supportsWebP = null;
+
+      function detectWebPSupport() {
+        if (_supportsWebP !== null) return _supportsWebP;
+        try {
+          const c = document.createElement('canvas');
+          c.width = 2; c.height = 2;
+          _supportsWebP = c.toDataURL('image/webp').startsWith('data:image/webp');
+          c.width = 0; c.height = 0;
+        } catch (_) {
+          _supportsWebP = false;
+        }
+        return _supportsWebP;
+      }
+
+      function openAlbumDb() {
+        if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+        if (_albumDbPromise) return _albumDbPromise;
+        _albumDbPromise = new Promise((resolve) => {
+          try {
+            const req = indexedDB.open(ALBUM_DB_NAME, 1);
+            req.onupgradeneeded = (ev) => {
+              const db = ev.target.result;
+              if (!db.objectStoreNames.contains(ALBUM_STORE_NAME)) {
+                db.createObjectStore(ALBUM_STORE_NAME, { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (_) {
+            resolve(null);
+          }
+        });
+        return _albumDbPromise;
+      }
+
+      async function loadAllAlbumRecords() {
+        const db = await openAlbumDb();
+        if (!db) {
+          _albumRecords = _albumMemFallback.slice().sort((a, b) => a.createdAt - b.createdAt);
+          syncAlbumBadges();
+          return _albumRecords;
+        }
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(ALBUM_STORE_NAME, 'readonly');
+            const store = tx.objectStore(ALBUM_STORE_NAME);
+            const req = store.getAll();
+            req.onsuccess = () => {
+              const rows = Array.isArray(req.result) ? req.result : [];
+              rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+              _albumRecords = rows;
+              syncAlbumBadges();
+              resolve(_albumRecords);
+            };
+            req.onerror = () => resolve(_albumRecords);
+          } catch (_) {
+            resolve(_albumRecords);
+          }
+        });
+      }
+
+      async function putAlbumRecord(rec, skipReload = false) {
+        const db = await openAlbumDb();
+        if (!db) {
+          const idx = _albumMemFallback.findIndex(r => r.id === rec.id);
+          if (idx >= 0) _albumMemFallback[idx] = rec;
+          else _albumMemFallback.push(rec);
+          while (_albumMemFallback.length > MAX_ALBUM_PHOTOS) _albumMemFallback.shift();
+          _albumRecords = _albumMemFallback.slice().sort((a, b) => a.createdAt - b.createdAt);
+          if (!skipReload) syncAlbumBadges();
+          return;
+        }
+        await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(ALBUM_STORE_NAME, 'readwrite');
+            tx.objectStore(ALBUM_STORE_NAME).put(rec);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (_) { resolve(); }
+        });
+        if (!skipReload) {
+          await loadAllAlbumRecords();
+          // Enforce storage cap (evict oldest beyond MAX_ALBUM_PHOTOS)
+          if (_albumRecords.length > MAX_ALBUM_PHOTOS) {
+            const excess = _albumRecords.slice(0, _albumRecords.length - MAX_ALBUM_PHOTOS);
+            await Promise.all(excess.map(r => deleteAlbumRecordById(r.id, true)));
+            await loadAllAlbumRecords();
+          }
+        }
+      }
+
+      async function deleteAlbumRecordById(id, silent = false) {
+        const db = await openAlbumDb();
+        if (!db) {
+          _albumMemFallback = _albumMemFallback.filter(r => r.id !== id);
+          _albumRecords = _albumMemFallback.slice();
+          if (!silent) syncAlbumBadges();
+          return;
+        }
+        await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(ALBUM_STORE_NAME, 'readwrite');
+            tx.objectStore(ALBUM_STORE_NAME).delete(id);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (_) { resolve(); }
+        });
+        if (!silent) await loadAllAlbumRecords();
+      }
+
+      const ALBUM_COVER_STORAGE_KEY = 'zen_album_cover_v1';
+      const SPECIAL_POLAROID_FRAMES = new Set([
+        'washi_kintsugi', 'bamboo_celadon', 'kare_sand',
+        'imperial_gold', 'celestial_najeon', 'starry_night'
+      ]);
+      const ALBUM_COVER_TIERS = [0, 3, 4, 5];
+      let _selectedAlbumCoverTier = 0;
+      try {
+        const savedTier = Number(localStorage.getItem(ALBUM_COVER_STORAGE_KEY));
+        if (ALBUM_COVER_TIERS.includes(savedTier)) _selectedAlbumCoverTier = savedTier;
+      } catch (_) {}
+
+      function getCollectedSpecialFrameTypes(records = _albumRecords) {
+        const types = new Set();
+        for (let i = 0; i < records.length; i++) {
+          const r = records[i];
+          if (r && r.frameId && SPECIAL_POLAROID_FRAMES.has(r.frameId)) {
+            types.add(r.frameId);
+          }
+        }
+        return types;
+      }
+
+      function getUnlockedMaxAlbumTier(records = _albumRecords) {
+        const uniqueCount = getCollectedSpecialFrameTypes(records).size;
+        if (uniqueCount >= 5) return 5;
+        if (uniqueCount >= 4) return 4;
+        if (uniqueCount >= 3) return 3;
+        return 0;
+      }
+
+      function getEffectiveAlbumCoverTier(records = _albumRecords) {
+        const maxUnlocked = getUnlockedMaxAlbumTier(records);
+        if (_selectedAlbumCoverTier <= maxUnlocked && ALBUM_COVER_TIERS.includes(_selectedAlbumCoverTier)) {
+          return _selectedAlbumCoverTier;
+        }
+        return maxUnlocked;
+      }
+
+      function setSelectedAlbumCoverTier(tier) {
+        if (!ALBUM_COVER_TIERS.includes(tier)) return;
+        _selectedAlbumCoverTier = tier;
+        try { localStorage.setItem(ALBUM_COVER_STORAGE_KEY, String(tier)); } catch (_) {}
+        syncAlbumBadges();
+      }
+
+      function renderAlbumCoverPicker() {
+        const progressEl = document.getElementById('zenAlbumSpecialProgress');
+        const pickerEl = document.getElementById('zenAlbumCoverPicker');
+        if (!progressEl && !pickerEl) return;
+        const t = getT();
+        const uniqueCount = getCollectedSpecialFrameTypes(_albumRecords).size;
+        const maxUnlocked = getUnlockedMaxAlbumTier(_albumRecords);
+        const activeTier = getEffectiveAlbumCoverTier(_albumRecords);
+        const unit = t.albumTypeUnit || '';
+        const prefix = t.albumSpecialProgressPrefix || '특별 수집';
+        if (progressEl) {
+          progressEl.textContent = `${prefix} ${uniqueCount}/${SPECIAL_POLAROID_FRAMES.size}${unit}`;
+        }
+        if (!pickerEl) return;
+        pickerEl.innerHTML = '';
+        const names = (t && t.albumCoverNames) || { '0': '기본', '3': '칠기 금박', '4': '나전칠기', '5': '밤하늘' };
+        ALBUM_COVER_TIERS.forEach((tier) => {
+          const unlocked = tier <= maxUnlocked;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'album-cover-opt' + (activeTier === tier ? ' is-active' : '') + (!unlocked ? ' is-locked' : '');
+          const sw = document.createElement('span');
+          sw.className = 'album-cover-swatch';
+          sw.setAttribute('data-tier', String(tier));
+          btn.appendChild(sw);
+          const lbl = document.createElement('span');
+          lbl.textContent = unlocked ? (names[String(tier)] || String(tier)) : `${tier}${unit || '★'}`;
+          btn.appendChild(lbl);
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            if (!unlocked) {
+              const tmpl = t.albumCoverLockedToast || '특별한 폴라로이드 {req}종류를 모으면 열려요 ({cur}/{req}종)';
+              showToast(tmpl.replace(/\{req\}/g, String(tier)).replace(/\{cur\}/g, String(uniqueCount)));
+              return;
+            }
+            setSelectedAlbumCoverTier(tier);
+            if (tier === 5 && typeof audio.playMeteorChime === 'function') audio.playMeteorChime(0);
+            else audio.playChime(tier === 4 ? 3 : tier === 3 ? 2 : 1, 0.45);
+            showToast(t.albumCoverChangedToast || '앨범 표지를 바꿨어요');
+          });
+          pickerEl.appendChild(btn);
+        });
+      }
+
+      function syncAlbumBadges() {
+        const total = _albumRecords.length;
+        const unread = _albumRecords.reduce((acc, r) => acc + (r && !r.seen ? 1 : 0), 0);
+        const showDot = unread > 0;
+        const coverTier = String(getEffectiveAlbumCoverTier(_albumRecords));
+        if (zenBtnRedDot) zenBtnRedDot.classList.toggle('hidden', !showDot);
+        if (aboutAlbumRedDot) aboutAlbumRedDot.classList.toggle('hidden', !showDot);
+        if (shareAlbumRedDot) shareAlbumRedDot.classList.toggle('hidden', !showDot);
+        if (aboutAlbumCount) aboutAlbumCount.textContent = String(total);
+        if (shareAlbumCount) shareAlbumCount.textContent = String(total);
+        if (aboutAlbum3dBtn) aboutAlbum3dBtn.setAttribute('data-album-tier', coverTier);
+        if (shareAlbum3dBtn) shareAlbum3dBtn.setAttribute('data-album-tier', coverTier);
+        renderAlbumCoverPicker();
+
+        // Display the latest collected Polaroid thumbnail right inside the 3D album cover's Polaroid frame
+        const latest = total > 0 ? _albumRecords[total - 1] : null;
+        const latestId = latest ? latest.id : null;
+        if (latestId !== _activeCoverRecId) {
+          _activeCoverRecId = latestId;
+          if (_activeCoverUrl) {
+            try { URL.revokeObjectURL(_activeCoverUrl); } catch (_) {}
+            _activeCoverUrl = null;
+          }
+          const cAbout = document.getElementById('aboutAlbumCoverImg');
+          const cShare = document.getElementById('shareAlbumCoverImg');
+          const blob = latest && (latest.thumbBlob || latest.fullBlob);
+          if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            _activeCoverUrl = URL.createObjectURL(blob);
+            if (cAbout) { cAbout.src = _activeCoverUrl; cAbout.classList.remove('hidden'); }
+            if (cShare) { cShare.src = _activeCoverUrl; cShare.classList.remove('hidden'); }
+          } else {
+            if (cAbout) { cAbout.src = ''; cAbout.classList.add('hidden'); }
+            if (cShare) { cShare.src = ''; cShare.classList.add('hidden'); }
+          }
+        }
+      }
+
+      function canvasToCompressedBlob(srcCanvas, maxDim, quality) {
+        return new Promise((resolve) => {
+          const w = srcCanvas.width || 1;
+          const h = srcCanvas.height || 1;
+          const scale = Math.min(1, maxDim / Math.max(w, h));
+          const tw = Math.max(1, Math.round(w * scale));
+          const th = Math.max(1, Math.round(h * scale));
+          const out = document.createElement('canvas');
+          out.width = tw;
+          out.height = th;
+          const ctx = out.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(srcCanvas, 0, 0, tw, th);
+          const mime = detectWebPSupport() ? 'image/webp' : 'image/jpeg';
+          const q = mime === 'image/webp' ? quality : Math.min(0.84, quality + 0.04);
+          const finish = (blob) => {
+            try { out.width = 0; out.height = 0; } catch (_) {}
+            resolve(blob);
+          };
+          if (typeof out.toBlob === 'function') {
+            out.toBlob((blob) => {
+              if (blob) return finish(blob);
+              // Fallback via dataURL if toBlob returns null
+              try {
+                const du = out.toDataURL('image/jpeg', 0.76);
+                const bin = atob(du.split(',')[1] || '');
+                const u8 = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+                finish(new Blob([u8], { type: 'image/jpeg' }));
+              } catch (_) {
+                finish(null);
+              }
+            }, mime, q);
+          } else {
+            finish(null);
+          }
+        });
+      }
+
+      function playFlyIntoAlbumAnimation(fromDrag = false) {
+        const card = document.getElementById('polaroidPrintFrame');
+        const targetBtn = shareAlbum3dBtn;
+        if (!card || !targetBtn || !card.getBoundingClientRect || !targetBtn.getBoundingClientRect) return;
+        const sr = card.getBoundingClientRect();
+        const tr = targetBtn.getBoundingClientRect();
+        if (!sr.width || !tr.width) return;
+
+        // Open 3D album cover briefly to catch the flying photo
+        targetBtn.classList.add('is-drop-target');
+
+        const ghost = document.createElement('div');
+        ghost.style.position = 'fixed';
+        ghost.style.left = sr.left + 'px';
+        ghost.style.top = sr.top + 'px';
+        ghost.style.width = sr.width + 'px';
+        ghost.style.height = sr.height + 'px';
+        ghost.style.borderRadius = '12px';
+        ghost.style.overflow = 'hidden';
+        ghost.style.zIndex = '90';
+        ghost.style.pointerEvents = 'none';
+        ghost.style.boxShadow = '0 18px 40px rgba(0,0,0,0.45)';
+        ghost.style.background = '#faf9f5';
+        ghost.style.padding = '8px';
+        if (sharePreviewImg && sharePreviewImg.src) {
+          const im = document.createElement('img');
+          im.src = sharePreviewImg.src;
+          im.style.width = '100%';
+          im.style.height = '82%';
+          im.style.objectFit = 'cover';
+          im.style.borderRadius = '4px';
+          ghost.appendChild(im);
+        }
+        document.body.appendChild(ghost);
+        if (fromDrag) card.style.opacity = '0';
+
+        const dx = (tr.left + tr.width * 0.5) - (sr.left + sr.width * 0.5);
+        const dy = (tr.top + tr.height * 0.42) - (sr.top + sr.height * 0.5);
+        ghost.style.transition = 'transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease';
+        requestAnimationFrame(() => {
+          ghost.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(0.18) rotate(14deg)`;
+          ghost.style.opacity = '0.15';
+        });
+
+        setTimeout(() => {
+          if (ghost.parentNode) ghost.parentNode.removeChild(ghost);
+          targetBtn.classList.remove('is-drop-target');
+          targetBtn.classList.remove('is-receiving');
+          void targetBtn.offsetWidth;
+          targetBtn.classList.add('is-receiving');
+          audio.playChime(0.35, 0.70);
+          audio.playBambooClack(0.28, 0.44);
+          setTimeout(() => targetBtn.classList.remove('is-receiving'), 500);
+        }, 400);
+      }
+
+      async function archiveCurrentPolaroid(opts = {}) {
+        const { animate = false, silent = false, fromDrag = false } = opts;
+        if (_currentPolaroidArchived) {
+          if (!silent) showToast(getT().albumAlreadyArchivedToast || '이미 앨범에 보관된 사진이에요');
+          return false;
+        }
+        if (!_capturedSquareCanvas) return false;
+        _currentPolaroidArchived = true;
+        if (animate) playFlyIntoAlbumAnimation(fromDrag);
+
+        let fullCvs = null;
+        try {
+          fullCvs = renderPolaroidCanvas(false);
+          const [fullBlob, thumbBlob] = await Promise.all([
+            canvasToCompressedBlob(fullCvs, 760, 0.76),
+            canvasToCompressedBlob(fullCvs, 240, 0.70)
+          ]);
+          if (!fullBlob && !thumbBlob) {
+            _currentPolaroidArchived = false;
+            return false;
+          }
+          const caption = (polaroidCaptionInput ? polaroidCaptionInput.value : '').trim().slice(0, 42);
+          const frameEl = document.getElementById('polaroidPrintFrame');
+          const frameId = frameEl ? (frameEl.getAttribute('data-frame') || 'classic') : 'classic';
+          const byteSize = (fullBlob ? fullBlob.size : 0) + (thumbBlob ? thumbBlob.size : 0);
+          const rec = {
+            id: `zen_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            createdAt: Date.now(),
+            dateStr: formatDigitalDate(),
+            caption,
+            season: state.season,
+            style: state.gardenStyle,
+            frameId,
+            seen: false,
+            fullBlob,
+            thumbBlob,
+            byteSize
+          };
+          const prevTier = getUnlockedMaxAlbumTier(_albumRecords);
+          await putAlbumRecord(rec);
+          _archivedFrameIdsForShot.add(frameId);
+          const nextTier = getUnlockedMaxAlbumTier(_albumRecords);
+          if (nextTier > prevTier && nextTier >= 3) {
+            setSelectedAlbumCoverTier(nextTier);
+            const t = getT();
+            const tierMsg = nextTier === 5 ? t.albumTier5Toast : nextTier === 4 ? t.albumTier4Toast : t.albumTier3Toast;
+            if (nextTier === 5 && typeof audio.playMeteorChime === 'function') audio.playMeteorChime(0);
+            else audio.playChime(nextTier === 4 ? 3 : 2, 0.58);
+            showToast(tierMsg || '특별한 앨범 표지가 열렸어요!');
+          } else if (!silent) {
+            showToast(getT().albumArchivedToast || '앨범에 압축 보관했어요');
+          }
+          return true;
+        } catch (_) {
+          _currentPolaroidArchived = false;
+          return false;
+        } finally {
+          if (fullCvs) { try { fullCvs.width = 0; fullCvs.height = 0; } catch (_) {} }
+        }
+      }
+
+      function revokeAlbumThumbUrls() {
+        _activeAlbumUrls.forEach((u) => { try { URL.revokeObjectURL(u); } catch (_) {} });
+        _activeAlbumUrls.clear();
+      }
+
+      async function markPagePhotosSeen(pageIdx) {
+        const start = pageIdx * PHOTOS_PER_PAGE;
+        const slice = _albumRecords.slice(start, start + PHOTOS_PER_PAGE);
+        const unreadOnPage = slice.filter(r => r && !r.seen);
+        if (unreadOnPage.length === 0) return;
+        for (const r of unreadOnPage) {
+          r.seen = true;
+          await putAlbumRecord(r, true);
+        }
+        syncAlbumBadges();
+      }
+
+      function renderAlbumPage(flipDir = 0) {
+        if (!zenAlbumGrid) return;
+        revokeAlbumThumbUrls();
+        zenAlbumGrid.innerHTML = '';
+
+        const total = _albumRecords.length;
+        const totalPages = Math.max(1, Math.ceil(total / PHOTOS_PER_PAGE));
+        _albumPageIdx = Math.max(0, Math.min(totalPages - 1, _albumPageIdx));
+
+        const totalBytes = _albumRecords.reduce((acc, r) => acc + (r.byteSize || 0), 0);
+        const mbStr = totalBytes > 0 ? ` · ${(totalBytes / (1024 * 1024)).toFixed(2)} MB` : '';
+        if (zenAlbumStats) { const unit = getT().albumCountUnit ?? '장'; zenAlbumStats.textContent = `${total}${unit}${mbStr}`; }
+        if (zenAlbumPageLabel) zenAlbumPageLabel.textContent = `${_albumPageIdx + 1} / ${totalPages}`;
+        if (zenAlbumEmptyHint) zenAlbumEmptyHint.classList.toggle('hidden', total > 0);
+        if (btnAlbumPrev) btnAlbumPrev.disabled = _albumPageIdx <= 0;
+        if (btnAlbumNext) btnAlbumNext.disabled = _albumPageIdx >= totalPages - 1;
+        renderAlbumCoverPicker();
+
+        if (flipDir !== 0) {
+          zenAlbumGrid.classList.remove('album-page-flip-next', 'album-page-flip-prev');
+          void zenAlbumGrid.offsetWidth;
+          zenAlbumGrid.classList.add(flipDir > 0 ? 'album-page-flip-next' : 'album-page-flip-prev');
+        }
+
+        const start = _albumPageIdx * PHOTOS_PER_PAGE;
+        for (let slotIdx = 0; slotIdx < PHOTOS_PER_PAGE; slotIdx++) {
+          const rec = _albumRecords[start + slotIdx] || null;
+          const slot = document.createElement('div');
+          const isSpecialRec = !!(rec && rec.frameId && SPECIAL_POLAROID_FRAMES.has(rec.frameId));
+          slot.className = 'album-pocket-slot' + (rec ? ' is-filled' : '') + (isSpecialRec ? ' is-special-polaroid' : '');
+          if (isSpecialRec) slot.setAttribute('data-special-frame', rec.frameId);
+
+          if (rec) {
+            const img = document.createElement('img');
+            img.alt = rec.caption || 'ZEN Polaroid';
+            img.className = 'w-full h-full object-contain rounded-[6px]';
+            const blob = rec.thumbBlob || rec.fullBlob;
+            if (blob && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+              const url = URL.createObjectURL(blob);
+              _activeAlbumUrls.add(url);
+              img.src = url;
+            }
+            slot.appendChild(img);
+
+            // Unified Top-Right Red Dot on each unread photo!
+            if (!rec.seen) {
+              const dot = document.createElement('span');
+              dot.className = 'zen-red-dot album-photo-red-dot';
+              dot.setAttribute('aria-hidden', 'true');
+              slot.appendChild(dot);
+            }
+
+            slot.addEventListener('click', (ev) => {
+              ev.stopPropagation();
+              if (_albDidSwipe) return;
+              openAlbumLightbox(rec);
+            });
+          } else {
+            const emptyIcon = document.createElement('span');
+            emptyIcon.className = 'opacity-25 text-[#6b5c4c]';
+            emptyIcon.innerHTML = '<svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17c3-2 6 2 9 0s6 2 9 0"/><path d="M3 12c3-2 6 2 9 0s6 2 9 0"/><circle cx="12" cy="6.5" r="2.2"/></svg>';
+            slot.appendChild(emptyIcon);
+          }
+          zenAlbumGrid.appendChild(slot);
+        }
+      }
+
+      async function openZenAlbum() {
+        await loadAllAlbumRecords();
+        // Auto-jump to the page containing the LAST unread photo (or newest page if all read)
+        let lastUnreadIdx = -1;
+        for (let i = _albumRecords.length - 1; i >= 0; i--) {
+          if (_albumRecords[i] && !_albumRecords[i].seen) {
+            lastUnreadIdx = i;
+            break;
+          }
+        }
+        if (lastUnreadIdx >= 0) {
+          _albumPageIdx = Math.floor(lastUnreadIdx / PHOTOS_PER_PAGE);
+        } else {
+          _albumPageIdx = Math.max(0, Math.ceil(_albumRecords.length / PHOTOS_PER_PAGE) - 1);
+        }
+        renderAlbumPage(0);
+        if (zenAlbumModal) zenAlbumModal.classList.remove('hidden');
+        audio.playBambooClack(0, 0.36);
+      }
+
+      async function closeZenAlbum() {
+        if (!zenAlbumModal || zenAlbumModal.classList.contains('hidden')) return;
+        const pageToMark = _albumPageIdx;
+        zenAlbumModal.classList.add('hidden');
+        revokeAlbumThumbUrls();
+        await markPagePhotosSeen(pageToMark);
+      }
+
+      async function turnAlbumPage(delta) {
+        const totalPages = Math.max(1, Math.ceil(_albumRecords.length / PHOTOS_PER_PAGE));
+        const nextIdx = _albumPageIdx + delta;
+        if (nextIdx < 0 || nextIdx >= totalPages) return;
+        await markPagePhotosSeen(_albumPageIdx);
+        _albumPageIdx = nextIdx;
+        renderAlbumPage(delta);
+        audio.playPetalRustle(delta > 0 ? 0.65 : 0.35, 0.45, 2, true);
+      }
+
+      function closeAlbumLightbox() {
+        if (zenAlbumLightbox) zenAlbumLightbox.classList.add('hidden');
+        if (albumLightboxImg) albumLightboxImg.src = '';
+        if (_activeLightboxUrl) {
+          try { URL.revokeObjectURL(_activeLightboxUrl); } catch (_) {}
+          _activeLightboxUrl = null;
+        }
+        _activeLightboxRecord = null;
+      }
+
+      async function openAlbumLightbox(rec) {
+        if (!rec || !zenAlbumLightbox) return;
+        closeAlbumLightbox();
+        _activeLightboxRecord = rec;
+        if (!rec.seen) {
+          rec.seen = true;
+          await putAlbumRecord(rec);
+          renderAlbumPage(0);
+        }
+        const blob = rec.fullBlob || rec.thumbBlob;
+        if (albumLightboxImg) {
+          const isSp = !!(rec.frameId && SPECIAL_POLAROID_FRAMES.has(rec.frameId));
+          albumLightboxImg.classList.toggle('is-special-lightbox', isSp);
+          if (isSp) albumLightboxImg.setAttribute('data-special-frame', rec.frameId);
+          else albumLightboxImg.removeAttribute('data-special-frame');
+        }
+        if (blob && albumLightboxImg && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          _activeLightboxUrl = URL.createObjectURL(blob);
+          albumLightboxImg.src = _activeLightboxUrl;
+        }
+        if (albumLightboxMeta) {
+          const kb = Math.max(1, Math.round((rec.byteSize || 0) / 1024));
+          albumLightboxMeta.textContent = `${rec.dateStr || ''} · ${kb} KB`;
+        }
+        zenAlbumLightbox.classList.remove('hidden');
+      }
+
+      if (btnPolaroidArchive) {
+        btnPolaroidArchive.addEventListener('click', () => {
+          archiveCurrentPolaroid({ animate: true, silent: false });
+        });
+      }
+      if (shareAlbum3dBtn) {
+        shareAlbum3dBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openZenAlbum();
+        });
+      }
+      if (aboutAlbum3dBtn) {
+        aboutAlbum3dBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openZenAlbum();
+        });
+      }
+      if (btnCloseZenAlbum) btnCloseZenAlbum.addEventListener('click', () => closeZenAlbum());
+      if (zenAlbumModal) zenAlbumModal.addEventListener('click', () => closeZenAlbum());
+      if (zenAlbumCard) zenAlbumCard.addEventListener('click', (e) => e.stopPropagation());
+      if (btnAlbumPrev) btnAlbumPrev.addEventListener('click', () => turnAlbumPage(-1));
+      if (btnAlbumNext) btnAlbumNext.addEventListener('click', () => turnAlbumPage(1));
+
+      // Touch swipe page turning on the 4-pocket album sheet (guards against vertical scroll & accidental slot click)
+      let _albDidSwipe = false;
+      if (zenAlbumCard) {
+        let _albSwipeX = 0, _albSwipeY = 0, _albSwiping = false;
+        zenAlbumCard.addEventListener('pointerdown', (e) => {
+          if (e.target && e.target.closest && e.target.closest('button')) return;
+          _albSwipeX = e.clientX;
+          _albSwipeY = e.clientY;
+          _albSwiping = true;
+          _albDidSwipe = false;
+        });
+        zenAlbumCard.addEventListener('pointerup', (e) => {
+          if (!_albSwiping) return;
+          _albSwiping = false;
+          const dx = e.clientX - _albSwipeX;
+          const dy = e.clientY - _albSwipeY;
+          if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            _albDidSwipe = true;
+            setTimeout(() => { _albDidSwipe = false; }, 220);
+            turnAlbumPage(dx < 0 ? 1 : -1);
+          }
+        });
+        zenAlbumCard.addEventListener('pointercancel', () => { _albSwiping = false; });
+      }
+
+      if (btnCloseAlbumLightbox) btnCloseAlbumLightbox.addEventListener('click', closeAlbumLightbox);
+      if (zenAlbumLightbox) zenAlbumLightbox.addEventListener('click', closeAlbumLightbox);
+      if (zenAlbumLightboxCard) zenAlbumLightboxCard.addEventListener('click', (e) => e.stopPropagation());
+      if (btnAlbumPhotoSave) {
+        btnAlbumPhotoSave.addEventListener('click', () => {
+          const rec = _activeLightboxRecord;
+          const blob = rec && (rec.fullBlob || rec.thumbBlob);
+          if (!blob || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return;
+          const ext = (blob.type && blob.type.includes('webp')) ? 'webp' : 'jpg';
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `ZEN-album-${rec.createdAt || Date.now()}.${ext}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => { try { URL.revokeObjectURL(url); } catch (_) {} }, 8000);
+          showToast(getT().albumSavedDeviceToast || '앨범 사진을 저장했어요');
+        });
+      }
+      if (btnAlbumPhotoDelete) {
+        btnAlbumPhotoDelete.addEventListener('click', async () => {
+          const rec = _activeLightboxRecord;
+          if (!rec) return;
+          const id = rec.id;
+          closeAlbumLightbox();
+          await deleteAlbumRecordById(id);
+          renderAlbumPage(0);
+          showToast(getT().albumDeletedToast || '앨범에서 사진을 삭제했어요');
+        });
+      }
+
+      window.addEventListener('keydown', (e) => {
+        if (zenAlbumLightbox && !zenAlbumLightbox.classList.contains('hidden')) {
+          if (e.key === 'Escape') { e.stopImmediatePropagation(); closeAlbumLightbox(); }
+          return;
+        }
+        if (zenAlbumModal && !zenAlbumModal.classList.contains('hidden')) {
+          if (e.key === 'Escape') { e.stopImmediatePropagation(); closeZenAlbum(); }
+          else if (e.key === 'ArrowLeft') turnAlbumPage(-1);
+          else if (e.key === 'ArrowRight') turnAlbumPage(1);
+        }
+      });
+
+      // Hydrate album badges on boot (non-blocking)
+      loadAllAlbumRecords();
+
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
           if (guideZenModal && !guideZenModal.classList.contains('hidden')) {
