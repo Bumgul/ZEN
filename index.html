@@ -1473,6 +1473,7 @@
         <button type="button" data-item="pine" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">소나무</button>
         <button type="button" data-item="maple" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">단풍나무</button>
         <button type="button" data-item="stepping" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">징검다리</button>
+        <button type="button" data-item="wall" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">흙담장</button>
       </div>
 
       <!-- Presets Panel (6 Curated Traditional Zen Garden Layouts) -->
@@ -1806,7 +1807,7 @@
         lastSandTool: 'rake',
         activeTab: 'tools',   // 'tools' | 'objects'
         tines: 3,             // 3 | 5 | 7
-        placeType: 'rock',    // 'rock' | 'lantern' | 'tsukubai' | 'bridge' | 'pine' | 'maple' | 'stepping'
+        placeType: 'rock',    // 'rock' | 'lantern' | 'tsukubai' | 'bridge' | 'pine' | 'maple' | 'stepping' | 'wall'
         gardenStyle: 'japan', // 'japan' | 'korea' | 'china'
         sandType: 'white', // 'white' | 'gravel' | 'black'
         dragOverTrash: false,
@@ -4114,45 +4115,25 @@
       camera.position.set(0, 21.5, 2.2);
       camera.lookAt(0, 0, 0);
 
-      function getOptimalPixelRatio(vwArg, vhArg) {
-        const rawDpr = window.devicePixelRatio || 1;
-        const maxDpr = _isTouchDevice ? 1.38 : 1.75;
-        let target = Math.min(rawDpr, maxDpr);
-        const vw = Math.max(320, vwArg || window.innerWidth || 1024);
-        const vh = Math.max(320, vhArg || window.innerHeight || 768);
-        // Balanced crispness + smooth FPS: 720k px budget on phones, 1.15M px on tablets/unfolded foldables
-        if (_isTouchDevice) {
-          const pixelBudget = Math.min(vw, vh) >= 600 ? 1150000 : 720000;
-          const budgetDpr = Math.sqrt(pixelBudget / (vw * vh));
-          target = Math.min(target, Math.max(1.0, Math.round(budgetDpr * 100) / 100));
-        }
-        return target;
-      }
-      function getResponsiveToolScale(vwArg, vhArg) {
-        const vw = Math.max(240, vwArg || window.innerWidth || 1024);
-        const vh = Math.max(240, vhArg || window.innerHeight || 768);
-        const minDim = Math.min(vw, vh);
-        const maxDim = Math.max(vw, vh);
-        // Smoothly scale rake/stylus/trowel across Phone (0.78~0.88), Tablet/Foldable (0.90~1.00), Desktop (1.00~1.16)
-        let s;
-        if (minDim <= 420) {
-          s = 0.78 + ((minDim - 320) / 100) * 0.06;
-        } else if (minDim <= 640) {
-          s = 0.84 + ((minDim - 420) / 220) * 0.08;
-        } else if (minDim <= 900) {
-          s = 0.92 + ((minDim - 640) / 260) * 0.08;
-        } else {
-          s = 1.00 + Math.min(0.16, ((maxDim - 1280) / 1000) * 0.14);
-        }
-        return Math.max(0.76, Math.min(1.16, Number(s.toFixed(3))));
-      }
-      state.toolScale = getResponsiveToolScale();
-      const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: !_isTouchDevice, powerPreference: 'high-performance' });
+      const renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, powerPreference: 'high-performance' });
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       renderer.shadowMap.autoUpdate = false;
       renderer.shadowMap.needsUpdate = true;
-      renderer.setPixelRatio(getOptimalPixelRatio());
+      function getOptimalPixelRatio(w, h) {
+        const dpr = window.devicePixelRatio || 1;
+        const maxDpr = _isCoarsePtr ? 1.45 : 1.75;
+        const area = Math.max(1, (w || window.innerWidth || 1024) * (h || window.innerHeight || 768));
+        const budgetDpr = Math.sqrt((_isCoarsePtr ? 2100000 : 3200000) / area);
+        return Math.max(1, Math.min(dpr, maxDpr, budgetDpr));
+      }
+      function getResponsiveToolScale(w, h) {
+        const minDim = Math.min(w || window.innerWidth || 1024, h || window.innerHeight || 768);
+        if (minDim < 440) return 0.86;
+        if (minDim < 620) return 0.93;
+        return 1.0;
+      }
+      renderer.setPixelRatio(getOptimalPixelRatio(window.innerWidth, window.innerHeight));
       const _maxAniso = (renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function')
         ? renderer.capabilities.getMaxAnisotropy()
         : 1;
@@ -4186,9 +4167,8 @@
       const sunLight = new THREE.DirectionalLight(0xffe9cc, 0.76);
       sunLight.position.set(-8.5, 11.5, -4.5);
       sunLight.castShadow = true;
-      const _shadowRes = _isTouchDevice ? 1024 : 1536;
-      sunLight.shadow.mapSize.width = _shadowRes;
-      sunLight.shadow.mapSize.height = _shadowRes;
+      sunLight.shadow.mapSize.width = 1024;
+      sunLight.shadow.mapSize.height = 1024;
       sunLight.shadow.camera.near = 2;
       sunLight.shadow.camera.far = 38;
       // --- Procedural 360° HDRI Atmospheric Sky Dome (dynamic clouds, sun/moon glow, stars, horizon mist) ---
@@ -4325,9 +4305,9 @@
       sunLight.shadow.camera.right = 12;
       sunLight.shadow.camera.top = 9.5;
       sunLight.shadow.camera.bottom = -9.5;
-      sunLight.shadow.radius = 2.6;
-      sunLight.shadow.bias = -0.00045;
-      sunLight.shadow.normalBias = 0.022;
+      sunLight.shadow.radius = 3.5;
+      sunLight.shadow.bias = -0.0006;
+      sunLight.shadow.normalBias = 0.035;
       scene.add(sunLight);
 
       // High-Detail 512x512 Procedural Material Profiles for 3 Sand Types
@@ -4468,10 +4448,10 @@
 
         // Pre-tile fine grain onto adaptive full-garden canvas (2048x1536 PC / 1536x1152 Mobile) so tex.repeat stays (1, 1).
         // Crucial in Three.js r128: MeshStandardMaterial shares map's uvTransform with normalMap.
-        const fullW = _isTouchDevice ? 1280 : 2048;
-        const fullH = _isTouchDevice ? 960 : 1536;
-        const tileX = _isTouchDevice ? 6.0 : 8.0;
-        const tileY = _isTouchDevice ? 4.5 : 6.0;
+        const fullW = _isCoarsePtr ? 1536 : 2048;
+        const fullH = _isCoarsePtr ? 1152 : 1536;
+        const tileX = _isCoarsePtr ? 6.5 : 8.0;
+        const tileY = _isCoarsePtr ? 4.875 : 6.0;
         const fullC = document.createElement('canvas');
         fullC.width = fullW;
         fullC.height = fullH;
@@ -5010,14 +4990,10 @@
       }
 
       function rebuildGardenBorder(style = 'japan') {
-        const _borderDisposedGeos = new Set();
         while (borderDynamicGroup.children.length) {
           const ch = borderDynamicGroup.children.pop();
           ch.traverse((node) => {
-            if (node.geometry && !_borderDisposedGeos.has(node.geometry) && !(node.geometry.userData && node.geometry.userData.shared)) {
-              _borderDisposedGeos.add(node.geometry);
-              try { node.geometry.dispose(); } catch (_) {}
-            }
+            if (node.geometry) { try { node.geometry.dispose(); } catch (_) {} }
             if (node.userData && node.userData.isWeatherSnow && node.material && !(node.material.userData && node.material.userData.shared)) {
               try { node.material.dispose(); } catch (_) {}
             }
@@ -5159,71 +5135,70 @@
         }
         if (state.tool === 'place') return;
 
-        const ts = state.toolScale || 1.0;
         if (state.tool === 'rake') {
           const n = state.tines;
           if (n === 1) {
             // Single-tine zen drawing stick ("막대")
-            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * ts, 0.082 * ts, 2.25 * ts, 7), toolWoodMat);
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.082, 2.25, 7), toolWoodMat);
             stick.rotation.z = Math.PI / 5.2;
-            stick.position.set(-0.56 * ts, 0.90 * ts, 0);
+            stick.position.set(-0.56, 0.90, 0);
             stick.castShadow = true;
             toolCursor.add(stick);
-            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058 * ts, 0.24 * ts, 6), toolWoodMat);
+            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.24, 6), toolWoodMat);
             tip.rotation.x = Math.PI;
-            tip.position.set(0, 0.12 * ts, 0);
+            tip.position.set(0, 0.12, 0);
             tip.castShadow = true;
             toolCursor.add(tip);
             return;
           }
-          const spacing = (7.8 * ts) / (400 / 24);
-          const barLen = (n - 1) * spacing + 0.42 * ts;
+          const spacing = 7.8 / (400 / 24);
+          const barLen = (n - 1) * spacing + 0.42;
           // Crossbar
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16 * ts, 0.16 * ts, barLen), toolWoodMat);
-          bar.position.y = 0.33 * ts;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, barLen), toolWoodMat);
+          bar.position.y = 0.33;
           bar.castShadow = true;
           toolCursor.add(bar);
           // Handle angled up
-          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * ts, 0.064 * ts, 2.25 * ts, 6), toolWoodMat);
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.064, 2.25, 6), toolWoodMat);
           handle.rotation.z = Math.PI / 3.2;
-          handle.position.set(-1.02 * ts, 0.96 * ts, 0);
+          handle.position.set(-1.02, 0.96, 0);
           handle.castShadow = true;
           toolCursor.add(handle);
           // Tines
           const half = ((n - 1) * spacing) / 2;
           for (let i = 0; i < n; i++) {
-            const tine = new THREE.Mesh(new THREE.BoxGeometry(0.064 * ts, 0.36 * ts, 0.064 * ts), toolWoodMat);
-            tine.position.set(0, 0.16 * ts, i * spacing - half);
+            const tine = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.36, 0.064), toolWoodMat);
+            tine.position.set(0, 0.16, i * spacing - half);
             tine.castShadow = true;
             toolCursor.add(tine);
           }
         } else if (state.tool === 'stylus') {
-          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.068 * ts, 0.095 * ts, 2.15 * ts, 7), toolBambooMat);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.095, 2.15, 7), toolBambooMat);
           rod.rotation.z = Math.PI / 5;
-          rod.position.set(-0.54 * ts, 0.86 * ts, 0);
+          rod.position.set(-0.54, 0.86, 0);
           rod.castShadow = true;
           toolCursor.add(rod);
         } else if (state.tool === 'smooth' || state.tool === 'smooth_wide') {
           const isWide = state.tool === 'smooth_wide';
-          const blade = new THREE.Mesh(new THREE.BoxGeometry((isWide ? 0.24 : 0.20) * ts, (isWide ? 0.11 : 0.10) * ts, (isWide ? 2.95 : 1.68) * ts), toolWoodMat);
-          blade.position.y = 0.11 * ts;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(isWide ? 0.24 : 0.20, isWide ? 0.11 : 0.10, isWide ? 2.95 : 1.68), toolWoodMat);
+          blade.position.y = 0.11;
           blade.castShadow = true;
           toolCursor.add(blade);
           if (isWide) {
-            const braceL = new THREE.Mesh(new THREE.BoxGeometry(0.10 * ts, 0.09 * ts, 0.85 * ts), toolWoodMat);
-            braceL.position.set(-0.18 * ts, 0.20 * ts, -0.52 * ts);
+            const braceL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.85), toolWoodMat);
+            braceL.position.set(-0.18, 0.20, -0.52);
             braceL.rotation.y = 0.38;
             braceL.castShadow = true;
             toolCursor.add(braceL);
-            const braceR = new THREE.Mesh(new THREE.BoxGeometry(0.10 * ts, 0.09 * ts, 0.85 * ts), toolWoodMat);
-            braceR.position.set(-0.18 * ts, 0.20 * ts, 0.52 * ts);
+            const braceR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.85), toolWoodMat);
+            braceR.position.set(-0.18, 0.20, 0.52);
             braceR.rotation.y = -0.38;
             braceR.castShadow = true;
             toolCursor.add(braceR);
           }
-          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * ts, 0.056 * ts, (isWide ? 1.85 : 1.62) * ts, 6), toolWoodMat);
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, isWide ? 1.85 : 1.62, 6), toolWoodMat);
           grip.rotation.z = Math.PI / 3.4;
-          grip.position.set((isWide ? -0.78 : -0.68) * ts, (isWide ? 0.70 : 0.64) * ts, 0);
+          grip.position.set(isWide ? -0.78 : -0.68, isWide ? 0.70 : 0.64, 0);
           grip.castShadow = true;
           toolCursor.add(grip);
         }
@@ -5233,7 +5208,7 @@
       // --- Procedural 3D Traditional Japanese Garden Objects ---
 
       const lanternLights = [];
-      const LANTERN_POOL_SIZE = _isTouchDevice ? 4 : 8;
+      const LANTERN_POOL_SIZE = 8;
       const _lanternLightPool = [];
       const _tmpLanternWorldPos = new THREE.Vector3();
       for (let _pi = 0; _pi < LANTERN_POOL_SIZE; _pi++) {
@@ -5261,7 +5236,7 @@
               entry.anchor.getWorldPosition(_tmpLanternWorldPos);
               pl.position.copy(_tmpLanternWorldPos);
             }
-            pl.intensity = Math.max(0.0, entry.baseLightVal ?? 0.9);
+            pl.intensity = Math.max(0.08, entry.baseLightVal || 0.9);
           } else {
             entry.poolLight = null;
           }
@@ -5968,6 +5943,61 @@
           return addMesh(nonIdx, lpMat(color, rough, matOpts), px, py, pz, rx, ry, rz, opts.cast !== false, opts.recv !== false);
         };
 
+        // Watertight sculpted rotational low-poly geometry (exact outward CCW normals, optional lotus petal fluting)
+        const makeCarvedLatheGeo = (profileRY, sides = 8, rotOffset = 0, petalFlute = 0) => {
+          const verts = [];
+          const pushTri = (a, b, c) => { verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); };
+          const rings = profileRY.map(([r, y], ri) => {
+            const pts = [];
+            for (let s = 0; s < sides; s++) {
+              const a = (s / sides) * Math.PI * 2 + rotOffset;
+              const fl = (petalFlute && r > 0.002 && ri > 0 && ri < profileRY.length - 1)
+                ? (1 + (s % 2 === 0 ? petalFlute : -petalFlute * 0.55))
+                : 1.0;
+              pts.push([Math.cos(a) * r * fl, y, Math.sin(a) * r * fl]);
+            }
+            return pts;
+          });
+          for (let ri = 0; ri < rings.length - 1; ri++) {
+            const r0 = rings[ri], r1 = rings[ri + 1];
+            const rad0 = profileRY[ri][0], rad1 = profileRY[ri + 1][0];
+            for (let s = 0; s < sides; s++) {
+              const sn = (s + 1) % sides;
+              if (rad0 <= 1e-4 && rad1 <= 1e-4) continue;
+              if (rad0 <= 1e-4) {
+                pushTri(r0[0], r1[s], r1[sn]);
+              } else if (rad1 <= 1e-4) {
+                pushTri(r0[s], r1[0], r0[sn]);
+              } else {
+                pushTri(r0[s], r1[sn], r0[sn]);
+                pushTri(r0[s], r1[s], r1[sn]);
+              }
+            }
+          }
+          // Close bottom cap (-Y) and top cap (+Y) if radius > 0
+          const rBot = profileRY[0][0], yBot = profileRY[0][1];
+          if (rBot > 1e-4) {
+            const cBot = [0, yBot, 0];
+            for (let s = 0; s < sides; s++) {
+              const sn = (s + 1) % sides;
+              pushTri(cBot, rings[0][s], rings[0][sn]);
+            }
+          }
+          const last = profileRY.length - 1;
+          const rTop = profileRY[last][0], yTop = profileRY[last][1];
+          if (rTop > 1e-4) {
+            const cTop = [0, yTop, 0];
+            for (let s = 0; s < sides; s++) {
+              const sn = (s + 1) % sides;
+              pushTri(cTop, rings[last][sn], rings[last][s]);
+            }
+          }
+          const g = new THREE.BufferGeometry();
+          g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+          g.computeVertexNormals();
+          return g;
+        };
+
         // Crisp, chiseled angular low-poly stone geometry (sleek flat-faceted Zen stones — never round blobby balls!)
         const makeLowPolyRockGeo = (radius, sx = 1, sy = 1, sz = 1, detail = 0, flatBottom = true, groundZero = false) => {
           // Crisp faceted East-Asian viewing stone (wide grounded base tapering to sculptural chiseled ridge)
@@ -6033,8 +6063,8 @@
             pos.setXYZ(i, x * rx * n, ny, z * rz * n);
           }
           for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - minY);
-          const nonIdx = geo.toNonIndexed();
-          geo.dispose();
+          const nonIdx = (geo.index && typeof geo.toNonIndexed === 'function') ? geo.toNonIndexed() : geo;
+          if (nonIdx !== geo) geo.dispose();
           nonIdx.computeVertexNormals();
           applyFacetVertexAO(nonIdx, 0.76, 1.08, 0.032);
           return nonIdx;
@@ -6065,8 +6095,8 @@
             pos.setXYZ(i, nx, ny, nz);
           }
           for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - minY);
-          const nonIdx = geo.toNonIndexed();
-          geo.dispose();
+          const nonIdx = (geo.index && typeof geo.toNonIndexed === 'function') ? geo.toNonIndexed() : geo;
+          if (nonIdx !== geo) geo.dispose();
           nonIdx.computeVertexNormals();
           applyFacetVertexAO(nonIdx, 0.86, 1.09, 0.018);
           return nonIdx;
@@ -6096,8 +6126,8 @@
             pos.setXYZ(i, nx, ny, nz);
           }
           for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) - minY);
-          const nonIdx = geo.toNonIndexed();
-          geo.dispose();
+          const nonIdx = (geo.index && typeof geo.toNonIndexed === 'function') ? geo.toNonIndexed() : geo;
+          if (nonIdx !== geo) geo.dispose();
           nonIdx.computeVertexNormals();
           applyFacetVertexAO(nonIdx, 0.74, 1.08, 0.026);
           return nonIdx;
@@ -6789,102 +6819,124 @@
             return glowMat;
           };
 
+          // Reusable sculpted teardrop lotus-bud finial (보주 / 宝珠 / 宝顶)
+          const makeLotusFinialGeo = (rMax, h, sides = 8, rot = 0) => makeCarvedLatheGeo([
+            [rMax * 0.92, 0.00], [rMax * 0.56, h * 0.16], [rMax * 1.00, h * 0.42],
+            [rMax * 0.72, h * 0.68], [rMax * 0.28, h * 0.86], [0.0, h]
+          ], sides, rot);
+
           if (style === 'korea') {
             if (lanternVar === 0) {
-              // 한국 석등 1: 부석사·불국사 정통 팔각석등 — 완전 밀착 결합 + 조각 연꽃대 + 살구빛 호롱불
+              // 한국 석등 1: 부석사·불국사 정통 팔각석등 — 일체형 조각 연꽃대(복련·간주·앙련)·옥개석·연봉 보주
               const glowMat = makeLanternLightRig(0xffe1a0, 0xff9a30, 0xffb34d, 1.02, 3.9, 1.02);
               addMossPad(0, 0.010, 0, 0.52, 0.055, 0.52, 0x527544);
-              // Grounded granite plinth (extends to y=-0.02 so it never floats on sloped sand)
-              addStyledMesh(new THREE.BoxGeometry(0.68, 0.10, 0.68), 0x98938a, 0.90, 0, 0.03, 0);
-              addStyledMesh(new THREE.BoxGeometry(0.56, 0.055, 0.56), 0xbdb8af, 0.88, 0, 0.098, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.22, 0.33, 0.14, 8), 0xc2bdb4, 0.88, 0, 0.185, 0, 0, Math.PI / 8);
-              addStyledMesh(new THREE.CylinderGeometry(0.19, 0.23, 0.048, 8), 0xd8d4cb, 0.86, 0, 0.268, 0, 0, Math.PI / 8);
-              // Slender octagonal shaft with carved mid-ring
-              addStyledMesh(new THREE.CylinderGeometry(0.132, 0.148, 0.46, 8), 0xd8d4cb, 0.86, 0, 0.505, 0, 0, Math.PI / 8);
-              addStyledMesh(new THREE.CylinderGeometry(0.162, 0.162, 0.038, 8), 0xbdb8af, 0.88, 0, 0.505, 0, 0, Math.PI / 8);
-              // Flared lotus upper pedestal (상대석)
-              addStyledMesh(new THREE.CylinderGeometry(0.31, 0.148, 0.15, 8), 0xc2bdb4, 0.88, 0, 0.795, 0, 0, Math.PI / 8);
-              addStyledMesh(new THREE.CylinderGeometry(0.33, 0.30, 0.05, 8), 0xd8d4cb, 0.86, 0, 0.885, 0, 0, Math.PI / 8);
-
+              // Grounded bevelled square plinth (지대석)
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.49, -0.02], [0.49, 0.068], [0.45, 0.088], [0.43, 0.092]
+              ], 4, Math.PI / 4), 0xcac5bc, 0.88, 0, 0, 0);
+              // Continuous sculpted octagonal lower lotus (복련) + entasis shaft (간주석) + mid-bead + flared upper lotus (앙련)
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.37, 0.085], [0.35, 0.145], [0.27, 0.205], [0.165, 0.245],
+                [0.148, 0.295], [0.164, 0.485], [0.146, 0.665], [0.168, 0.705],
+                [0.245, 0.775], [0.315, 0.835], [0.325, 0.868], [0.295, 0.882]
+              ], 8, Math.PI / 8, 0.045), 0xd4d0c7, 0.87, 0, 0, 0);
+              // Carved lotus-petal collar ring around upper pedestal (앙련 잎새)
+              for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2;
+                addStyledMesh(new THREE.BoxGeometry(0.056, 0.042, 0.028), 0xc4bfb5, 0.87, Math.cos(a) * 0.262, 0.835, Math.sin(a) * 0.262, 0.30, -a + Math.PI / 2, 0);
+              }
               // Glowing fire chamber + 4 solidly seated stone window piers
               addMesh(new THREE.OctahedronGeometry(0.078, 0), glowMat, 0, 1.02, 0, 0, 0, 0, false, false);
-              addMesh(new THREE.CylinderGeometry(0.155, 0.155, 0.24, 8), glowMat, 0, 1.02, 0, 0, Math.PI / 8, 0, false, false);
+              addMesh(new THREE.CylinderGeometry(0.152, 0.152, 0.235, 8), glowMat, 0, 1.02, 0, 0, Math.PI / 8, 0, false, false);
               for (let i = 0; i < 8; i += 2) {
                 const a = (i / 8) * Math.PI * 2;
-                addStyledMesh(new THREE.BoxGeometry(0.185, 0.27, 0.056), 0xd8d4cb, 0.86, Math.cos(a) * 0.195, 1.025, Math.sin(a) * 0.195, 0, -a + Math.PI / 2, 0);
+                addStyledMesh(new THREE.BoxGeometry(0.185, 0.268, 0.054), 0xd8d4cb, 0.86, Math.cos(a) * 0.195, 1.025, Math.sin(a) * 0.195, 0, -a + Math.PI / 2, 0);
               }
-              // Snug eave collar + octagonal stone roof + seated corner ornaments + lotus jewel finial
-              addStyledMesh(new THREE.CylinderGeometry(0.26, 0.25, 0.045, 8), 0xbdb8af, 0.88, 0, 1.16, 0, 0, Math.PI / 8);
-              addStyledMesh(new THREE.CylinderGeometry(0.46, 0.41, 0.045, 8), 0xbdb8af, 0.88, 0, 1.185, 0, 0, Math.PI / 8);
+              // Delicate granite window lattice mullions on the 4 open fire faces
+              for (let i = 1; i < 8; i += 2) {
+                const a = (i / 8) * Math.PI * 2;
+                addStyledMesh(new THREE.BoxGeometry(0.135, 0.018, 0.020), 0xc8c3ba, 0.88, Math.cos(a) * 0.172, 1.02, Math.sin(a) * 0.172, 0, -a + Math.PI / 2, 0);
+                addStyledMesh(new THREE.BoxGeometry(0.018, 0.220, 0.020), 0xc8c3ba, 0.88, Math.cos(a) * 0.172, 1.02, Math.sin(a) * 0.172, 0, -a + Math.PI / 2, 0);
+              }
+              // Sculpted eave soffit collar + curved octagonal roof + seated corner finials + carved lotus-bud 보주
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.24, 1.140], [0.27, 1.168], [0.43, 1.182], [0.46, 1.202]
+              ], 8, Math.PI / 8), 0xbdb8af, 0.88, 0, 0, 0);
               addMesh(makeLowPolyRoofGeo(8, 0.49, 0.10, 0.24, 0.26, 0.055, 3), lpMat(0xd8d4cb, 0.86, { tex: 'stone', vertexColors: true }), 0, 1.18, 0, 0, Math.PI / 8);
               for (let i = 0; i < 8; i++) {
                 const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-                addStyledMesh(new THREE.ConeGeometry(0.025, 0.050, 4), 0xdcd8cf, 0.86, Math.cos(a) * 0.462, 1.232, Math.sin(a) * 0.462);
+                addStyledMesh(new THREE.ConeGeometry(0.024, 0.052, 4), 0xdcd8cf, 0.86, Math.cos(a) * 0.462, 1.232, Math.sin(a) * 0.462);
               }
-              addStyledMesh(new THREE.CylinderGeometry(0.088, 0.128, 0.050, 8), 0xbdb8af, 0.88, 0, 1.425, 0, 0, Math.PI / 8);
-              addStyledMesh(new THREE.OctahedronGeometry(0.072, 0), 0xe0dcd4, 0.84, 0, 1.485, 0);
-              // Carved lotus-petal relief beads around upper pedestal (앙련)
-              for (let i = 0; i < 8; i++) {
-                const a = (i / 8) * Math.PI * 2;
-                addStyledMesh(new THREE.BoxGeometry(0.052, 0.036, 0.028), 0xcac5bc, 0.86, Math.cos(a) * 0.255, 0.845, Math.sin(a) * 0.255, 0.25, -a + Math.PI / 2, 0);
-              }
+              addStyledMesh(makeLotusFinialGeo(0.095, 0.165, 8, Math.PI / 8), 0xdedad1, 0.85, 0, 1.402, 0);
 
             } else {
-              // 한국 석등 2: 조선 전통 사각 장명등 — 완전 밀착 결합 + 단정한 사각 화강암 + 밀랍 촛불빛
+              // 한국 석등 2: 조선 전통 사각 장명등 — 일체형 조각 대석·화사석·곡면 사각 옥개석·연봉 보주
               const glowMat = makeLanternLightRig(0xfff1bf, 0xffc754, 0xffd578, 0.86, 3.8, 0.98);
               addMossPad(0, 0.010, 0, 0.50, 0.05, 0.50, 0x527544);
-              addStyledMesh(new THREE.BoxGeometry(0.66, 0.10, 0.66), 0x98938a, 0.90, 0, 0.03, 0);
-              addStyledMesh(new THREE.BoxGeometry(0.50, 0.12, 0.50), 0xbdb8af, 0.88, 0, 0.132, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.148, 0.178, 0.44, 4), 0xd8d4cb, 0.86, 0, 0.40, 0, 0, Math.PI / 4);
-              addStyledMesh(new THREE.BoxGeometry(0.46, 0.085, 0.46), 0xbdb8af, 0.88, 0, 0.648, 0);
-              addStyledMesh(new THREE.BoxGeometry(0.51, 0.046, 0.51), 0xd8d4cb, 0.86, 0, 0.71, 0);
+              // Continuous sculpted 4-sided plinth + tapered waisted pedestal + flared fire table
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.47, -0.02], [0.47, 0.072], [0.39, 0.095], [0.35, 0.185],
+                [0.24, 0.225], [0.195, 0.255], [0.165, 0.585], [0.225, 0.625],
+                [0.335, 0.675], [0.365, 0.715], [0.355, 0.735]
+              ], 4, Math.PI / 4), 0xd2cec5, 0.87, 0, 0, 0);
               addMesh(new THREE.BoxGeometry(0.24, 0.25, 0.24), glowMat, 0, 0.855, 0, 0, 0, 0, false, false);
               [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]].forEach(([cx, cz]) => {
                 addStyledMesh(new THREE.BoxGeometry(0.068, 0.30, 0.068), 0xd8d4cb, 0.86, cx, 0.865, cz);
               });
-              addStyledMesh(new THREE.BoxGeometry(0.44, 0.048, 0.44), 0xbdb8af, 0.88, 0, 1.028, 0);
-              addStyledMesh(new THREE.BoxGeometry(0.66, 0.050, 0.66), 0xbdb8af, 0.88, 0, 1.06, 0);
-              addMesh(makeLowPolyRoofGeo(4, 0.54, 0.09, 0.28, 0.28, 0.065, 3), lpMat(0xd8d4cb, 0.86, { tex: 'stone', vertexColors: true }), 0, 1.065, 0, 0, Math.PI / 4);
-              addStyledMesh(new THREE.CylinderGeometry(0.085, 0.120, 0.050, 4), 0xbdb8af, 0.88, 0, 1.355, 0, 0, Math.PI / 4);
-              addStyledMesh(new THREE.OctahedronGeometry(0.074, 0), 0xe0dcd4, 0.84, 0, 1.42, 0);
-              // Carved granite lattice cross-mullions on all 4 firebox windows (장명등 창살)
+              // Carved granite lattice cross-mullions on all 4 firebox windows
               [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(a => {
-                addStyledMesh(new THREE.BoxGeometry(0.24, 0.022, 0.024), 0xc9c4bb, 0.88, Math.sin(a) * 0.145, 0.86, Math.cos(a) * 0.145, 0, a, 0);
+                addStyledMesh(new THREE.BoxGeometry(0.24, 0.020, 0.022), 0xc9c4bb, 0.88, Math.sin(a) * 0.145, 0.86, Math.cos(a) * 0.145, 0, a, 0);
+                addStyledMesh(new THREE.BoxGeometry(0.020, 0.24, 0.022), 0xc9c4bb, 0.88, Math.sin(a) * 0.145, 0.86, Math.cos(a) * 0.145, 0, a, 0);
               });
+              // Sculpted 4-sided eave collar + curved stone roof + sculpted 4-sided lotus finial
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.31, 1.005], [0.34, 1.038], [0.46, 1.058], [0.48, 1.082]
+              ], 4, Math.PI / 4), 0xbdb8af, 0.88, 0, 0, 0);
+              addMesh(makeLowPolyRoofGeo(4, 0.54, 0.09, 0.28, 0.28, 0.065, 3), lpMat(0xd8d4cb, 0.86, { tex: 'stone', vertexColors: true }), 0, 1.065, 0, 0, Math.PI / 4);
+              addStyledMesh(makeLotusFinialGeo(0.092, 0.168, 4, Math.PI / 4), 0xdedad1, 0.85, 0, 1.330, 0);
             }
 
           } else if (style === 'china') {
             const goldMat = lpMat(0xe3b13c, 0.36, { metalness: 0.42, tex: 'none' });
-            const roofMat = lpMat(0x262d36, 0.68, { tex: 'tile', vertexColors: true });
+            const roofMat = lpMat(0x283540, 0.72, { tex: 'tile', vertexColors: true });
 
             if (lanternVar === 0) {
-              // 중국 등불 1: 쑤저우 황실 이중비첨 육각정자 — 황금 사슬로 튼튼히 매달린 홍등롱 + 난간 + 주홍 기둥
+              // 중국 등불 1: 쑤저우 황실 이중비첨 육각정자 — 수미좌 조각 기단 + 주홍 기둥 + 황금 호리병 보정 + 홍등롱
               const glowMat = makeLanternLightRig(0xff5232, 0xf22a14, 0xff5f36, 0.68, 4.2, 1.12);
-              addStyledMesh(new THREE.CylinderGeometry(0.68, 0.78, 0.17, 6), 0xf0ece3, 0.76, 0, 0.065, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.60, 0.64, 0.065, 6), 0xc42a22, 0.62, 0, 0.172, 0, 0, 0, 0, { tex: 'wood' });
+              // Sculpted hexagonal white-marble Sumeru plinth (须弥座)
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.84, -0.02], [0.81, 0.065], [0.74, 0.092], [0.71, 0.138], [0.74, 0.165], [0.68, 0.180]
+              ], 6, 0), 0xeee9df, 0.78, 0, 0, 0);
               for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * Math.PI * 2;
-                addStyledMesh(new THREE.CylinderGeometry(0.036, 0.044, 0.64, 6), 0xc42a22, 0.62, Math.cos(a) * 0.48, 0.505, Math.sin(a) * 0.48, 0, 0, 0, { tex: 'wood' });
-                // Stylish carved crimson pavilion railing connecting pillars (leave front entry open at i===1)
+                const px = Math.cos(a) * 0.56, pz = Math.sin(a) * 0.56;
+                addStyledMesh(new THREE.CylinderGeometry(0.044, 0.048, 0.72, 6), 0xc42a22, 0.62, px, 0.50, pz, 0, 0, 0, { tex: 'wood' });
+                addStyledMesh(new THREE.CylinderGeometry(0.064, 0.072, 0.065, 6), 0xf0ece3, 0.78, px, 0.17, pz);
                 if (i !== 1) {
-                  const aNext = ((i + 1) / 6) * Math.PI * 2;
-                  const mx = (Math.cos(a) + Math.cos(aNext)) * 0.24;
-                  const mz = (Math.sin(a) + Math.sin(aNext)) * 0.24;
-                  addStyledMesh(new THREE.BoxGeometry(0.46, 0.032, 0.032), 0xc42a22, 0.62, mx, 0.32, mz, 0, -(a + aNext) * 0.5 + Math.PI / 2, 0, { tex: 'wood' });
+                  const a2 = ((i + 1) / 6) * Math.PI * 2;
+                  const mx = (px + Math.cos(a2) * 0.56) * 0.5, mz = (pz + Math.sin(a2) * 0.56) * 0.5;
+                  const rotY = -Math.atan2(Math.sin(a2) * 0.56 - pz, Math.cos(a2) * 0.56 - px);
+                  addStyledMesh(new THREE.BoxGeometry(0.54, 0.042, 0.045), 0xc42a22, 0.62, mx, 0.36, mz, 0, rotY, 0, { tex: 'wood' });
+                  addStyledMesh(new THREE.BoxGeometry(0.54, 0.024, 0.032), 0x99201a, 0.64, mx, 0.25, mz, 0, rotY, 0, { tex: 'wood' });
                 }
               }
-              addStyledMesh(new THREE.CylinderGeometry(0.54, 0.52, 0.078, 6), 0xe3b13c, 0.36, 0, 0.83, 0, 0, 0, 0, { tex: 'none', metalness: 0.42 });
-              addMesh(makeLowPolyRoofGeo(6, 0.98, 0.42, 0.30, 0.38, 0.17, 4), roofMat, 0, 0.81, 0);
+              addStyledMesh(new THREE.CylinderGeometry(0.60, 0.60, 0.08, 6), 0xc42a22, 0.62, 0, 0.87, 0, 0, 0, 0, { tex: 'wood' });
+              addMesh(makeLowPolyRoofGeo(6, 0.96, 0.28, 0.38, 0.30, 0.15, 4), roofMat, 0, 0.86, 0);
               for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * Math.PI * 2;
-                addMesh(new THREE.OctahedronGeometry(0.040, 0), goldMat, Math.cos(a) * 0.945, 0.972, Math.sin(a) * 0.945);
+                const ex = Math.cos(a) * 0.945, ez = Math.sin(a) * 0.945;
+                addMesh(new THREE.OctahedronGeometry(0.040, 0), goldMat, ex, 0.972, ez);
+                addMesh(new THREE.ConeGeometry(0.022, 0.042, 5), goldMat, ex, 0.918, ez, 0, 0, 0, false, false);
+                addMesh(new THREE.CylinderGeometry(0.007, 0.011, 0.036, 4), lpMat(0xc42a22, 0.62), ex, 0.880, ez, 0, 0, 0, false, false);
               }
               addStyledMesh(new THREE.CylinderGeometry(0.37, 0.39, 0.20, 6), 0xc42a22, 0.62, 0, 1.14, 0, 0, 0, 0, { tex: 'wood' });
               addMesh(makeLowPolyRoofGeo(6, 0.70, 0.05, 0.34, 0.40, 0.16, 4), roofMat, 0, 1.19, 0);
-              addMesh(new THREE.CylinderGeometry(0.068, 0.105, 0.048, 6), goldMat, 0, 1.535, 0);
-              addMesh(new THREE.OctahedronGeometry(0.090, 0), goldMat, 0, 1.60, 0);
+              // Sculpted golden gourd finial (葫芦宝顶)
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.11, 0.00], [0.075, 0.038], [0.095, 0.088], [0.048, 0.132], [0.068, 0.175], [0.030, 0.218], [0.0, 0.255]
+              ], 6, 0), 0xe3b13c, 0.36, 0, 1.515, 0, 0, 0, 0, { tex: 'none', metalness: 0.42 });
 
-              // Hanging red silk lanterns connected solidly to the eaves/ceiling via gold suspension chains!
+              // Hanging red silk lanterns connected solidly to the eaves/ceiling via gold suspension chains
               [[-0.68, 0.72, 0, 0.90], [0.68, 0.72, 0, 0.90], [0, 0.64, 0, 0.84]].forEach(([lx, ly, lz, anchorY], idx) => {
                 const r = idx === 2 ? 0.105 : 0.082;
                 const topCapY = ly + r * 0.88;
@@ -6898,14 +6950,19 @@
               });
 
             } else {
-              // 중국 등불 2: 쑤저우 백옥·주칠 육각 궁등 등롱 — 완전 밀착 결합 + 금장 연꽃 상륜
+              // 중국 등불 2: 쑤저우 백옥·주칠 육각 궁등 등롱 — 조각 백옥 수미좌 + 주칠 기둥 + 금장 연꽃 상륜
               const glowMat = makeLanternLightRig(0xff9248, 0xff5c1e, 0xff8d46, 0.96, 4.0, 1.06);
               addMossPad(0, 0.010, 0, 0.48, 0.05, 0.48, 0x4b7552);
-              addStyledMesh(new THREE.CylinderGeometry(0.33, 0.40, 0.12, 6), 0xf0ece3, 0.76, 0, 0.04, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.24, 0.29, 0.09, 6), 0xc42a22, 0.62, 0, 0.14, 0, 0, 0, 0, { tex: 'wood' });
-              addStyledMesh(new THREE.CylinderGeometry(0.088, 0.102, 0.56, 6), 0xc42a22, 0.62, 0, 0.45, 0, 0, 0, 0, { tex: 'wood' });
-              addMesh(new THREE.CylinderGeometry(0.118, 0.118, 0.038, 6), goldMat, 0, 0.44, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.25, 0.125, 0.11, 6), 0xf0ece3, 0.76, 0, 0.77, 0);
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.41, -0.02], [0.39, 0.045], [0.32, 0.068], [0.31, 0.105], [0.35, 0.128], [0.28, 0.145]
+              ], 6, 0), 0xf0ece3, 0.76, 0, 0, 0);
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.27, 0.140], [0.23, 0.185], [0.115, 0.215], [0.098, 0.425], [0.118, 0.455], [0.095, 0.485], [0.090, 0.715], [0.125, 0.735]
+              ], 6, 0), 0xc42a22, 0.62, 0, 0, 0, 0, 0, 0, { tex: 'wood' });
+              addMesh(new THREE.CylinderGeometry(0.126, 0.126, 0.032, 6), goldMat, 0, 0.455, 0);
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.125, 0.720], [0.215, 0.780], [0.265, 0.822], [0.245, 0.835]
+              ], 6, 0, 0.04), 0xf0ece3, 0.76, 0, 0, 0);
 
               addMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.29, 6), glowMat, 0, 0.96, 0, 0, 0, 0, false, false);
               for (let i = 0; i < 6; i++) {
@@ -6916,66 +6973,74 @@
               addMesh(makeLowPolyRoofGeo(6, 0.52, 0.06, 0.26, 0.38, 0.12, 3), roofMat, 0, 1.11, 0);
               for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * Math.PI * 2;
-                addMesh(new THREE.OctahedronGeometry(0.030, 0), goldMat, Math.cos(a) * 0.50, 1.224, Math.sin(a) * 0.50);
+                const ex = Math.cos(a) * 0.50, ez = Math.sin(a) * 0.50;
+                addMesh(new THREE.OctahedronGeometry(0.030, 0), goldMat, ex, 1.224, ez);
+                addMesh(new THREE.ConeGeometry(0.018, 0.034, 5), goldMat, ex, 1.178, ez, 0, 0, 0, false, false);
               }
-              addMesh(new THREE.CylinderGeometry(0.058, 0.088, 0.042, 6), goldMat, 0, 1.375, 0);
-              addMesh(new THREE.OctahedronGeometry(0.075, 0), goldMat, 0, 1.435, 0);
+              addStyledMesh(makeLotusFinialGeo(0.078, 0.155, 6, 0), 0xe3b13c, 0.36, 0, 1.355, 0, 0, 0, 0, { tex: 'none', metalness: 0.42 });
             }
 
           } else {
             if (lanternVar === 0) {
-              // 일본 석등 1: 교토 유키미도로 — 땅에 튼튼히 뿌리내린 3각 곡선 다리 + 완전 밀착 연꽃 상륜
+              // 일본 석등 1: 교토 유키미도로 — 곡선 3각 다리 + 조각 연꽃 중대 + 넓은 육각 삿갓 지붕 + 호주(宝珠)
               const glowMat = makeLanternLightRig(0xffd685, 0xff8d29, 0xffa442, 0.66, 3.8, 1.02);
-              const legMat  = lpMat(0x70706a, 0.88, { tex: 'stone', vertexColors: true });
+              const stoneLegMat = lpMat(0x888781, 0.88, { tex: 'stone', vertexColors: true });
               addMossPad(0, 0.010, 0, 0.54, 0.06, 0.54, 0x4f7342);
-              // Sculpted curved 3-leg tripod rooted solidly below y=0 right up into the base plate (zero floating!)
               for (let i = 0; i < 3; i++) {
-                const a = (i / 3) * Math.PI * 2 + 0.4;
-                const pFoot = [Math.cos(a) * 0.34, -0.025, Math.sin(a) * 0.34];
-                const pKnee = [Math.cos(a) * 0.30,  0.22,  Math.sin(a) * 0.30];
-                const pTop  = [Math.cos(a) * 0.18,  0.47,  Math.sin(a) * 0.18];
-                addContinuousBranch([pFoot, pKnee, pTop], [0.068, 0.056, 0.048], legMat, { segs: 6, shadeBot: 0.72, shadeTop: 1.02 });
+                const a = (i / 3) * Math.PI * 2 + 0.3;
+                const ca = Math.cos(a), sa = Math.sin(a);
+                addContinuousBranch(
+                  [[ca * 0.33, -0.02, sa * 0.33], [ca * 0.30, 0.18, sa * 0.30], [ca * 0.21, 0.35, sa * 0.21], [ca * 0.11, 0.47, sa * 0.11]],
+                  [0.068, 0.064, 0.060, 0.056],
+                  stoneLegMat, { segs: 6, shadeBot: 0.80, shadeTop: 1.04 }
+                );
               }
-              addStyledMesh(new THREE.CylinderGeometry(0.35, 0.25, 0.115, 6), 0x8f8e88, 0.88, 0, 0.48, 0);
-              addMesh(new THREE.CylinderGeometry(0.18, 0.18, 0.25, 6), glowMat, 0, 0.65, 0, 0, 0, 0, false, false);
+              // Sculpted lotus-flared chudai (중대)
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.19, 0.445], [0.29, 0.485], [0.355, 0.525], [0.335, 0.545]
+              ], 6, 0, 0.042), 0x8a8983, 0.88, 0, 0, 0);
+              addMesh(new THREE.CylinderGeometry(0.17, 0.17, 0.23, 6), glowMat, 0, 0.65, 0, 0, 0, 0, false, false);
               for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * Math.PI * 2;
-                addStyledMesh(new THREE.BoxGeometry(0.044, 0.27, 0.044), 0x70706a, 0.88, Math.cos(a) * 0.20, 0.65, Math.sin(a) * 0.20, 0, -a, 0);
+                addStyledMesh(new THREE.BoxGeometry(0.044, 0.25, 0.044), 0x8f8e88, 0.88, Math.cos(a) * 0.195, 0.65, Math.sin(a) * 0.195, 0, -a, 0);
               }
-              addStyledMesh(new THREE.CylinderGeometry(0.62, 0.56, 0.042, 6), 0x70706a, 0.88, 0, 0.77, 0);
-              addMesh(makeLowPolyRoofGeo(6, 0.66, 0.10, 0.25, 0.26, 0.05, 3), lpMat(0x8f8e88, 0.88, { tex: 'stone', vertexColors: true }), 0, 0.768, 0);
-              addMossPad(0.14, 0.885, 0.10, 0.16, 0.04, 0.14, 0x5c8249);
-              addStyledMesh(new THREE.CylinderGeometry(0.072, 0.115, 0.048, 6), 0x70706a, 0.88, 0, 1.025, 0);
-              addStyledMesh(new THREE.OctahedronGeometry(0.082, 0), 0x85847e, 0.86, 0, 1.09, 0);
-              // Carved hexagonal firebox lattice mullions (설견등롱 화창살)
               for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
                 addStyledMesh(new THREE.BoxGeometry(0.16, 0.020, 0.022), 0x70706a, 0.88, Math.cos(a) * 0.185, 0.65, Math.sin(a) * 0.185, 0, -a + Math.PI / 2, 0);
               }
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.24, 0.750], [0.57, 0.768], [0.62, 0.790]
+              ], 6, 0), 0x70706a, 0.88, 0, 0, 0);
+              addMesh(makeLowPolyRoofGeo(6, 0.66, 0.10, 0.25, 0.26, 0.05, 3), lpMat(0x8f8e88, 0.88, { tex: 'stone', vertexColors: true }), 0, 0.768, 0);
+              addMossPad(0.14, 0.885, 0.10, 0.16, 0.04, 0.14, 0x5c8249);
+              addStyledMesh(makeLotusFinialGeo(0.095, 0.165, 6, 0), 0x85847e, 0.86, 0, 1.005, 0);
 
             } else {
-              // 일본 석등 2: 교토 카스가도로 — 완전 밀착 육각 기단·화사·지붕·연꽃 상륜
+              // 일본 석등 2: 교토 카스가도로 — 일체형 조각 육각 기단·마디 기둥(竿)·연꽃 중대·곡면 지붕·호주(宝珠)
               const glowMat = makeLanternLightRig(0xffecb8, 0xffba52, 0xffce73, 0.99, 3.8, 0.98);
               addMossPad(0, 0.010, 0, 0.48, 0.055, 0.48, 0x4f7342);
-              addStyledMesh(new THREE.CylinderGeometry(0.32, 0.39, 0.13, 6), 0x70706a, 0.88, 0, 0.045, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.22, 0.31, 0.11, 6), 0x8f8e88, 0.88, 0, 0.16, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.108, 0.128, 0.56, 8), 0x8f8e88, 0.88, 0, 0.48, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.142, 0.142, 0.048, 8), 0x70706a, 0.88, 0, 0.48, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.30, 0.145, 0.13, 6), 0x70706a, 0.88, 0, 0.81, 0);
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.40, -0.02], [0.38, 0.075], [0.32, 0.115], [0.27, 0.175],
+                [0.21, 0.215], [0.132, 0.245], [0.122, 0.455], [0.148, 0.480],
+                [0.148, 0.505], [0.118, 0.530], [0.108, 0.735], [0.165, 0.765],
+                [0.265, 0.825], [0.315, 0.868], [0.295, 0.882]
+              ], 6, 0, 0.038), 0x8a8983, 0.88, 0, 0, 0);
               addMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.25, 6), glowMat, 0, 0.99, 0, 0, 0, 0, false, false);
               for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * Math.PI * 2;
                 addStyledMesh(new THREE.BoxGeometry(0.042, 0.27, 0.042), 0x8f8e88, 0.88, Math.cos(a) * 0.18, 0.99, Math.sin(a) * 0.18, 0, -a, 0);
               }
-              addStyledMesh(new THREE.CylinderGeometry(0.45, 0.40, 0.044, 6), 0x70706a, 0.88, 0, 1.115, 0);
-              addMesh(makeLowPolyRoofGeo(6, 0.49, 0.08, 0.26, 0.28, 0.075, 3), lpMat(0x8f8e88, 0.88, { tex: 'stone', vertexColors: true }), 0, 1.11, 0);
-              addStyledMesh(new THREE.CylinderGeometry(0.068, 0.105, 0.048, 6), 0x70706a, 0.88, 0, 1.375, 0);
-              addStyledMesh(new THREE.OctahedronGeometry(0.078, 0), 0x85847e, 0.86, 0, 1.438, 0);
-              addMossPad(-0.12, 1.24, 0.08, 0.13, 0.032, 0.11, 0x5c8249);
               for (let i = 0; i < 6; i++) {
                 const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
                 addStyledMesh(new THREE.BoxGeometry(0.145, 0.018, 0.020), 0x70706a, 0.88, Math.cos(a) * 0.168, 0.99, Math.sin(a) * 0.168, 0, -a + Math.PI / 2, 0);
+                addStyledMesh(new THREE.BoxGeometry(0.016, 0.215, 0.018), 0x70706a, 0.88, Math.cos(a) * 0.168, 0.99, Math.sin(a) * 0.168, 0, -a + Math.PI / 2, 0);
               }
+              addStyledMesh(makeCarvedLatheGeo([
+                [0.22, 1.095], [0.41, 1.112], [0.45, 1.134]
+              ], 6, 0), 0x70706a, 0.88, 0, 0, 0);
+              addMesh(makeLowPolyRoofGeo(6, 0.49, 0.08, 0.26, 0.28, 0.075, 3), lpMat(0x8f8e88, 0.88, { tex: 'stone', vertexColors: true }), 0, 1.11, 0);
+              addStyledMesh(makeLotusFinialGeo(0.088, 0.162, 6, 0), 0x85847e, 0.86, 0, 1.355, 0);
+              addMossPad(-0.12, 1.24, 0.08, 0.13, 0.032, 0.11, 0x5c8249);
             }
           }
 
@@ -7178,8 +7243,8 @@
               }
               const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.20, bevelEnabled: false, curveSegments: 1 });
               geo.translate(0, 0, -0.10);
-              const nonIdx = geo.toNonIndexed();
-              geo.dispose();
+              const nonIdx = (geo.index && typeof geo.toNonIndexed === 'function') ? geo.toNonIndexed() : geo;
+              if (nonIdx !== geo) geo.dispose();
               nonIdx.computeVertexNormals();
               applyFacetVertexAO(nonIdx, 0.89, 1.04, 0.016);
               return nonIdx;
@@ -7201,8 +7266,8 @@
               sh.closePath();
               const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 1 });
               geo.translate(0, 0, -depth * 0.5);
-              const nonIdx = geo.toNonIndexed();
-              geo.dispose();
+              const nonIdx = (geo.index && typeof geo.toNonIndexed === 'function') ? geo.toNonIndexed() : geo;
+              if (nonIdx !== geo) geo.dispose();
               nonIdx.computeVertexNormals();
               applyFacetVertexAO(nonIdx, 0.84, 1.06, 0.018);
               return nonIdx;
@@ -7341,8 +7406,8 @@
               }
               const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false, curveSegments: 1 });
               geo.rotateX(-Math.PI / 2);
-              const nonIdx = geo.toNonIndexed();
-              geo.dispose();
+              const nonIdx = (geo.index && typeof geo.toNonIndexed === 'function') ? geo.toNonIndexed() : geo;
+              if (nonIdx !== geo) geo.dispose();
               nonIdx.computeVertexNormals();
               applyFacetVertexAO(nonIdx, 0.82, 1.08, 0.022);
               return nonIdx;
@@ -7997,43 +8062,473 @@
           }
 
         // =========================================================================
-        // 7. STEPPING STONES: 일본 토비이시 | 한국 박석 징검돌 | 중국 조약돌길
+        // 7. STEPPING STONES: 일본 토비이시 | 한국 박석 징검돌 | 중국 청석 디딤돌
         // =========================================================================
         } else if (type === 'stepping') {
-          const colors = style === 'korea'
-            ? [0xcbc6bc, 0xb8b3a9, 0xd4cfc5, 0xc0bbb0] // 한국식 밝은 화강암 박석
-            : style === 'china'
-              ? [0xe2ded6, 0x7c8f86, 0xd4cfc6, 0x8ea197] // 중국식 백옥·비취 조약돌
-              : [0x8c867c, 0x767168, 0x9b9489, 0x827c72]; // 일본식 강돌 토비이시
           const offsets = getSteppingLayout(seed);
-          offsets.forEach((o, i) => {
-            const mat = lpMat(colors[i], style === 'china' ? 0.68 : 0.84, { tex: 'stone', vertexColors: true });
-            const sides = style === 'korea' ? 6 : style === 'china' ? 8 : 7;
-            // 2-segment chiseled beveled-rim stepping stone with subtle hand-dressed facet irregularity
-            const rawSt = new THREE.CylinderGeometry(o.r * 0.86, o.r * 1.04, 0.096, sides, 2);
-            const rPos = rawSt.attributes.position;
-            for (let vi = 0; vi < rPos.count; vi++) {
-              const vx = rPos.getX(vi), vy = rPos.getY(vi), vz = rPos.getZ(vi);
-              const rad = Math.hypot(vx, vz);
-              if (rad > 0.005) {
-                const ang = Math.atan2(vz, vx);
-                const midBulge = Math.abs(vy) < 0.02 ? 1.07 : 1.0;
-                const chip = 1.0 + Math.sin(ang * 3 + i * 2.1 + seed * 0.13) * 0.055;
-                rPos.setXYZ(vi, vx * midBulge * chip, vy, vz * midBulge * chip);
+          if (style === 'china') {
+            // 중국식: 강남·쑤저우 정통 청석판 팅부 (青石板 汀步 — 차분한 청회색 면취 직사각 청석 디딤돌)
+            const qCols = [0x5e6872, 0x6a747e, 0x56606a, 0x717b84];
+            offsets.forEach((o, i) => {
+              const rawSt = makeCarvedLatheGeo([
+                [o.r * 1.12, -0.020], [o.r * 1.10, 0.036], [o.r * 1.02, 0.068], [o.r * 0.92, 0.080]
+              ], 4, Math.PI / 4 + o.rot * 0.18);
+              const rPos = rawSt.attributes.position;
+              for (let vi = 0; vi < rPos.count; vi++) {
+                const vx = rPos.getX(vi), vy = rPos.getY(vi), vz = rPos.getZ(vi);
+                const topShift = vy > 0.065 ? (Math.sin(vx * 7 + vz * 5 + i * 1.7) * 0.003) : 0;
+                rPos.setXYZ(vi, vx, vy + topShift, vz);
               }
-            }
-            const stGeo = rawSt.toNonIndexed ? rawSt.toNonIndexed() : rawSt;
-            if (stGeo !== rawSt) rawSt.dispose();
-            stGeo.computeVertexNormals();
-            applyFacetVertexAO(stGeo, 0.78, 1.09, 0.032);
-            const st = addMesh(stGeo, mat, o.x, 0.044, o.z, 0, o.rot, 0);
-            st.scale.set(o.sx, 1, o.sz); applyWorldSpaceUV(st.geometry, 1.55, o.sx, 1, o.sz, true);
-          });
+              rawSt.computeVertexNormals();
+              const st = addStyledMesh(rawSt, qCols[i % qCols.length], 0.80, o.x, 0, o.z, 0, 0, 0, { tex: 'stone', aoBot: 0.75, aoTop: 1.09 });
+              st.scale.set(o.sx * 1.14, 1, o.sz * 0.82);
+            });
+          } else if (style === 'korea') {
+            // 한국식: 자연 치석 화강암 박석 징검돌 (薄石 — 정으로 쪼아낸 듯 자연스러운 부정형 화강암 판석 5장)
+            const kCols = [0xdad5cb, 0xcac4b9, 0xe1dcd2, 0xc4beb3, 0xd3cec4];
+            const flipB = (Math.abs(seed) % 2 === 0) ? 1 : -1;
+            const bStones = [
+              { x: -0.74, z:  0.095 * flipB, r: 0.215, h: 0.056, sx: 1.16, sz: 0.96, sides: 5, rot:  0.28 },
+              { x: -0.34, z: -0.078 * flipB, r: 0.245, h: 0.064, sx: 1.06, sz: 1.14, sides: 6, rot: -0.22 },
+              { x:  0.04, z:  0.062 * flipB, r: 0.235, h: 0.060, sx: 1.18, sz: 0.98, sides: 5, rot:  0.17 },
+              { x:  0.41, z: -0.085 * flipB, r: 0.225, h: 0.058, sx: 1.08, sz: 1.12, sides: 6, rot: -0.31 },
+              { x:  0.75, z:  0.072 * flipB, r: 0.205, h: 0.054, sx: 1.12, sz: 0.94, sides: 5, rot:  0.24 }
+            ];
+            bStones.forEach((o, i) => {
+              const rawSt = makeCarvedLatheGeo([
+                [o.r * 1.08, -0.018],
+                [o.r * 1.05,  o.h * 0.48],
+                [o.r * 0.97,  o.h * 0.86],
+                [o.r * 0.87,  o.h]
+              ], o.sides, o.rot + (seed % 7) * 0.19);
+              const rPos = rawSt.attributes.position;
+              for (let vi = 0; vi < rPos.count; vi++) {
+                const vx = rPos.getX(vi), vy = rPos.getY(vi), vz = rPos.getZ(vi);
+                const ang = Math.atan2(vz, vx);
+                // Natural hand-split granite edge irregularity + very subtle flat-hewn top texture
+                const split = 1.0 + Math.sin(ang * 2 + i * 2.7 + seed * 0.17) * 0.095 + Math.cos(ang * 3 - i * 1.4) * 0.045;
+                const flatRipple = vy > o.h * 0.88 ? (Math.sin(vx * 7.5 + vz * 6.2 + i * 1.9) * 0.0032) : 0;
+                rPos.setXYZ(vi, vx * split, vy + flatRipple, vz * split);
+              }
+              rawSt.computeVertexNormals();
+              const st = addStyledMesh(rawSt, kCols[(i + Math.abs(seed)) % kCols.length], 0.87, o.x, 0, o.z, 0, 0, 0, { tex: 'stone', aoBot: 0.78, aoTop: 1.09 });
+              st.scale.set(o.sx, 1, o.sz);
+            });
+          } else {
+            // 일본식: 교토 자연 화산암 토비이시(飛び石) — 둥글게 다듬은 어깨 + 자연 요철 상면 + 흙에 묻힌 하단
+            const jCols = [0x888278, 0x746f66, 0x979085, 0x7f796f];
+            offsets.forEach((o, i) => {
+              const rawSt = makeCarvedLatheGeo([
+                [o.r * 1.02, -0.020], [o.r * 1.08, 0.034], [o.r * 0.96, 0.078], [o.r * 0.76, 0.094]
+              ], 7, o.rot);
+              const rPos = rawSt.attributes.position;
+              for (let vi = 0; vi < rPos.count; vi++) {
+                const vx = rPos.getX(vi), vy = rPos.getY(vi), vz = rPos.getZ(vi);
+                const ang = Math.atan2(vz, vx);
+                const chip = 1.0 + Math.sin(ang * 3 + i * 2.3 + seed * 0.13) * 0.075 + Math.cos(ang * 2 - i) * 0.04;
+                rPos.setXYZ(vi, vx * chip, vy, vz * chip);
+              }
+              rawSt.computeVertexNormals();
+              const st = addStyledMesh(rawSt, jCols[i % jCols.length], 0.86, o.x, 0, o.z, 0, 0, 0, { tex: 'stone', aoBot: 0.76, aoTop: 1.10 });
+              st.scale.set(o.sx, 1, o.sz);
+            });
+          }
           addMossPad(-0.45, 0.008, 0.0, 0.14, 0.04, 0.13, 0x5c8547);
           addMossPad( 0.46, 0.008, 0.01, 0.13, 0.04, 0.12, 0x6f9656);
           addGrassTuft(-0.48, 0.012, -0.09, 0x5f8c4a);
           addGrassTuft( 0.48, 0.012,  0.10, 0x6d9955);
-          addPebbleArc(0.0, 0.02, 0.42, 4, style === 'china' ? 0xdcd8d0 : style === 'korea' ? 0xc2bdb2 : 0x8a847a);
+          // Delicate low-poly garden wildflower buds tucked beside the moss
+          [[-0.43, 0.052, 0.06, 0xf7efe4], [0.44, 0.048, -0.05, 0xf2c6d0]].forEach(([fx, fy, fz, fcol]) => {
+            addStyledMesh(new THREE.OctahedronGeometry(0.026, 0), fcol, 0.68, fx, fy, fz, 0, 0.4, 0, { tex: 'none', cast: false });
+            addStyledMesh(new THREE.OctahedronGeometry(0.013, 0), 0xf2c94c, 0.55, fx, fy + 0.014, fz, 0, 0, 0, { tex: 'none', cast: false });
+          });
+          addPebbleArc(0.0, 0.02, 0.42, 4, style === 'china' ? 0x626c76 : style === 'korea' ? 0xc2bdb2 : 0x8a847a);
+        } else if (type === 'wall') {
+          // =========================================================================
+          // Watertight Sculpted 3-Culture Low Traditional Garden Wall
+          // Clean continuous extruded curved-roof geometry (zero gaps, zero roof kinks, zero z-fighting)
+          // Shared local snap span X: -1.00..+1.00 (jointHalf = 0.96)
+          // =========================================================================
+
+          // 1) Watertight trapezoidal battered wall prism (wider at base, narrower at top)
+          const makeTaperedWallGeo = (w, h, dBot, dTop) => {
+            const g = new THREE.BoxGeometry(w, h, 1.0);
+            const pos = g.attributes.position;
+            for (let i = 0; i < pos.count; i++) {
+              const py = pos.getY(i);
+              const pz = pos.getZ(i);
+              const t = (py / h) + 0.5; // 0 bottom -> 1 top
+              pos.setZ(i, pz * (dBot + (dTop - dBot) * t));
+            }
+            g.computeVertexNormals();
+            return g;
+          };
+
+          // 2a) Watertight extruded convex/star-shaped 2D profile along X (outward CCW normals)
+          //     profilePts: [z, y] ordered clockwise in (z right, y up) so (+z) x (+x) = +y outward
+          const makeExtrudedZProfileGeo = (profilePts, len) => {
+            const x0 = -len * 0.5, x1 = len * 0.5;
+            const n = profilePts.length;
+            const verts = [];
+            const pushTri = (a, b, c) => {
+              verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+            };
+            // Ensure consistent signed area in (z, y): we want CW in (z, y) so (p1-p0) x (+x) points outward
+            let area2 = 0;
+            for (let i = 0; i < n; i++) {
+              const p0 = profilePts[i], p1 = profilePts[(i + 1) % n];
+              area2 += p0[0] * p1[1] - p1[0] * p0[1];
+            }
+            const pts = area2 > 0 ? profilePts.slice().reverse() : profilePts;
+            for (let i = 0; i < n; i++) {
+              const p0 = pts[i], p1 = pts[(i + 1) % n];
+              const a = [x0, p0[1], p0[0]], b = [x1, p0[1], p0[0]];
+              const c = [x1, p1[1], p1[0]], d = [x0, p1[1], p1[0]];
+              pushTri(a, d, c);
+              pushTri(a, c, b);
+            }
+            let cz = 0, cy = 0;
+            for (let i = 0; i < n; i++) { cz += pts[i][0]; cy += pts[i][1]; }
+            cz /= n; cy /= n;
+            const c0 = [x0, cy, cz], c1 = [x1, cy, cz];
+            for (let i = 0; i < n; i++) {
+              const p0 = pts[i], p1 = pts[(i + 1) % n];
+              pushTri(c1, [x1, p0[1], p0[0]], [x1, p1[1], p1[0]]);
+              pushTri(c0, [x0, p1[1], p1[0]], [x0, p0[1], p0[0]]);
+            }
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+            g.computeVertexNormals();
+            return g;
+          };
+
+          // 2b) Watertight extruded curved roof strip (exact concave quad-strip end caps, outward CCW normals)
+          //     topPts & botPts: matched arrays of [z, y] from -zMax to +zMax
+          const makeExtrudedStripGeo = (topPts, botPts, len) => {
+            const x0 = -len * 0.5, x1 = len * 0.5;
+            const m = topPts.length;
+            const verts = [];
+            const pushTri = (a, b, c) => {
+              verts.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+            };
+            const pushQuad = (a, b, c, d) => { pushTri(a, b, c); pushTri(a, c, d); };
+            // Top surface (+Y outward), bottom surface (-Y outward), and exact concave end-cap quads (+X and -X)
+            for (let i = 0; i < m - 1; i++) {
+              const t0 = topPts[i], t1 = topPts[i + 1];
+              const b0 = botPts[i], b1 = botPts[i + 1];
+              // Top (+Y): (x0,t0) -> (x0,t1) -> (x1,t1) -> (x1,t0)
+              pushQuad([x0, t0[1], t0[0]], [x0, t1[1], t1[0]], [x1, t1[1], t1[0]], [x1, t0[1], t0[0]]);
+              // Bottom (-Y): (x0,b0) -> (x1,b0) -> (x1,b1) -> (x0,b1)
+              pushQuad([x0, b0[1], b0[0]], [x1, b0[1], b0[0]], [x1, b1[1], b1[0]], [x0, b1[1], b1[0]]);
+              // +X end cap (+X outward): t0 -> t1 -> b1 -> b0
+              pushQuad([x1, t0[1], t0[0]], [x1, t1[1], t1[0]], [x1, b1[1], b1[0]], [x1, b0[1], b0[0]]);
+              // -X end cap (-X outward): t0 -> b0 -> b1 -> t1
+              pushQuad([x0, t0[1], t0[0]], [x0, b0[1], b0[0]], [x0, b1[1], b1[0]], [x0, t1[1], t1[0]]);
+            }
+            // Left eave fascia (-Z outward at i=0) & Right eave fascia (+Z outward at i=m-1)
+            const tL = topPts[0], bL = botPts[0];
+            pushQuad([x0, tL[1], tL[0]], [x1, tL[1], tL[0]], [x1, bL[1], bL[0]], [x0, bL[1], bL[0]]);
+            const tR = topPts[m - 1], bR = botPts[m - 1];
+            pushQuad([x0, tR[1], tR[0]], [x0, bR[1], bR[0]], [x1, bR[1], bR[0]], [x1, tR[1], tR[0]]);
+
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+            g.computeVertexNormals();
+            return g;
+          };
+
+          // 3) Smooth concave East-Asian curved roof profile y(z) = yEave + rise * (1 - |z|/zMax)^curvePow
+          const buildCleanCurvedRoof = (cfg) => {
+            const {
+              len, ySoffit, yEave, rise, zMax, curvePow, thick,
+              tileCol, ribCol, medCol, ridgeCol, ridgeAccentCol,
+              soffitCol, rafterCol, ribCount, finialStyle, isChinaCrest
+            } = cfg;
+
+            const roofY = (absZ) => {
+              const u = Math.max(0, Math.min(1, absZ / zMax));
+              return yEave + rise * Math.pow(1 - u, curvePow);
+            };
+            // Exact roof tangent slope dy/dz at absZ > 0 (negative since y decreases toward eave)
+            const roofSlope = (absZ) => {
+              const u = Math.max(0.02, Math.min(0.99, absZ / zMax));
+              return -(rise * curvePow / zMax) * Math.pow(1 - u, curvePow - 1);
+            };
+
+            // A) Solid gable/attic core filling the entire space between ySoffit and the roof underside (ZERO hollow gap!)
+            const steps = 6;
+            const gablePts = [];
+            // Bottom flat seat resting cleanly on top of the wall frieze
+            const zSeat = Math.min(zMax * 0.44, 0.115);
+            gablePts.push([-zSeat, ySoffit - 0.008]);
+            gablePts.push([ zSeat, ySoffit - 0.008]);
+            // Trace underside of roof from +zSeat to -zSeat
+            for (let i = 0; i <= 4; i++) {
+              const z = zSeat - (i / 4) * (zSeat * 2);
+              gablePts.push([z, roofY(Math.abs(z)) - thick * 0.55]);
+            }
+            addStyledMesh(makeExtrudedZProfileGeo(gablePts, len - 0.06), soffitCol, 0.90, 0, 0, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.72, aoTop: 0.92 });
+
+            // B) Single watertight continuous curved roof shell (exact concave strip end caps, outward normals)
+            const shellTop = [], shellBot = [];
+            for (let i = -steps; i <= steps; i++) {
+              const z = (i / steps) * zMax;
+              const ry = roofY(Math.abs(z));
+              shellTop.push([z, ry]);
+              shellBot.push([z, ry - thick]);
+            }
+            addStyledMesh(makeExtrudedStripGeo(shellTop, shellBot, len), tileCol, 0.84, 0, 0, 0, 0, 0, 0, { tex: 'tile', aoBot: 0.78, aoTop: 1.08 });
+
+            // C) Continuous curved tile ribs (수키와 / 丸瓦) hugging the exact same roofY(z) curve + round eave medallions (수막새 / 軒丸瓦)
+            const ribSegs = 4;
+            const ribTop = [], ribBot = [];
+            for (let i = -ribSegs; i <= ribSegs; i++) {
+              const z = (i / ribSegs) * zMax;
+              const ry = roofY(Math.abs(z));
+              ribTop.push([z, ry + 0.022]);
+              ribBot.push([z, ry - 0.004]);
+            }
+            const sharedRibGeo = makeExtrudedStripGeo(ribTop, ribBot, 0.036);
+            const eaveSlope = Math.atan(-roofSlope(zMax * 0.92)); // positive tilt angle at eave
+            for (let ti = 0; ti < ribCount; ti++) {
+              const tx = -(len * 0.455) + (ti / (ribCount - 1)) * (len * 0.91);
+              // Clone geometry per rib so addStyledMesh can safely process & mergeStaticMeshesByMaterial batches all 9 into 1 draw call
+              addStyledMesh(sharedRibGeo.clone(), ribCol, 0.82, tx, 0, 0, 0, 0, 0, { tex: 'tile', aoBot: 0.82, aoTop: 1.12 });
+              // Circular eave-end medallions (수막새 / 軒丸瓦) flush at the exact eave edge
+              [-1, 1].forEach(side => {
+                addStyledMesh(
+                  new THREE.CylinderGeometry(0.022, 0.022, 0.018, 6),
+                  medCol, 0.80,
+                  tx, yEave + 0.004, side * (zMax + 0.006),
+                  Math.PI * 0.5 + side * eaveSlope * 0.55, 0, 0,
+                  { tex: 'tile' }
+                );
+              });
+            }
+            sharedRibGeo.dispose();
+
+            // D) Sloped wooden rafters (서까래 / 垂木) tucked flush under the roof eaves (following roofSlope!)
+            const rSpan = zMax - 0.04;
+            const rMidZ = (zSeat + zMax * 0.92) * 0.5;
+            const rMidY = roofY(rMidZ) - thick - 0.010;
+            const rAngle = Math.atan(-roofSlope(rMidZ));
+            const rCount = 9;
+            for (let ri = 0; ri < rCount; ri++) {
+              const rx = -(len * 0.44) + (ri / (rCount - 1)) * (len * 0.88);
+              [-1, 1].forEach(side => {
+                addStyledMesh(
+                  new THREE.CylinderGeometry(0.012, 0.012, rSpan * 0.72, 5),
+                  rafterCol, 0.88,
+                  rx, rMidY, side * rMidZ,
+                  Math.PI * 0.5 + side * rAngle, 0, 0,
+                  { tex: 'wood' }
+                );
+              });
+            }
+            // Longitudinal timber purlins (도리 / 桁) seated right under the rafters
+            [-zSeat, zSeat].forEach(pz => {
+              addStyledMesh(new THREE.BoxGeometry(len - 0.05, 0.026, 0.032), rafterCol, 0.88, 0, ySoffit + 0.008, pz, 0, 0, 0, { tex: 'wood' });
+            });
+
+            // E) Solid multi-course ridge (용마루 / 棟) seated flush onto roofY(0) with zero gap
+            const yPeak = roofY(0);
+            addStyledMesh(new THREE.BoxGeometry(len + 0.02, 0.048, 0.098), ridgeCol, 0.82, 0, yPeak + 0.016, 0, 0, 0, 0, { tex: 'tile', aoBot: 0.80, aoTop: 1.08 });
+            if (ridgeAccentCol) {
+              addStyledMesh(new THREE.BoxGeometry(len - 0.01, 0.018, 0.084), ridgeAccentCol, 0.88, 0, yPeak + 0.046, 0, 0, 0, 0, { tex: 'stone' });
+            }
+            const yUpperRidge = ridgeAccentCol ? (yPeak + 0.068) : (yPeak + 0.052);
+            if (isChinaCrest) {
+              // Suzhou pierced ridge crest (花脊) cleanly bridged onto the base ridge
+              for (let ci = 0; ci < 6; ci++) {
+                const cx = -0.78 + (ci / 5) * 1.56;
+                addStyledMesh(new THREE.BoxGeometry(0.058, 0.036, 0.046), ribCol, 0.82, cx, yPeak + 0.052, 0, 0, 0, 0, { tex: 'tile' });
+              }
+              addStyledMesh(new THREE.BoxGeometry(len + 0.02, 0.026, 0.072), ridgeCol, 0.80, 0, yPeak + 0.078, 0, 0, 0, 0, { tex: 'tile', aoBot: 0.82, aoTop: 1.12 });
+            } else {
+              addStyledMesh(new THREE.BoxGeometry(len + 0.02, 0.032, 0.076), ridgeCol, 0.80, 0, yUpperRidge, 0, 0, 0, 0, { tex: 'tile', aoBot: 0.82, aoTop: 1.12 });
+              addStyledMesh(new THREE.CylinderGeometry(0.024, 0.026, len + 0.03, 6), ribCol, 0.80, 0, yUpperRidge + 0.022, 0, 0, 0, Math.PI * 0.5, { tex: 'tile' });
+            }
+
+            // F) Sculpted cultural ridge-end finials (오니가와라 / 망새 / 翘角) seated cleanly on ridge ends
+            [-1, 1].forEach(ex => {
+              const px = ex * (len * 0.502);
+              if (finialStyle === 'japan') {
+                addStyledMesh(new THREE.BoxGeometry(0.050, 0.098, 0.106), ridgeCol, 0.80, px, yPeak + 0.055, 0, 0, 0, -ex * 0.06, { tex: 'tile' });
+                addStyledMesh(new THREE.CylinderGeometry(0.030, 0.030, 0.060, 6), ribCol, 0.80, px + ex * 0.012, yPeak + 0.058, 0, 0, 0, Math.PI * 0.5, { tex: 'tile' });
+              } else if (finialStyle === 'korea') {
+                addStyledMesh(new THREE.BoxGeometry(0.078, 0.082, 0.102), ridgeCol, 0.80, px, yPeak + 0.062, 0, 0, 0, -ex * 0.16, { tex: 'tile' });
+                addStyledMesh(new THREE.BoxGeometry(0.052, 0.044, 0.084), ribCol, 0.80, px + ex * 0.020, yPeak + 0.096, 0, 0, 0, -ex * 0.24, { tex: 'tile' });
+              } else {
+                addStyledMesh(new THREE.BoxGeometry(0.088, 0.072, 0.096), ridgeCol, 0.80, px, yPeak + 0.074, 0, 0, 0, -ex * 0.26, { tex: 'tile' });
+                addStyledMesh(new THREE.BoxGeometry(0.056, 0.048, 0.068), ribCol, 0.80, px + ex * 0.032, yPeak + 0.112, 0, 0, 0, -ex * 0.40, { tex: 'tile' });
+              }
+            });
+          };
+
+          if (style === 'korea') {
+            // ===============================================================
+            // 한국식: 한옥 전통 기와 돌담 / 화초담 (Giwa Doldam)
+            // ===============================================================
+            // 1) 화강암 지대석 (y: 0.00..0.092)
+            for (let bi = 0; bi < 4; bi++) {
+              const bx = -0.75 + bi * 0.50;
+              addStyledMesh(new THREE.BoxGeometry(0.494, 0.092, 0.295), bi % 2 === 0 ? 0x8d908b : 0x828581, 0.90, bx, 0.046, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.72, aoTop: 1.04 });
+            }
+            // 2) 경사진 황토 심벽 (y: 0.088..0.562, 지대석에 견고히 밀착)
+            addStyledMesh(makeTaperedWallGeo(1.94, 0.474, 0.245, 0.202), 0xb7a182, 0.92, 0, 0.325, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.80, aoTop: 1.04 });
+
+            // 3) 입체 자연 화강암 막돌 쌓기 (3단 엇갈림, 심벽 안에 반쯤 묻혀 안정감 확보)
+            const kStoneCols = [0x9ea19c, 0x8b8f8b, 0xa9a59b, 0x7d817f, 0xb2ada3];
+            const kRows = [
+              { y: 0.162, r: 0.082, count: 6 },
+              { y: 0.295, r: 0.078, count: 5 },
+              { y: 0.422, r: 0.072, count: 6 }
+            ];
+            kRows.forEach((row, ri) => {
+              const span = 1.76;
+              const step = span / row.count;
+              for (let ci = 0; ci < row.count; ci++) {
+                const bx = -span * 0.5 + step * (ci + 0.5) + (rng() - 0.5) * 0.022;
+                if (Math.abs(bx) > 0.88) continue;
+                const col = kStoneCols[(ri * 5 + ci + (seed % 5)) % kStoneCols.length];
+                const sx = 1.44 + rng() * 0.30;
+                const sy = 0.74 + rng() * 0.14;
+                const sz = 0.48 + rng() * 0.12;
+                const zOff = 0.106 - ri * 0.008;
+                [-1, 1].forEach(side => {
+                  const stGeo = new THREE.DodecahedronGeometry(row.r, 0);
+                  stGeo.scale(sx, sy, sz);
+                  addStyledMesh(stGeo, col, 0.89, bx, row.y + (rng() - 0.5) * 0.012, side * zOff, (rng() - 0.5) * 0.10, (rng() - 0.5) * 0.14, (rng() - 0.5) * 0.10, { tex: 'stone', aoBot: 0.76, aoTop: 1.09 });
+                });
+              }
+            });
+
+            // 양 끝단 다듬은 화강암 모서리 기둥 (직선·90° 스냅 이음새)
+            [-0.96, 0.96].forEach(ex => {
+              addStyledMesh(new THREE.BoxGeometry(0.148, 0.480, 0.270), 0x8e918d, 0.88, ex, 0.328, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.76, aoTop: 1.06 });
+              addStyledMesh(new THREE.BoxGeometry(0.168, 0.040, 0.288), 0xa2a49f, 0.86, ex, 0.558, 0, 0, 0, 0, { tex: 'stone' });
+            });
+
+            // 4) 꽃담 전돌 띠 (y: 0.50..0.544) + 회반죽 띠 (y: 0.544..0.608, 지붕 속채움과 빈틈없이 결합)
+            for (let ti = 0; ti < 10; ti++) {
+              const bx = -0.84 + (ti / 9) * 1.68;
+              addStyledMesh(new THREE.BoxGeometry(0.145, 0.042, 0.226), ti % 2 === 0 ? 0x6f6963 : 0x876856, 0.88, bx, 0.522, 0, 0, 0, 0, { tex: 'stone' });
+            }
+            addStyledMesh(new THREE.BoxGeometry(2.00, 0.064, 0.226), 0xe8e3d7, 0.90, 0, 0.576, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.86, aoTop: 1.06 });
+
+            // 5) 일체형 곡선 한옥 기와 지붕 (박공 속채움 + 곡선 지붕 + 수키와 + 수막새 + 서까래 + 용마루·망새)
+            buildCleanCurvedRoof({
+              len: 2.08, ySoffit: 0.606, yEave: 0.616, rise: 0.142, zMax: 0.278, curvePow: 1.45, thick: 0.036,
+              tileCol: 0x373c43, ribCol: 0x4b515a, medCol: 0x606770,
+              ridgeCol: 0x2f343b, ridgeAccentCol: 0xe0dad0, soffitCol: 0xd9d2c4, rafterCol: 0x5b4432,
+              ribCount: 9, finialStyle: 'korea', isChinaCrest: false
+            });
+
+            addMossPad(-0.82, 0.012,  0.165, 0.14, 0.038, 0.095, 0x577c43);
+            addMossPad( 0.72, 0.012, -0.165, 0.12, 0.034, 0.085, 0x658b4e);
+            addGrassTuft(-0.76, 0.014, 0.185, 0x5e8a48);
+
+          } else if (style === 'china') {
+            // ===============================================================
+            // 중국식: 소주 원림 백벽 화창 담장 (苏州园林 粉墙黛瓦 · 漏窗)
+            // ===============================================================
+            // 1) 2단 청석 수미좌(须弥座) 기단 (y: 0.00..0.138)
+            addStyledMesh(new THREE.BoxGeometry(2.04, 0.072, 0.298), 0x737980, 0.88, 0, 0.036, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.72, aoTop: 1.04 });
+            addStyledMesh(new THREE.BoxGeometry(1.98, 0.046, 0.258), 0x858b92, 0.87, 0, 0.095, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.78, aoTop: 1.06 });
+            addStyledMesh(new THREE.BoxGeometry(2.02, 0.024, 0.280), 0x949aa0, 0.86, 0, 0.128, 0, 0, 0, 0, { tex: 'stone' });
+
+            // 2) 소주 粉墙(백벽) 좌·우 본체 (y: 0.136..0.608, 지붕 속채움까지 빈틈없이 연결)
+            addStyledMesh(makeTaperedWallGeo(0.64, 0.472, 0.224, 0.196), 0xeeeae0, 0.90, -0.64, 0.372, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.84, aoTop: 1.06 });
+            addStyledMesh(makeTaperedWallGeo(0.64, 0.472, 0.224, 0.196), 0xeeeae0, 0.90,  0.64, 0.372, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.84, aoTop: 1.06 });
+            // 화창 하단 턱 (y: 0.136..0.232) & 상단 인방 (y: 0.518..0.608)
+            addStyledMesh(makeTaperedWallGeo(0.66, 0.096, 0.224, 0.214), 0xeeeae0, 0.90, 0, 0.184, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.84, aoTop: 1.05 });
+            addStyledMesh(makeTaperedWallGeo(0.66, 0.090, 0.204, 0.196), 0xeeeae0, 0.90, 0, 0.563, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.86, aoTop: 1.06 });
+            // 좌·우 백벽 입체 몰딩 띠
+            [-0.64, 0.64].forEach(wx => {
+              addStyledMesh(new THREE.BoxGeometry(0.46, 0.022, 0.228), 0xdad5c9, 0.88, wx, 0.534, 0, 0, 0, 0, { tex: 'stone' });
+              addStyledMesh(new THREE.BoxGeometry(0.46, 0.022, 0.238), 0xdad5c9, 0.88, wx, 0.204, 0, 0, 0, 0, { tex: 'stone' });
+            });
+
+            // 양 끝단 벽주(壁柱) 기둥 + 청석 주두(柱头) — 스냅 결합부
+            [-0.96, 0.96].forEach(ex => {
+              addStyledMesh(new THREE.BoxGeometry(0.146, 0.474, 0.252), 0xe3dfd4, 0.88, ex, 0.372, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.80, aoTop: 1.06 });
+              addStyledMesh(new THREE.BoxGeometry(0.172, 0.034, 0.276), 0x767c84, 0.86, ex, 0.592, 0, 0, 0, 0, { tex: 'stone' });
+            });
+
+            // 3) 중앙 소주 팔각 투조 화창 (漏窗: 깊은 창틀 + 돌출 창턱 + 빙렬·마름모·중앙 육각 메달리온)
+            const winFrameCol = 0x454c55;
+            const latticeCol = 0x585e67;
+            addStyledMesh(new THREE.BoxGeometry(0.56, 0.036, 0.248), winFrameCol, 0.85,  0,     0.520, 0, 0, 0, 0, { tex: 'stone' });
+            addStyledMesh(new THREE.BoxGeometry(0.58, 0.038, 0.262), winFrameCol, 0.85,  0,     0.232, 0, 0, 0, 0, { tex: 'stone' });
+            addStyledMesh(new THREE.BoxGeometry(0.038, 0.28, 0.240), winFrameCol, 0.85, -0.305, 0.376, 0, 0, 0, 0, { tex: 'stone' });
+            addStyledMesh(new THREE.BoxGeometry(0.038, 0.28, 0.240), winFrameCol, 0.85,  0.305, 0.376, 0, 0, 0, 0, { tex: 'stone' });
+            [[-0.258, 0.480,  Math.PI * 0.25], [ 0.258, 0.480, -Math.PI * 0.25], [-0.258, 0.272, -Math.PI * 0.25], [ 0.258, 0.272,  Math.PI * 0.25]].forEach(([cx, cy, cz]) => {
+              addStyledMesh(new THREE.BoxGeometry(0.122, 0.032, 0.238), winFrameCol, 0.85, cx, cy, 0, 0, 0, cz, { tex: 'stone' });
+            });
+            addStyledMesh(new THREE.BoxGeometry(0.58, 0.018, 0.058), latticeCol, 0.84, 0, 0.376, 0, 0, 0, 0, { tex: 'stone' });
+            addStyledMesh(new THREE.BoxGeometry(0.018, 0.27, 0.058), latticeCol, 0.84, 0, 0.376, 0, 0, 0, 0, { tex: 'stone' });
+            [[-0.10, 0.376, Math.PI * 0.25], [0.10, 0.376, -Math.PI * 0.25], [-0.10, 0.376, -Math.PI * 0.25], [0.10, 0.376, Math.PI * 0.25]].forEach(([lx, ly, lz]) => {
+              addStyledMesh(new THREE.BoxGeometry(0.245, 0.016, 0.052), latticeCol, 0.84, lx, ly, 0, 0, 0, lz, { tex: 'stone' });
+            });
+            for (let hi = 0; hi < 6; hi++) {
+              const a = (hi / 6) * Math.PI * 2;
+              addStyledMesh(new THREE.BoxGeometry(0.060, 0.015, 0.064), winFrameCol, 0.82, Math.cos(a) * 0.050, 0.376 + Math.sin(a) * 0.050, 0, 0, 0, a + Math.PI * 0.5, { tex: 'stone' });
+            }
+
+            // 4) 일체형 소주 黛瓦(청회색 기와) 곡선 지붕 + 花脊(투조 용마루) + 翘角(비상하는 추녀)
+            buildCleanCurvedRoof({
+              len: 2.08, ySoffit: 0.606, yEave: 0.618, rise: 0.136, zMax: 0.272, curvePow: 1.48, thick: 0.034,
+              tileCol: 0x313842, ribCol: 0x424a56, medCol: 0x565f6d,
+              ridgeCol: 0x282e37, ridgeAccentCol: null, soffitCol: 0xe6e1d6, rafterCol: 0x453a32,
+              ribCount: 9, finialStyle: 'china', isChinaCrest: true
+            });
+
+            addMossPad(-0.62, 0.012,  0.155, 0.14, 0.036, 0.088, 0x4c7850);
+            addMossPad( 0.60, 0.012, -0.155, 0.13, 0.034, 0.082, 0x558458);
+            addGrassTuft(-0.65, 0.014, 0.168, 0x528255);
+
+          } else {
+            // ===============================================================
+            // 일본식: 교토 료안지 전통 흙담장 — 츠이지베이 (油土塀, Abura-tsuijibei)
+            // ===============================================================
+            // 1) 2단 교토 석재 기단 (y: 0.00..0.122)
+            for (let bi = 0; bi < 4; bi++) {
+              const bx = -0.75 + bi * 0.50;
+              addStyledMesh(new THREE.BoxGeometry(0.492, 0.088, 0.296), bi % 2 === 0 ? 0x7b7870 : 0x86827a, 0.90, bx, 0.044, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.72, aoTop: 1.04 });
+            }
+            addStyledMesh(new THREE.BoxGeometry(2.02, 0.036, 0.312), 0x918c82, 0.88, 0, 0.104, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.78, aoTop: 1.06 });
+
+            // 2) 경사진 유토베이(油土塀) 흙벽 본체 (y: 0.118..0.562, 덮개석과 밀착)
+            addStyledMesh(makeTaperedWallGeo(1.94, 0.444, 0.256, 0.198), 0xc8ae84, 0.92, 0, 0.340, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.80, aoTop: 1.05, jitter: 0.036 });
+            // 유채기름 흙벽 특유의 하단 세월 얼룩 층 (표면보다 0.006 돌출해 Z-fighting 방지)
+            addStyledMesh(makeTaperedWallGeo(1.90, 0.132, 0.264, 0.246), 0xb7996e, 0.94, 0, 0.188, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.82, aoTop: 1.02 });
+            // 교토 사찰 흙담 수평 줄눈(定規筋) 2줄
+            addStyledMesh(new THREE.BoxGeometry(1.91, 0.014, 0.236), 0xd8c39f, 0.90, 0, 0.362, 0, 0, 0, 0, { tex: 'stone' });
+            addStyledMesh(new THREE.BoxGeometry(1.91, 0.014, 0.220), 0xd8c39f, 0.90, 0, 0.462, 0, 0, 0, 0, { tex: 'stone' });
+            // 처마 아래 흰 회벽(漆喰) 띠 (y: 0.560..0.608, 지붕 속채움과 빈틈없이 결합)
+            addStyledMesh(new THREE.BoxGeometry(1.98, 0.050, 0.222), 0xeae4d6, 0.90, 0, 0.584, 0, 0, 0, 0, { tex: 'stone', aoBot: 0.86, aoTop: 1.06 });
+
+            // 3) 짙은 삼나무(杉) 수직 기둥 3개 + 주춧돌 받침 + 상단 가로 보(桁)
+            [-0.96, 0, 0.96].forEach((px, idx) => {
+              const pw = idx === 1 ? 0.078 : 0.132;
+              const pd = idx === 1 ? 0.266 : 0.284;
+              addStyledMesh(new THREE.BoxGeometry(pw, 0.476, pd), 0x4a392c, 0.88, px, 0.358, 0, 0, 0, 0, { tex: 'wood', aoBot: 0.74, aoTop: 1.05 });
+              addStyledMesh(new THREE.BoxGeometry(pw + 0.018, 0.036, pd + 0.018), 0x352a22, 0.86, px, 0.136, 0, 0, 0, 0, { tex: 'wood' });
+            });
+            addStyledMesh(new THREE.BoxGeometry(2.04, 0.038, 0.252), 0x463528, 0.88, 0, 0.556, 0, 0, 0, 0, { tex: 'wood', aoBot: 0.80, aoTop: 1.05 });
+
+            // 4) 일체형 교토 이부시 기와(燻し瓦) 곡선 지붕 (박공 속채움 + 연속 마루가와라 + 노키마루가와라 + 오니가와라)
+            buildCleanCurvedRoof({
+              len: 2.08, ySoffit: 0.606, yEave: 0.616, rise: 0.138, zMax: 0.274, curvePow: 1.42, thick: 0.035,
+              tileCol: 0x454b52, ribCol: 0x596068, medCol: 0x6c737c,
+              ridgeCol: 0x383e45, ridgeAccentCol: 0xcfc9bc, soffitCol: 0xe2dbcc, rafterCol: 0x4c3a2c,
+              ribCount: 9, finialStyle: 'japan', isChinaCrest: false
+            });
+
+            addMossPad(-0.84, 0.012,  0.165, 0.15, 0.040, 0.095, 0x527840);
+            addMossPad( 0.78, 0.012, -0.165, 0.13, 0.035, 0.085, 0x608649);
+            addGrassTuft(0.84, 0.014, 0.178, 0x5a8545);
+          }
         } else if (type === 'rare_sakura') {
           // 봄 5% 레어: 노출 뿌리·입체 꽃구름·5잎 벚꽃 낙화가 어우러진 저폴리곤 벚꽃나무 (Sakura)
           const barkMat = lpMat(0x4a342e, 0.90, { tex: 'wood', vertexColors: true });
@@ -8289,15 +8784,18 @@
           const ornGeo = _getSharedUnitGeo('xmas_orn');
 
           tiers.forEach((tr, ti) => {
-            const rawCone = new THREE.ConeGeometry(tr.r, tr.h, 8);
-            const coneGeo = rawCone.toNonIndexed ? rawCone.toNonIndexed() : rawCone;
-            if (coneGeo !== rawCone) rawCone.dispose();
-            coneGeo.computeVertexNormals();
+            const coneGeo = makeCarvedLatheGeo([
+              [tr.r * 0.40, -tr.h * 0.50],
+              [tr.r * 1.04, -tr.h * 0.36],
+              [tr.r * 0.84, -tr.h * 0.12],
+              [tr.r * 0.52,  tr.h * 0.18],
+              [tr.r * 0.20,  tr.h * 0.38],
+              [0.0,          tr.h * 0.50]
+            ], 9, ti * 0.38, 0.10);
             applyWorldSpaceUV(coneGeo, 1.55);
             applyFacetVertexAO(coneGeo, 0.76, 1.10, 0.032);
             const cone = new THREE.Mesh(coneGeo, lpMat(tr.col, 0.84, { tex: 'foliage', vertexColors: true }));
             cone.position.set(0, tr.y, 0);
-            cone.rotation.y = ti * 0.38;
             cone.castShadow = true;
             cone.receiveShadow = true;
             treePivot.add(cone);
@@ -8313,33 +8811,79 @@
             snowRing.rotation.y = ti * 0.38;
             treePivot.add(snowRing);
 
-            // 각 단의 실제 원뿔 경사면에 밀착된 오너먼트 볼 (공중 부양 0%)
-            const perTier = ti < 2 ? 4 : 2;
+            // 각 단의 바깥쪽 솔가지 표면에 또렷하게 걸린 로우폴리 오너먼트 볼 + 금색 고리 캡
+            const capMat = lpMat(0xe8be4a, 0.36, { metalness: 0.40, tex: 'none' });
+            const fairyMat = lpMat(0xfff4c8, 0.30, { tex: 'none', emissive: 0xffdf7a, emissiveIntensity: 0.92 });
+            const perTier = ti === 0 ? 6 : ti === 1 ? 5 : ti === 2 ? 4 : 3;
             for (let oi = 0; oi < perTier; oi++) {
-              const ang = (oi / perTier) * Math.PI * 2 + ti * 0.95 + (seed % 7) * 0.3;
-              const yRel = -tr.h * 0.30 + (oi % 2) * (tr.h * 0.14);
-              const slopeT = (tr.h * 0.5 - yRel) / tr.h;
-              const orad = tr.r * slopeT * 0.94;
+              const ang = (oi / perTier) * Math.PI * 2 + ti * 0.68 + (seed % 7) * 0.25;
+              const isHigh = (oi % 2 === 1) && ti < 3;
+              const yRel = isHigh ? -tr.h * 0.14 : -tr.h * 0.34;
+              // Match actual sculpted lathe surface radius (+ outward offset so baubles sit cleanly outside boughs)
+              const surfR = isHigh ? tr.r * 0.86 : tr.r * 1.02;
+              const orad = surfR + 0.036;
+              const bx = Math.cos(ang) * orad, by = tr.y + yRel, bz = Math.sin(ang) * orad;
               const ball = new THREE.Mesh(ornGeo, ornMats[(ti * 3 + oi) % ornMats.length]);
-              ball.position.set(Math.cos(ang) * orad, tr.y + yRel, Math.sin(ang) * orad);
+              ball.position.set(bx, by, bz);
+              const bs = ti === 3 ? 0.92 : 1.18; ball.scale.set(bs, bs, bs);
               treePivot.add(ball);
+              const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.018, 5), capMat);
+              cap.position.set(bx, by + (ti === 3 ? 0.044 : 0.056), bz);
+              treePivot.add(cap);
+            }
+            // 은은하게 반짝이는 미니 페어리 전구 비즈 (각 단 바깥 둘레)
+            const lightCnt = ti === 0 ? 7 : ti === 1 ? 6 : ti === 2 ? 5 : 4;
+            for (let li = 0; li < lightCnt; li++) {
+              const la = ((li + 0.5) / lightCnt) * Math.PI * 2 + ti * 0.42;
+              const ly = tr.y - tr.h * 0.24 + Math.sin(li * 1.7 + ti) * (tr.h * 0.08);
+              const lr = tr.r * 0.95 + 0.022;
+              const bead = new THREE.Mesh(ornGeo, fairyMat);
+              bead.position.set(Math.cos(la) * lr, ly, Math.sin(la) * lr);
+              bead.scale.set(0.46, 0.46, 0.46);
+              treePivot.add(bead);
             }
           });
 
-          // 꼭대기 황금 별 (★ — 최상단 원뿔 꼭짓점 y=1.40에 단단히 결합)
-          const starMat = lpMat(0xffdc4d, 0.35, { metalness: 0.25, tex: 'none', emissive: 0xffb820, emissiveIntensity: 0.85 });
-          const starCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.036, 0.05, 6), starMat);
-          starCollar.position.set(0, 1.39, 0);
+          // 꼭대기 입체 5각 로우폴리 황금 별 (★ — 20면체 컷팅 크리스탈 스타 토퍼)
+          const starMat = lpMat(0xffdf59, 0.30, { metalness: 0.32, tex: 'none', emissive: 0xffbc28, emissiveIntensity: 0.90 });
+          const starCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.040, 0.065, 6), starMat);
+          starCollar.position.set(0, 1.40, 0);
           treePivot.add(starCollar);
-          const starA = new THREE.Mesh(new THREE.OctahedronGeometry(0.112, 0), starMat);
-          starA.position.set(0, 1.44, 0);
-          starA.scale.set(1.0, 1.3, 0.45);
-          treePivot.add(starA);
-          const starB = new THREE.Mesh(new THREE.OctahedronGeometry(0.112, 0), starMat);
-          starB.position.set(0, 1.44, 0);
-          starB.rotation.z = Math.PI * 0.25;
-          starB.scale.set(1.0, 1.0, 0.45);
-          treePivot.add(starB);
+          const buildLowPolyStarGeo = (rOut, rIn, depth) => {
+            const verts = [];
+            const pts = [];
+            for (let i = 0; i < 10; i++) {
+              const a = (i / 10) * Math.PI * 2 + Math.PI * 0.5;
+              const r = (i % 2 === 0) ? rOut : rIn;
+              pts.push([Math.cos(a) * r, Math.sin(a) * r]);
+            }
+            for (let i = 0; i < 10; i++) {
+              const p0 = pts[i], p1 = pts[(i + 1) % 10];
+              verts.push(0, 0, depth, p0[0], p0[1], 0, p1[0], p1[1], 0);
+              verts.push(0, 0, -depth, p1[0], p1[1], 0, p0[0], p0[1], 0);
+            }
+            const g = new THREE.BufferGeometry();
+            g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+            g.computeVertexNormals();
+            return g;
+          };
+          const starMesh = new THREE.Mesh(buildLowPolyStarGeo(0.155, 0.064, 0.052), starMat);
+          starMesh.position.set(0, 1.50, 0);
+          treePivot.add(starMesh);
+
+          // 눈밭 위 아기자기한 로우폴리 선물 상자 3개 + 십자 리본
+          const gifts = [
+            { x:  0.24, z:  0.22, w: 0.145, h: 0.115, d: 0.145, rot:  0.35, box: 0xc93838, rib: 0xf4c842 },
+            { x: -0.25, z:  0.18, w: 0.125, h: 0.100, d: 0.125, rot: -0.45, box: 0x2c6e49, rib: 0xf5efe0 },
+            { x:  0.04, z: -0.27, w: 0.135, h: 0.095, d: 0.115, rot:  0.18, box: 0xf0e6d2, rib: 0xc93838 }
+          ];
+          gifts.forEach(gf => {
+            const by = 0.046 + gf.h * 0.5;
+            addStyledMesh(new THREE.BoxGeometry(gf.w, gf.h, gf.d), gf.box, 0.72, gf.x, by, gf.z, 0, gf.rot, 0, { tex: 'none' });
+            addStyledMesh(new THREE.BoxGeometry(gf.w + 0.008, gf.h + 0.008, 0.024), gf.rib, 0.45, gf.x, by, gf.z, 0, gf.rot, 0, { tex: 'none' });
+            addStyledMesh(new THREE.BoxGeometry(0.024, gf.h + 0.008, gf.d + 0.008), gf.rib, 0.45, gf.x, by, gf.z, 0, gf.rot, 0, { tex: 'none' });
+            addStyledMesh(new THREE.OctahedronGeometry(0.026, 0), gf.rib, 0.42, gf.x, by + gf.h * 0.5 + 0.016, gf.z, 0, gf.rot, 0, { tex: 'none' });
+          });
 
           swayNodes.push({ node: treePivot, phase: seed * 0.01, amp: 0.022, speed: 1.2 });
 
@@ -8360,6 +8904,7 @@
           pine: [1.35, 1.35],
           maple: [1.35, 1.35],
           stepping: [1.85, 0.90],
+          wall: [2.25, 0.72],
           rare_sakura: [1.45, 1.45],
           rare_frog: [1.45, 1.35],
           rare_golden_maple: [1.45, 1.45],
@@ -8637,6 +9182,10 @@
             } else if (type === 'stepping') {
               // Subtle patchy winter frost on stone edges
               if (drift < 0.52) continue;
+            } else if (type === 'wall') {
+              // Delicate winter snow along the tiled roof ridge & eaves only
+              if (avgY < 0.52) continue;
+              if (drift < 0.30) continue;
             } else if (type === 'tsukubai') {
               // Light snow on basin rim & bamboo spout, keeping mossy stone visible
               if (drift < 0.42) continue;
@@ -9067,6 +9616,7 @@
         bridge:            1.78, // Grand arched garden bridge
         lantern:           1.68, // Stately stone lantern / pavilion
         stepping:          1.52, // Flat river stepping stones
+        wall:              1.66, // Low traditional garden wall (snaps end-to-end & 90° corners)
         rock:              1.26, // Sleek, refined sculptural Zen stones (with 4-tier size variety)
         rare_sakura:       2.18, // Spring 5% rare cherry blossom tree
         rare_frog:         1.62, // Summer 5% rare frog holding umbrella
@@ -9093,6 +9643,7 @@
         const s = (ITEM_SCALES[item.type] || 1.0) * sv;
         let fp;
         if (item.type === 'bridge')   fp = { kind: 'box', hx: 1.12 * s, hz: 0.43 * s, r: 1.14 * s };
+        else if (item.type === 'wall') fp = { kind: 'box', hx: 1.02 * s, hz: 0.24 * s, r: 1.04 * s };
         else if (item.type === 'stepping') {
           const layout = getSteppingLayout(seed);
           fp = {
@@ -9395,99 +9946,6 @@
             }
           }
         }
-      }
-
-      function applyTinePhysics(cx, cy, dirX, dirY, radius, targetDepth, pushStrength) {
-        const w = state.simW;
-        const h = state.simH;
-        const hm = state.heightMap;
-        const { sx, sy } = getSimAxisScale();
-        const normX = -dirY;
-        const normY = dirX;
-        const rx = Math.max(1.2, radius * sx);
-        const ry = Math.max(1.2, radius * sy);
-        const outerX = rx * 2.25;
-        const outerY = ry * 2.25;
-
-        const minX = Math.max(1, Math.floor(cx - outerX));
-        const maxX = Math.min(w - 2, Math.ceil(cx + outerX));
-        const minY = Math.max(1, Math.floor(cy - outerY));
-        const maxY = Math.min(h - 2, Math.ceil(cy + outerY));
-
-        let totalRemoved = 0;
-
-        const invRx = 1 / rx;
-        const invRy = 1 / ry;
-        const rm = state.relaxMask;
-        for (let y = minY; y <= maxY; y++) {
-          const row = y * w;
-          const nyu = (y - cy) * invRy;
-          const nyuSq = nyu * nyu;
-          for (let x = minX; x <= maxX; x++) {
-            const nxu = (x - cx) * invRx;
-            const uSq = nxu * nxu + nyuSq;
-            if (uSq < 1.0) {
-              const idx = row + x;
-              const u = Math.sqrt(uSq);
-              const falloff = 0.5 * (1 + Math.cos(Math.PI * u));
-              if (rm && falloff > rm[idx]) rm[idx] = falloff;
-              const desired = targetDepth * falloff;
-              if (hm[idx] > desired) {
-                const delta = (hm[idx] - desired) * pushStrength;
-                hm[idx] -= delta;
-                totalRemoved += delta;
-              }
-            }
-          }
-        }
-
-        const areaNorm = 1 / Math.max(0.5, sx * sy);
-        if (totalRemoved > 0.001) {
-          const ridgeDist = radius * 1.22;
-          const deposit = totalRemoved * areaNorm * 0.088;
-          const invSimW = state.worldW / Math.max(1, w - 1);
-          const invSimH = state.worldD / Math.max(1, h - 1);
-          const halfW = state.worldW * 0.5;
-          const halfD = state.worldD * 0.5;
-          const hasItems = state.items.length > 0;
-          const splat = (px, py, amt, rad) => {
-            const srx = Math.max(1.2, rad * sx);
-            const sry = Math.max(1.2, rad * sy);
-            const invSrx = 1 / srx;
-            const invSry = 1 / sry;
-            const sx0 = Math.max(1, Math.floor(px - srx));
-            const sx1 = Math.min(w - 2, Math.ceil(px + srx));
-            const sy0 = Math.max(1, Math.floor(py - sry));
-            const sy1 = Math.min(h - 2, Math.ceil(py + sry));
-            const halfAmt = amt * 0.50;
-            for (let y = sy0; y <= sy1; y++) {
-              const row = y * w;
-              const nyu = (y - py) * invSry;
-              const nyuSq = nyu * nyu;
-              const wz = y * invSimH - halfD;
-              for (let x = sx0; x <= sx1; x++) {
-                const nxu = (x - px) * invSrx;
-                const uSq = nxu * nxu + nyuSq;
-                if (uSq < 1.0) {
-                  if (hasItems && isInsideAnyItemWorld(x * invSimW - halfW, wz, 0.02)) continue;
-                  const idx = row + x;
-                  const sf = 0.5 * (1 + Math.cos(Math.PI * Math.sqrt(uSq)));
-                  const nv = hm[idx] + halfAmt * sf;
-                  hm[idx] = nv > 1.25 ? 1.25 : nv;
-                  if (rm) {
-                    const m = sf * 0.85;
-                    if (m > rm[idx]) rm[idx] = m;
-                  }
-                }
-              }
-            }
-          };
-          splat(cx + normX * ridgeDist * sx, cy + normY * ridgeDist * sy, deposit, radius * 1.05);
-          splat(cx - normX * ridgeDist * sx, cy - normY * ridgeDist * sy, deposit, radius * 1.05);
-        }
-
-        state.dirtyBox = expandBox(state.dirtyBox, minX - 2, minY - 2, maxX + 2, maxY + 2);
-        return totalRemoved * areaNorm;
       }
 
       // Unified single-ridge overwrite rake physics:
@@ -10063,7 +10521,7 @@
         return { scaleVar: 1.0, heightVar: 1.0 };
       }
 
-      const SUPPORT_SURFACE_TYPES = new Set(['rock', 'bridge', 'stepping', 'tsukubai']);
+      const SUPPORT_SURFACE_TYPES = new Set(['rock', 'bridge', 'stepping', 'tsukubai', 'wall']);
       const _surfaceRaycaster = new THREE.Raycaster();
       const _surfaceOrigin = new THREE.Vector3();
       const _surfaceDown = new THREE.Vector3(0, -1, 0);
@@ -10105,7 +10563,7 @@
         // Ground-anchored supports (rocks, bridges, stepping stones, water basins) ALWAYS sit firmly in the sand
         // using minimum footprint sand height so NO rock ever floats over raked grooves or stacks onto another rock!
         if (SUPPORT_SURFACE_TYPES.has(type)) {
-          const footR = type === 'rock' ? 0.55 : type === 'bridge' ? 0.85 : 0.35;
+          const footR = type === 'rock' ? 0.55 : (type === 'bridge' || type === 'wall') ? 0.85 : 0.35;
           const sink = type === 'rock' ? 0.032 : type === 'stepping' ? 0.032 : 0.045;
           return sampleMinSandFootprintY(x, z, footR) - sink;
         }
@@ -10253,9 +10711,9 @@
           timeSpeedSetToast: (lbl) => `시간 속도를 ${lbl}로 맞췄어요`,
           presets: { island: '고요한 섬', bridge: '다리 정원', moon: '달빛 뜰', pond: '연못 뜰', forest: '숲 산책길', courtyard: '산수 회랑' },
           items: {
-            japan: { rock: '이끼 바위', lantern: '석등', tsukubai: '물확', bridge: '다리', pine: '소나무', maple: '단풍나무', stepping: '징검다리' },
-            korea: { rock: '기암 바위', lantern: '팔각석등', tsukubai: '석련지', bridge: '다리', pine: '소나무 분재', maple: '매화나무', stepping: '박석 징검돌' },
-            china: { rock: '곤산·영석', lantern: '육각정자', tsukubai: '월동문', bridge: '다리', pine: '영객송', maple: '대나무', stepping: '조약돌길' }
+            japan: { rock: '이끼 바위', lantern: '석등', tsukubai: '물확', bridge: '다리', pine: '소나무', maple: '단풍나무', stepping: '징검다리', wall: '흙담장' },
+            korea: { rock: '기암 바위', lantern: '팔각석등', tsukubai: '석련지', bridge: '다리', pine: '소나무 분재', maple: '매화나무', stepping: '박석 징검돌', wall: '기와 돌담' },
+            china: { rock: '곤산·영석', lantern: '육각정자', tsukubai: '월동문', bridge: '다리', pine: '영객송', maple: '대나무', stepping: '청석 디딤돌', wall: '화창 담장' }
           },
           aboutSubtitle: '손안의 작은 정원',
           aboutStory: '복잡한 하루 속에서 잠시 숨을 고를 수 있는 고요한 공간을, 늘 손에 닿는 작은 화면 안에 담고 싶었습니다. 모래결을 그리고 계절의 흐름을 바라보는 시간에 잔잔한 소리를 더해, 보고 듣는 것만으로도 마음이 차분해지는 작은 미디어 정원을 만들었습니다.',
@@ -10372,9 +10830,9 @@
           timeSpeedSetToast: (lbl) => `Time speed set to ${lbl}`,
           presets: { island: 'Quiet Island', bridge: 'Bridge Garden', moon: 'Moonlit Court', pond: 'Pond Court', forest: 'Forest Path', courtyard: 'Mountain Cloister' },
           items: {
-            japan: { rock: 'Moss Rock', lantern: 'Stone Lantern', tsukubai: 'Water Basin', bridge: 'Bridge', pine: 'Pine', maple: 'Maple', stepping: 'Stepping Stones' },
-            korea: { rock: 'Sculpted Rock', lantern: 'Octagonal Lantern', tsukubai: 'Lotus Basin', bridge: 'Bridge', pine: 'Bonsai Pine', maple: 'Plum Tree', stepping: 'Flagstones' },
-            china: { rock: 'Scholar Rock', lantern: 'Hex Pavilion', tsukubai: 'Moon Gate', bridge: 'Bridge', pine: 'Guest Pine', maple: 'Bamboo', stepping: 'Pebble Path' }
+            japan: { rock: 'Moss Rock', lantern: 'Stone Lantern', tsukubai: 'Water Basin', bridge: 'Bridge', pine: 'Pine', maple: 'Maple', stepping: 'Stepping Stones', wall: 'Earthen Wall' },
+            korea: { rock: 'Sculpted Rock', lantern: 'Octagonal Lantern', tsukubai: 'Lotus Basin', bridge: 'Bridge', pine: 'Bonsai Pine', maple: 'Plum Tree', stepping: 'Flagstones', wall: 'Stone Wall' },
+            china: { rock: 'Scholar Rock', lantern: 'Hex Pavilion', tsukubai: 'Moon Gate', bridge: 'Bridge', pine: 'Guest Pine', maple: 'Bamboo', stepping: 'Bluestone', wall: 'Lattice Wall' }
           },
           aboutSubtitle: 'A quiet garden in your hands',
           aboutStory: 'I wanted to hold a quiet space to catch your breath within the small screen always at your fingertips. Blending the rhythm of drawing sand and watching the seasons pass with gentle sound, I created a small media garden where simply looking and listening brings calm.',
@@ -10491,9 +10949,9 @@
           timeSpeedSetToast: (lbl) => `時間速度を${lbl}に設定しました`,
           presets: { island: '静かな島', bridge: '橋のある庭', moon: '月明かりの庭', pond: '池の庭', forest: '森の小道', courtyard: '山水回廊' },
           items: {
-            japan: { rock: '苔岩', lantern: '石灯籠', tsukubai: 'つくばい', bridge: '橋', pine: '松', maple: '紅葉', stepping: '飛び石' },
-            korea: { rock: '奇岩', lantern: '八角石灯', tsukubai: '石蓮池', bridge: '橋', pine: '松の盆栽', maple: '梅の木', stepping: '板石の道' },
-            china: { rock: '昆山・英石', lantern: '六角亭', tsukubai: '月洞門', bridge: '橋', pine: '迎客松', maple: '竹', stepping: '玉砂利道' }
+            japan: { rock: '苔岩', lantern: '石灯籠', tsukubai: 'つくばい', bridge: '橋', pine: '松', maple: '紅葉', stepping: '飛び石', wall: '築地塀' },
+            korea: { rock: '奇岩', lantern: '八角石灯', tsukubai: '石蓮池', bridge: '橋', pine: '松の盆栽', maple: '梅の木', stepping: '板石の道', wall: '瓦石垣' },
+            china: { rock: '昆山・英石', lantern: '六角亭', tsukubai: '月洞門', bridge: '橋', pine: '迎客松', maple: '竹', stepping: '青石飛び石', wall: '花窓壁' }
           },
           aboutSubtitle: '手のひらの小さな庭園',
           aboutStory: '慌ただしい日々の中でふと息を整えられる静かな場所を、いつも手の中にある小さな画面に収めたいと思いました。砂紋を描き季節の移ろいを眺めるひとときに穏やかな音を重ね、見て聴くだけで心が落ち着く小さなメディア庭園を作りました。',
@@ -10610,9 +11068,9 @@
           timeSpeedSetToast: (lbl) => `时间速度已设为 ${lbl}`,
           presets: { island: '静谧之岛', bridge: '小桥庭院', moon: '月光庭院', pond: '清池小院', forest: '林间小径', courtyard: '山水回廊' },
           items: {
-            japan: { rock: '苔石', lantern: '石灯笼', tsukubai: '蹲踞水钵', bridge: '小桥', pine: '松树', maple: '红枫', stepping: '汀步石' },
-            korea: { rock: '奇岩', lantern: '八角石灯', tsukubai: '石莲池', bridge: '小桥', pine: '松树盆景', maple: '梅树', stepping: '青石步砖' },
-            china: { rock: '昆山·英石', lantern: '六角亭', tsukubai: '月洞门', bridge: '小桥', pine: '迎客松', maple: '翠竹', stepping: '鹅卵石路' }
+            japan: { rock: '苔石', lantern: '石灯笼', tsukubai: '蹲踞水钵', bridge: '小桥', pine: '松树', maple: '红枫', stepping: '汀步石', wall: '土墙' },
+            korea: { rock: '奇岩', lantern: '八角石灯', tsukubai: '石莲池', bridge: '小桥', pine: '松树盆景', maple: '梅树', stepping: '薄石汀步', wall: '瓦石墙' },
+            china: { rock: '昆山·英石', lantern: '六角亭', tsukubai: '月洞门', bridge: '小桥', pine: '迎客松', maple: '翠竹', stepping: '青石汀步', wall: '花窗白墙' }
           },
           aboutSubtitle: '掌心中的一方静谧庭院',
           aboutStory: '我想在触手可及的方寸屏幕之间，留出一片能让呼吸慢下来的静谧空间。在勾勒沙纹、静观四季流转的片刻融入柔和声响，打造出这座只需静看与聆听便能安顿心境的小小媒体庭院。',
@@ -11996,6 +12454,7 @@
         else if (item.type === 'maple' || item.type === 'rare_sakura' || item.type === 'rare_golden_maple') b = { r: 1.08 * s, h: 1.74 * s * hMul };
         else if (item.type === 'lantern')   b = { r: 0.68 * s, h: 1.60 * s };
         else if (item.type === 'bridge')    b = { r: 1.28 * s, h: 0.76 * s };
+        else if (item.type === 'wall')      b = { r: 1.05 * s, h: 0.84 * s };
         else if (item.type === 'rock')      b = { r: 0.78 * s, h: 0.86 * s * hMul };
         else if (item.type === 'tsukubai')  b = { r: 0.88 * s, h: 0.72 * s };
         else if (item.type === 'rare_frog') b = { r: 0.52 * s, h: 0.68 * s };
@@ -12962,6 +13421,65 @@
         return null;
       }
 
+      // Magnetic end-to-end & 90° L-corner snapping for garden walls
+      function computeWallSnap(rawX, rawZ, movingWall = null, prevSnapKey = null) {
+        const sMove = (ITEM_SCALES.wall || 1.66) * ((movingWall && movingWall.scaleVar) || 1.0);
+        const Hm = 0.96 * sMove; // subtle overlap so end posts fuse cleanly with zero gap
+        const maxLimX = state.worldW * 0.5 - 0.52;
+        const maxLimZ = state.worldD * 0.5 - 0.52;
+        const baseThresh = 1.25;
+        const stickyThresh = 1.48;
+
+        let best = null;
+        let bestDist = Infinity;
+
+        for (let i = 0; i < state.items.length; i++) {
+          const other = state.items[i];
+          if (!other || other === movingWall || other.type !== 'wall') continue;
+          const sOther = (ITEM_SCALES.wall || 1.66) * (other.scaleVar || 1.0);
+          const Ho = 0.96 * sOther;
+          const c = Math.cos(other.rotY);
+          const s = Math.sin(other.rotY);
+          // Three.js Y-rotation: local (+1,0,0) -> (cos, -sin), local (0,0,+1) -> (sin, cos)
+          const tx = c, tz = -s;
+          const nx = s, nz = c;
+
+          for (let side = -1; side <= 1; side += 2) {
+            const jx = other.x + side * tx * Ho;
+            const jz = other.z + side * tz * Ho;
+            const candidates = [
+              // 0: straight continuation
+              { cx: jx + side * tx * Hm, cz: jz + side * tz * Hm, rotY: other.rotY, key: `${other.id}:${side}:S` },
+              // 1: 90° left corner turn
+              { cx: jx + nx * Hm, cz: jz + nz * Hm, rotY: other.rotY - Math.PI * 0.5, key: `${other.id}:${side}:L` },
+              // 2: 90° right corner turn
+              { cx: jx - nx * Hm, cz: jz - nz * Hm, rotY: other.rotY + Math.PI * 0.5, key: `${other.id}:${side}:R` }
+            ];
+            for (let k = 0; k < candidates.length; k++) {
+              const cand = candidates[k];
+              if (Math.abs(cand.cx) > maxLimX || Math.abs(cand.cz) > maxLimZ) continue;
+              const dist = Math.hypot(rawX - cand.cx, rawZ - cand.cz);
+              const thresh = (prevSnapKey && prevSnapKey === cand.key) ? stickyThresh : baseThresh;
+              if (dist >= thresh || dist >= bestDist) continue;
+              // Prevent overlapping directly on top of another existing wall
+              let occupied = false;
+              for (let j = 0; j < state.items.length; j++) {
+                const occ = state.items[j];
+                if (!occ || occ === movingWall || occ.type !== 'wall') continue;
+                if (Math.hypot(occ.x - cand.cx, occ.z - cand.cz) < Hm * 0.55) {
+                  occupied = true;
+                  break;
+                }
+              }
+              if (occupied) continue;
+              bestDist = dist;
+              best = { x: cand.cx, z: cand.cz, rotY: cand.rotY, jx, jz, key: cand.key };
+            }
+          }
+        }
+        return best;
+      }
+
       function findHitItem(wx, wz, e = null) {
         // First raycast directly against 3D object meshes so tapping tall trees, lanterns, or bridge ends is exact
         if (e && state.items.length > 0) {
@@ -13224,6 +13742,8 @@
           const existing = findHitItem(hit.pt.x, hit.pt.z, e);
           if (existing) {
             state.draggingItem = existing;
+            state._dragOrigRotY = existing.rotY;
+            state._wallSnapKey = null;
             selectItem(existing);
             if (existing.type === 'rare_frog') {
               audio.playFrogFlute(hit.xNorm);
@@ -13254,10 +13774,28 @@
               }
             }
             // Keep sand completely untouched while holding/positioning a new object; only displace on drop!
-            const item = addGardenItem(spawnType, clampedX, clampedZ, Math.random() * Math.PI * 2, placeSeed, null, null, true);
+            let initX = clampedX;
+            let initZ = clampedZ;
+            let initRotY = spawnType === 'wall' ? 0 : (Math.random() * Math.PI * 2);
+            let initSnap = null;
+            if (spawnType === 'wall') {
+              initSnap = computeWallSnap(clampedX, clampedZ, null, null);
+              if (initSnap) {
+                initX = initSnap.x;
+                initZ = initSnap.z;
+                initRotY = initSnap.rotY;
+              }
+            }
+            const item = addGardenItem(spawnType, initX, initZ, initRotY, placeSeed, null, null, true);
             item.mesh.position.y = item.y + 0.28;
             state.draggingItem = item;
+            state._dragOrigRotY = initRotY;
+            state._wallSnapKey = initSnap ? initSnap.key : null;
             selectItem(item);
+            if (initSnap) {
+              emitLightRipple(initSnap.jx, initSnap.jz, 0xfef3c7, 0.95, 1.45);
+              audio.playStoneTap(hit.xNorm);
+            }
             if (isSeasonalRare) {
               audio.playChime(hit.xNorm, 0.95);
               emitLightRipple(clampedX, clampedZ, null, 4.0, 5.2);
@@ -13357,8 +13895,30 @@
         if (state.draggingItem) {
           const it = state.draggingItem;
           if (hit) {
-            it.x = Math.max(-state.worldW / 2 + 0.52, Math.min(state.worldW / 2 - 0.52, hit.pt.x));
-            it.z = Math.max(-state.worldD / 2 + 0.52, Math.min(state.worldD / 2 - 0.52, hit.pt.z));
+            let nextX = Math.max(-state.worldW / 2 + 0.52, Math.min(state.worldW / 2 - 0.52, hit.pt.x));
+            let nextZ = Math.max(-state.worldD / 2 + 0.52, Math.min(state.worldD / 2 - 0.52, hit.pt.z));
+            if (it.type === 'wall') {
+              const snap = computeWallSnap(nextX, nextZ, it, state._wallSnapKey);
+              if (snap) {
+                nextX = snap.x;
+                nextZ = snap.z;
+                it.rotY = snap.rotY;
+                it.mesh.rotation.y = snap.rotY;
+                if (state._wallSnapKey !== snap.key) {
+                  state._wallSnapKey = snap.key;
+                  emitLightRipple(snap.jx, snap.jz, 0xfef3c7, 0.9, 1.35);
+                  audio.playStoneTap(hit.xNorm);
+                }
+              } else if (state._wallSnapKey) {
+                state._wallSnapKey = null;
+                if (typeof state._dragOrigRotY === 'number') {
+                  it.rotY = state._dragOrigRotY;
+                  it.mesh.rotation.y = it.rotY;
+                }
+              }
+            }
+            it.x = nextX;
+            it.z = nextZ;
             const hoverBaseY = computeItemSurfaceY(it.type, it.x, it.z, it);
             it.mesh.position.set(it.x, hoverBaseY + 0.28, it.z);
             selectRing.position.set(it.x, hoverBaseY + 0.06, it.z);
@@ -13519,6 +14079,7 @@
         state.preStrokeHeightMap = null;
         state.isDrawing = false;
         state.draggingItem = null;
+        state._wallSnapKey = null;
         state.lastSimPt = null;
         state.targetWorldPt = null;
         state.smoothTargetPt = null;
@@ -13712,16 +14273,10 @@
             }
           }
           state._timeApplyAcc = (state._timeApplyAcc || 0) + dt;
-          const timeApplyInterval = state.timeSpeed >= 3 ? 0.032 : 0.12;
+          const timeApplyInterval = 0.032;
           if (state._timeApplyAcc >= timeApplyInterval) {
             state._timeApplyAcc = 0;
             applyContinuousTime(state.timePhase);
-          }
-          _shadowThrottleAcc += dt;
-          const shadowInterval = state.timeSpeed >= 3 ? 0.032 : 0.14;
-          if (_shadowThrottleAcc >= shadowInterval) {
-            _shadowThrottleAcc = 0;
-            requestShadowUpdate();
           }
         }
 
@@ -13788,8 +14343,16 @@
           _prevToolZ = toolCursor.position.z;
           _prevToolYaw = toolCursor.rotation.y;
         }
-        if (state.draggingItem || state.isDrawing || state.autoAsmr || _tcMoved) {
+        if (!_isTouchDevice || state.draggingItem || state.isDrawing || state.autoAsmr || _tcMoved) {
+          _shadowThrottleAcc = 0;
           requestShadowUpdate();
+        } else {
+          // Keep swaying foliage & drifting sun shadows >= 33fps even while idle on touch devices
+          _shadowThrottleAcc += dt;
+          if (_shadowThrottleAcc >= 0.028) {
+            _shadowThrottleAcc = 0;
+            requestShadowUpdate();
+          }
         }
 
         // Update night fireflies (zero-closure indexed loop + squared-distance early-out)
@@ -16848,6 +17411,7 @@
       const resetTransientInteraction = () => {
         state.isDrawing = false;
         state.draggingItem = null;
+        state._wallSnapKey = null;
         state.targetWorldPt = null;
         state.smoothTargetPt = null;
         _toolInContactItemId = null;
@@ -17319,7 +17883,6 @@
       const shareShowcaseOverlay = document.getElementById('shareShowcaseOverlay');
       const btnCloseShareShowcase = document.getElementById('btnCloseShareShowcase');
       const btnSaveGardenPhoto = document.getElementById('btnSaveGardenPhoto');
-      const btnShareGarden = document.getElementById('btnShareGarden');
       const shareSheetModal = document.getElementById('shareSheetModal');
       const shareSheetCard = document.getElementById('shareSheetCard');
       const btnCloseShareSheet = document.getElementById('btnCloseShareSheet');
@@ -19272,9 +19835,6 @@ ${url}`;
       }
       if (btnSaveGardenPhoto) {
         btnSaveGardenPhoto.addEventListener('click', () => openPolaroidStudio('save'));
-      }
-      if (btnShareGarden) {
-        btnShareGarden.addEventListener('click', () => openPolaroidStudio('share'));
       }
       if (btnPolaroidDownload) {
         btnPolaroidDownload.addEventListener('click', () => downloadPolaroidPhoto(false));
