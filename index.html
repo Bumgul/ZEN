@@ -244,8 +244,67 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    .no-scrollbar::-webkit-scrollbar { display: none; }
-    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .dock-scroll {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+      -webkit-overflow-scrolling: touch;
+    }
+    .dock-scroll::-webkit-scrollbar {
+      display: none;
+    }
+    .dock-scroll .tool-btn {
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .dock-scroll.fade-right {
+      -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+      mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 22px), transparent 100%);
+    }
+    .dock-scroll.fade-left {
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 22px, #000 100%);
+      mask-image: linear-gradient(to right, transparent 0%, #000 22px, #000 100%);
+    }
+    .dock-scroll.fade-both {
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 22px, #000 calc(100% - 22px), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0%, #000 22px, #000 calc(100% - 22px), transparent 100%);
+    }
+    /* Always-visible tinted overlay scrollbar tucked inside main dock bottom padding (0px height impact) */
+    #dockScrollTrack {
+      position: absolute;
+      bottom: 1.5px;
+      height: 3px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.16);
+      pointer-events: none;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      z-index: 5;
+      touch-action: none;
+    }
+    #dockScrollTrack.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    #dockScrollTrack::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -5px;
+      bottom: -4px;
+    }
+    #dockScrollThumb {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 40%;
+      border-radius: 9999px;
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent-glow);
+      transition: background-color 0.4s ease, box-shadow 0.4s ease;
+    }
 
     #btnRemoveSelected {
       transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
@@ -1424,9 +1483,9 @@
     </div>
 
     <!-- Main Dock: Tools Panel or Objects Panel + Undo/Reset -->
-    <div class="glass-panel rounded-2xl p-1.5 flex items-center justify-between gap-1.5 max-w-full shadow-lg">
+    <div id="mainDockBar" class="relative glass-panel rounded-2xl p-1.5 flex items-center justify-between gap-1.5 max-w-full shadow-lg">
       <!-- Tools Panel -->
-      <div id="toolsPanel" class="flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <div id="toolsPanel" class="flex items-center gap-1 overflow-x-auto min-w-0 flex-1 dock-scroll">
         <button type="button" data-tool="rake" data-tines="5" class="main-tool tool-btn h-11 px-3 sm:px-3.5 rounded-xl flex items-center gap-1.5 text-xs font-medium shrink-0">
           <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
             <path d="M3 6h18M5 6v13M9.5 6v13M14.5 6v13M19 6v13" />
@@ -1465,25 +1524,26 @@
       </div>
 
       <!-- Objects Panel -->
-      <div id="objectsPanel" class="hidden flex items-center gap-1 overflow-x-auto no-scrollbar">
-        <button type="button" data-item="rock" class="item-opt tool-btn active h-11 px-3 rounded-xl text-xs font-medium shrink-0">이끼 바위</button>
+      <div id="objectsPanel" class="hidden flex items-center gap-1 overflow-x-auto min-w-0 flex-1 dock-scroll">
+        <button type="button" data-item="rock" class="item-opt tool-btn active h-11 px-3 rounded-xl text-xs font-medium shrink-0">바위</button>
         <button type="button" data-item="lantern" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">석등</button>
         <button type="button" data-item="tsukubai" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">물확</button>
         <button type="button" data-item="bridge" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">다리</button>
         <button type="button" data-item="pine" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">소나무</button>
         <button type="button" data-item="maple" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">단풍나무</button>
-        <button type="button" data-item="stepping" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">징검다리</button>
-        <button type="button" data-item="wall" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">흙담장</button>
+        <button type="button" data-item="stepping" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">디딤돌</button>
+        <button type="button" data-item="wall" class="item-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">담장</button>
       </div>
 
-      <!-- Presets Panel (6 Curated Traditional Zen Garden Layouts) -->
-      <div id="presetsPanel" class="hidden flex items-center gap-1 overflow-x-auto no-scrollbar">
+      <!-- Presets Panel (7 Curated Traditional Zen Garden Layouts) -->
+      <div id="presetsPanel" class="hidden flex items-center gap-1 overflow-x-auto min-w-0 flex-1 dock-scroll">
         <button type="button" data-preset="island" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">고요한 섬</button>
         <button type="button" data-preset="bridge" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">다리 정원</button>
         <button type="button" data-preset="moon" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">달빛 뜰</button>
         <button type="button" data-preset="pond" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">연못 뜰</button>
         <button type="button" data-preset="forest" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">숲 산책길</button>
         <button type="button" data-preset="courtyard" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">산수 회랑</button>
+        <button type="button" data-preset="walled" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">담장 정원</button>
       </div>
 
       <!-- Always-accessible Undo & Reset -->
@@ -1501,6 +1561,8 @@
 
 
       </div>
+      <!-- Always-visible tinted overlay scrollbar (zero height impact) -->
+      <div id="dockScrollTrack" aria-hidden="true"><div id="dockScrollThumb"></div></div>
     </div>
   </footer>
 
@@ -6133,10 +6195,12 @@
           return nonIdx;
         };
 
-        // Crisp faceted East-Asian sweeping concave roof (처마 곡선 / 비첨 / 軒反り)
+        // Crisp faceted East-Asian sweeping concave roof (처마 곡선 / 비첨 / 軒反り) — watertight closed 3D solid for accurate shadows & solid undersides
         const makeLowPolyRoofGeo = (sides, bottomR, topR, height, scoop = 0.28, cornerLift = 0.085, segsY = 4) => {
           const rings = [];
+          const innerRings = [];
           const cumSlant = [0];
+          const eaveThick = Math.max(0.022, Math.min(0.048, height * 0.13));
           for (let iy = 0; iy <= segsY; iy++) {
             const v = Math.max(0, Math.min(1, iy / Math.max(1, segsY)));
             const rProfile = bottomR + (topR - bottomR) * Math.pow(v, 0.72);
@@ -6145,16 +6209,18 @@
             const yVal = yBase + lift;
             const halfChord = rProfile * Math.sin(Math.PI / Math.max(3, sides));
             rings.push({ r: rProfile, y: yVal, halfChord });
+            innerRings.push({ r: Math.max(0.008, rProfile - eaveThick * 0.18), y: yVal - eaveThick, halfChord });
             if (iy > 0) {
               const dr = rProfile - rings[iy - 1].r;
               const dy = yVal - rings[iy - 1].y;
               cumSlant.push(cumSlant[iy - 1] + Math.hypot(dr, dy));
             }
           }
-          // Non-indexed per-facet quads with real chord-width & slant-length UVs (zero wrap seam, zero tile pinching!)
+          // Non-indexed per-facet closed manifold with real chord-width & slant-length UVs (zero wrap seam, solid shadow casting)
           const tileScale = 2.15;
           const positions = [];
           const uvs = [];
+          // 1) Outer roof slope (+r, +y)
           for (let iy = 0; iy < segsY; iy++) {
             const r0 = rings[iy], r1 = rings[iy + 1];
             const v0 = cumSlant[iy] * tileScale;
@@ -6175,6 +6241,66 @@
               positions.push(bx, by, bz, cx, cy, cz, dx, dy, dz);
               uvs.push(u0, v0, -u1, v1, u1, v1);
             }
+          }
+          // 2) Top apex cap (+Y)
+          const topRing = rings[segsY];
+          const vTop = cumSlant[segsY] * tileScale;
+          for (let ix = 0; ix < sides; ix++) {
+            const a0 = (ix / sides) * Math.PI * 2;
+            const a1 = ((ix + 1) / sides) * Math.PI * 2;
+            positions.push(
+              0, topRing.y, 0,
+              Math.cos(a1) * topRing.r, topRing.y, Math.sin(a1) * topRing.r,
+              Math.cos(a0) * topRing.r, topRing.y, Math.sin(a0) * topRing.r
+            );
+            uvs.push(0, vTop, 0.1, vTop, -0.1, vTop);
+          }
+          // 3) Solid eave fascia rim (outward +r)
+          const o0 = rings[0], i0 = innerRings[0];
+          const uEave = o0.halfChord * tileScale;
+          for (let ix = 0; ix < sides; ix++) {
+            const a0 = (ix / sides) * Math.PI * 2;
+            const a1 = ((ix + 1) / sides) * Math.PI * 2;
+            const tx0 = Math.cos(a0) * o0.r, ty0 = o0.y, tz0 = Math.sin(a0) * o0.r;
+            const tx1 = Math.cos(a1) * o0.r, ty1 = o0.y, tz1 = Math.sin(a1) * o0.r;
+            const bx0 = Math.cos(a0) * i0.r, by0 = i0.y, bz0 = Math.sin(a0) * i0.r;
+            const bx1 = Math.cos(a1) * i0.r, by1 = i0.y, bz1 = Math.sin(a1) * i0.r;
+            positions.push(bx0, by0, bz0, tx0, ty0, tz0, bx1, by1, bz1);
+            uvs.push(-uEave, -0.08, -uEave, 0, uEave, -0.08);
+            positions.push(bx1, by1, bz1, tx0, ty0, tz0, tx1, ty1, tz1);
+            uvs.push(uEave, -0.08, -uEave, 0, uEave, 0);
+          }
+          // 4) Recessed underside soffit (-r, -y) — casts full solid shadow in Three.js BackSide shadow pass!
+          for (let iy = 0; iy < segsY; iy++) {
+            const r0 = innerRings[iy], r1 = innerRings[iy + 1];
+            const v0 = cumSlant[iy] * tileScale;
+            const v1 = cumSlant[iy + 1] * tileScale;
+            const u0 = r0.halfChord * tileScale;
+            const u1 = r1.halfChord * tileScale;
+            for (let ix = 0; ix < sides; ix++) {
+              const a0 = (ix / sides) * Math.PI * 2;
+              const a1 = ((ix + 1) / sides) * Math.PI * 2;
+              const ax = Math.cos(a0) * r0.r, ay = r0.y, az = Math.sin(a0) * r0.r;
+              const bx = Math.cos(a1) * r0.r, by = r0.y, bz = Math.sin(a1) * r0.r;
+              const cx = Math.cos(a0) * r1.r, cy = r1.y, cz = Math.sin(a0) * r1.r;
+              const dx = Math.cos(a1) * r1.r, dy = r1.y, dz = Math.sin(a1) * r1.r;
+              positions.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+              uvs.push(-u0, v0, u0, v0, -u1, v1);
+              positions.push(bx, by, bz, dx, dy, dz, cx, cy, cz);
+              uvs.push(u0, v0, u1, v1, -u1, v1);
+            }
+          }
+          // 5) Inner apex cap (-Y)
+          const inTop = innerRings[segsY];
+          for (let ix = 0; ix < sides; ix++) {
+            const a0 = (ix / sides) * Math.PI * 2;
+            const a1 = ((ix + 1) / sides) * Math.PI * 2;
+            positions.push(
+              0, inTop.y, 0,
+              Math.cos(a0) * inTop.r, inTop.y, Math.sin(a0) * inTop.r,
+              Math.cos(a1) * inTop.r, inTop.y, Math.sin(a1) * inTop.r
+            );
+            uvs.push(0, vTop, -0.1, vTop, 0.1, vTop);
           }
           const nonIdx = new THREE.BufferGeometry();
           nonIdx.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -8071,7 +8197,7 @@
             const qCols = [0x5e6872, 0x6a747e, 0x56606a, 0x717b84];
             offsets.forEach((o, i) => {
               const rawSt = makeCarvedLatheGeo([
-                [o.r * 1.12, -0.020], [o.r * 1.10, 0.036], [o.r * 1.02, 0.068], [o.r * 0.92, 0.080]
+                [o.r * 1.14, -0.140], [o.r * 1.12, 0.038], [o.r * 1.02, 0.072], [o.r * 0.92, 0.086]
               ], 4, Math.PI / 4 + o.rot * 0.18);
               const rPos = rawSt.attributes.position;
               for (let vi = 0; vi < rPos.count; vi++) {
@@ -8088,16 +8214,16 @@
             const kCols = [0xdad5cb, 0xcac4b9, 0xe1dcd2, 0xc4beb3, 0xd3cec4];
             const flipB = (Math.abs(seed) % 2 === 0) ? 1 : -1;
             const bStones = [
-              { x: -0.74, z:  0.095 * flipB, r: 0.215, h: 0.056, sx: 1.16, sz: 0.96, sides: 5, rot:  0.28 },
-              { x: -0.34, z: -0.078 * flipB, r: 0.245, h: 0.064, sx: 1.06, sz: 1.14, sides: 6, rot: -0.22 },
-              { x:  0.04, z:  0.062 * flipB, r: 0.235, h: 0.060, sx: 1.18, sz: 0.98, sides: 5, rot:  0.17 },
-              { x:  0.41, z: -0.085 * flipB, r: 0.225, h: 0.058, sx: 1.08, sz: 1.12, sides: 6, rot: -0.31 },
-              { x:  0.75, z:  0.072 * flipB, r: 0.205, h: 0.054, sx: 1.12, sz: 0.94, sides: 5, rot:  0.24 }
+              { x: -0.74, z:  0.095 * flipB, r: 0.215, h: 0.072, sx: 1.16, sz: 0.96, sides: 5, rot:  0.28 },
+              { x: -0.34, z: -0.078 * flipB, r: 0.245, h: 0.080, sx: 1.06, sz: 1.14, sides: 6, rot: -0.22 },
+              { x:  0.04, z:  0.062 * flipB, r: 0.235, h: 0.076, sx: 1.18, sz: 0.98, sides: 5, rot:  0.17 },
+              { x:  0.41, z: -0.085 * flipB, r: 0.225, h: 0.074, sx: 1.08, sz: 1.12, sides: 6, rot: -0.31 },
+              { x:  0.75, z:  0.072 * flipB, r: 0.205, h: 0.070, sx: 1.12, sz: 0.94, sides: 5, rot:  0.24 }
             ];
             bStones.forEach((o, i) => {
               const rawSt = makeCarvedLatheGeo([
-                [o.r * 1.08, -0.018],
-                [o.r * 1.05,  o.h * 0.48],
+                [o.r * 1.10, -0.140],
+                [o.r * 1.06,  o.h * 0.46],
                 [o.r * 0.97,  o.h * 0.86],
                 [o.r * 0.87,  o.h]
               ], o.sides, o.rot + (seed % 7) * 0.19);
@@ -8119,7 +8245,7 @@
             const jCols = [0x888278, 0x746f66, 0x979085, 0x7f796f];
             offsets.forEach((o, i) => {
               const rawSt = makeCarvedLatheGeo([
-                [o.r * 1.02, -0.020], [o.r * 1.08, 0.034], [o.r * 0.96, 0.078], [o.r * 0.76, 0.094]
+                [o.r * 1.06, -0.140], [o.r * 1.08, 0.038], [o.r * 0.96, 0.082], [o.r * 0.76, 0.098]
               ], 7, o.rot);
               const rPos = rawSt.attributes.position;
               for (let vi = 0; vi < rPos.count; vi++) {
@@ -8133,16 +8259,17 @@
               st.scale.set(o.sx, 1, o.sz);
             });
           }
-          addMossPad(-0.45, 0.008, 0.0, 0.14, 0.04, 0.13, 0x5c8547);
-          addMossPad( 0.46, 0.008, 0.01, 0.13, 0.04, 0.12, 0x6f9656);
-          addGrassTuft(-0.48, 0.012, -0.09, 0x5f8c4a);
-          addGrassTuft( 0.48, 0.012,  0.10, 0x6d9955);
-          // Delicate low-poly garden wildflower buds tucked beside the moss
-          [[-0.43, 0.052, 0.06, 0xf7efe4], [0.44, 0.048, -0.05, 0xf2c6d0]].forEach(([fx, fy, fz, fcol]) => {
-            addStyledMesh(new THREE.OctahedronGeometry(0.026, 0), fcol, 0.68, fx, fy, fz, 0, 0.4, 0, { tex: 'none', cast: false });
-            addStyledMesh(new THREE.OctahedronGeometry(0.013, 0), 0xf2c94c, 0.55, fx, fy + 0.014, fz, 0, 0, 0, { tex: 'none', cast: false });
-          });
-          addPebbleArc(0.0, 0.02, 0.42, 4, style === 'china' ? 0x626c76 : style === 'korea' ? 0xc2bdb2 : 0x8a847a);
+          if (style !== 'korea') {
+            addMossPad(-0.45, 0.008, 0.0, 0.14, 0.04, 0.13, 0x5c8547);
+            addMossPad( 0.46, 0.008, 0.01, 0.13, 0.04, 0.12, 0x6f9656);
+            addGrassTuft(-0.48, 0.012, -0.09, 0x5f8c4a);
+            addGrassTuft( 0.48, 0.012,  0.10, 0x6d9955);
+            [[-0.43, 0.052, 0.06, 0xf7efe4], [0.44, 0.048, -0.05, 0xf2c6d0]].forEach(([fx, fy, fz, fcol]) => {
+              addStyledMesh(new THREE.OctahedronGeometry(0.026, 0), fcol, 0.68, fx, fy, fz, 0, 0.4, 0, { tex: 'none', cast: false });
+              addStyledMesh(new THREE.OctahedronGeometry(0.013, 0), 0xf2c94c, 0.55, fx, fy + 0.014, fz, 0, 0, 0, { tex: 'none', cast: false });
+            });
+            addPebbleArc(0.0, 0.02, 0.42, 4, style === 'china' ? 0x626c76 : 0x8a847a);
+          }
         } else if (type === 'wall') {
           // =========================================================================
           // Watertight Sculpted 3-Culture Low Traditional Garden Wall
@@ -10563,8 +10690,18 @@
         // Ground-anchored supports (rocks, bridges, stepping stones, water basins) ALWAYS sit firmly in the sand
         // using minimum footprint sand height so NO rock ever floats over raked grooves or stacks onto another rock!
         if (SUPPORT_SURFACE_TYPES.has(type)) {
+          if (type === 'stepping') {
+            // Keep stepping stones cleanly proud above even the highest raked sand ridge (underground skirt prevents floating)
+            let maxY = sampleSandWorldY(x, z);
+            const sPts = [[0.72, 0], [-0.72, 0], [0.36, 0.16], [-0.36, -0.16], [0, 0.22], [0, -0.22]];
+            for (let i = 0; i < sPts.length; i++) {
+              const sy = sampleSandWorldY(x + sPts[i][0], z + sPts[i][1]);
+              if (sy > maxY) maxY = sy;
+            }
+            return maxY + 0.004;
+          }
           const footR = type === 'rock' ? 0.55 : (type === 'bridge' || type === 'wall') ? 0.85 : 0.35;
-          const sink = type === 'rock' ? 0.032 : type === 'stepping' ? 0.032 : 0.045;
+          const sink = type === 'rock' ? 0.032 : 0.045;
           return sampleMinSandFootprintY(x, z, footR) - sink;
         }
 
@@ -10706,14 +10843,19 @@
           sandToast: { white: '백사 — 고운 흰 모래', gravel: '금사 — 차분한 황금빛 모래', black: '흑사 — 깊은 현무암 모래' },
           breathPhases: { inhale: '들이마시기', hold: '잠시 멈춤', exhale: '천천히 내쉬기' },
           placeHintToast: '모래 위를 탭해 오브젝트를 놓거나 드래그하세요',
+          presetLoadedToast: (name) => `${name} 프리셋을 불러왔어요`,
+          undoEmptyToast: '더 이상 되돌릴 수 없어요',
+          undoDoneToast: '이전 상태로 되돌렸어요',
+          itemRemovedToast: '선택한 오브젝트를 제거했어요',
+          flattenAllToast: '정원 전체를 평탄하게 골랐어요',
           timeFlowingToast: (spd) => `시간이 ${spd}배속으로 흐릅니다`,
           timePausedToast: '현재 시간대에 멈췄어요',
           timeSpeedSetToast: (lbl) => `시간 속도를 ${lbl}로 맞췄어요`,
-          presets: { island: '고요한 섬', bridge: '다리 정원', moon: '달빛 뜰', pond: '연못 뜰', forest: '숲 산책길', courtyard: '산수 회랑' },
+          presets: { island: '고요한 섬', bridge: '다리 정원', moon: '달빛 뜰', pond: '연못 뜰', forest: '숲 산책길', courtyard: '산수 회랑', walled: '담장 정원' },
           items: {
-            japan: { rock: '이끼 바위', lantern: '석등', tsukubai: '물확', bridge: '다리', pine: '소나무', maple: '단풍나무', stepping: '징검다리', wall: '흙담장' },
-            korea: { rock: '기암 바위', lantern: '팔각석등', tsukubai: '석련지', bridge: '다리', pine: '소나무 분재', maple: '매화나무', stepping: '박석 징검돌', wall: '기와 돌담' },
-            china: { rock: '곤산·영석', lantern: '육각정자', tsukubai: '월동문', bridge: '다리', pine: '영객송', maple: '대나무', stepping: '청석 디딤돌', wall: '화창 담장' }
+            japan: { rock: '바위', lantern: '석등', tsukubai: '물확', bridge: '다리', pine: '소나무', maple: '단풍나무', stepping: '디딤돌', wall: '담장' },
+            korea: { rock: '바위', lantern: '석등', tsukubai: '물확', bridge: '다리', pine: '소나무', maple: '매화나무', stepping: '디딤돌', wall: '담장' },
+            china: { rock: '바위', lantern: '육각정자', tsukubai: '월동문', bridge: '다리', pine: '소나무', maple: '대나무', stepping: '디딤돌', wall: '담장' }
           },
           aboutSubtitle: '손안의 작은 정원',
           aboutStory: '복잡한 하루 속에서 잠시 숨을 고를 수 있는 고요한 공간을, 늘 손에 닿는 작은 화면 안에 담고 싶었습니다. 모래결을 그리고 계절의 흐름을 바라보는 시간에 잔잔한 소리를 더해, 보고 듣는 것만으로도 마음이 차분해지는 작은 미디어 정원을 만들었습니다.',
@@ -10730,7 +10872,7 @@
           guideDone: '시작하기',
           guideSteps: [
             { title: '모래결 그리기', body: '갈퀴로 모래 위에 나만의 무늬를 그려보세요. 평탄화를 길게 누르면 전체가 고르게 펴지고, 되돌리기를 3초간 누르면 정원이 초기화됩니다.' },
-            { title: '오브젝트 꾸미기', body: '아래쪽에서 돌·나무·등롱·연못을 골라 정원에 놓아보세요. 놓은 오브젝트를 눌러 회전하거나 옮길 수 있습니다.' },
+            { title: '오브젝트 꾸미기', body: '아래쪽에서 바위·나무·석등·담장을 골라 정원에 놓아보세요. 놓은 오브젝트를 눌러 회전하거나 옮길 수 있습니다.' },
             { title: '스타일 & 계절', body: '상단 메뉴에서 한·중·일 스타일과 모래, 시간·계절을 바꿔보세요. 계절에 따라 날씨도 자연스럽게 달라집니다.' },
             { title: '3D 감상 & 폴라로이드', body: '왼쪽 위 3D 아이콘으로 정원을 입체로 둘러보세요. 드래그와 두 손가락(PC 휠 클릭)으로 시점을 옮기고, 사진찍기에서 폴라로이드로 저장하거나 친구들과 나만의 정원을 공유해 보세요.' },
             { title: '정원의 비밀과 보상', body: '이 정원에는 숨겨진 도구와 희귀한 풍경 같은 비밀이 곳곳에 숨어 있습니다. 비밀을 발견할수록 특별한 폴라로이드 프레임이 보상으로 열립니다.' }
@@ -10825,14 +10967,19 @@
           sandToast: { white: 'White Sand — Fine pale gravel', gravel: 'Gold Sand — Muted warm grain', black: 'Black Sand — Deep basalt grain' },
           breathPhases: { inhale: 'Inhale', hold: 'Hold', exhale: 'Exhale slowly' },
           placeHintToast: 'Tap the sand to place an object or drag to move',
+          presetLoadedToast: (name) => `Loaded ${name}`,
+          undoEmptyToast: 'Nothing left to undo',
+          undoDoneToast: 'Undid last change',
+          itemRemovedToast: 'Removed selected object',
+          flattenAllToast: 'Flattened the entire garden',
           timeFlowingToast: (spd) => `Time flowing at ${spd}x`,
           timePausedToast: 'Time paused',
           timeSpeedSetToast: (lbl) => `Time speed set to ${lbl}`,
-          presets: { island: 'Quiet Island', bridge: 'Bridge Garden', moon: 'Moonlit Court', pond: 'Pond Court', forest: 'Forest Path', courtyard: 'Mountain Cloister' },
+          presets: { island: 'Quiet Island', bridge: 'Bridge Garden', moon: 'Moonlit Court', pond: 'Pond Court', forest: 'Forest Path', courtyard: 'Mountain Cloister', walled: 'Walled Garden' },
           items: {
-            japan: { rock: 'Moss Rock', lantern: 'Stone Lantern', tsukubai: 'Water Basin', bridge: 'Bridge', pine: 'Pine', maple: 'Maple', stepping: 'Stepping Stones', wall: 'Earthen Wall' },
-            korea: { rock: 'Sculpted Rock', lantern: 'Octagonal Lantern', tsukubai: 'Lotus Basin', bridge: 'Bridge', pine: 'Bonsai Pine', maple: 'Plum Tree', stepping: 'Flagstones', wall: 'Stone Wall' },
-            china: { rock: 'Scholar Rock', lantern: 'Hex Pavilion', tsukubai: 'Moon Gate', bridge: 'Bridge', pine: 'Guest Pine', maple: 'Bamboo', stepping: 'Bluestone', wall: 'Lattice Wall' }
+            japan: { rock: 'Rock', lantern: 'Lantern', tsukubai: 'Water Basin', bridge: 'Bridge', pine: 'Pine', maple: 'Maple', stepping: 'Stepping Stones', wall: 'Wall' },
+            korea: { rock: 'Rock', lantern: 'Lantern', tsukubai: 'Water Basin', bridge: 'Bridge', pine: 'Pine', maple: 'Plum Tree', stepping: 'Stepping Stones', wall: 'Wall' },
+            china: { rock: 'Rock', lantern: 'Hex Pavilion', tsukubai: 'Moon Gate', bridge: 'Bridge', pine: 'Pine', maple: 'Bamboo', stepping: 'Stepping Stones', wall: 'Wall' }
           },
           aboutSubtitle: 'A quiet garden in your hands',
           aboutStory: 'I wanted to hold a quiet space to catch your breath within the small screen always at your fingertips. Blending the rhythm of drawing sand and watching the seasons pass with gentle sound, I created a small media garden where simply looking and listening brings calm.',
@@ -10849,7 +10996,7 @@
           guideDone: 'Begin',
           guideSteps: [
             { title: 'Rake the Sand', body: 'Drag with a rake to draw your own sand patterns. Hold Smooth to flatten everything, or hold Undo for 3 seconds to reset the garden.' },
-            { title: 'Place Objects', body: 'Pick stones, trees, lanterns, or a pond from the bottom tray. Tap any placed item to rotate or move it.' },
+            { title: 'Place Objects', body: 'Pick rocks, trees, lanterns, or walls from the bottom tray. Tap any placed item to rotate or move it.' },
             { title: 'Style & Seasons', body: 'Switch between Japanese, Korean, and Chinese styles, sand types, time, and seasons at the top. Weather shifts naturally with each season.' },
             { title: '3D View & Polaroid', body: 'Tap the top-left 3D cube to explore your garden in 3D. Pan with two fingers (or middle-click drag), then save a Polaroid in Photo mode or share your garden with friends.' },
             { title: 'Secrets & Rewards', body: 'The garden holds many quiet secrets—from hidden tools to rare seasonal sights. The more secrets you uncover, the more special Polaroid frames unlock as rewards.' }
@@ -10944,14 +11091,19 @@
           sandToast: { white: '白砂 — 細やかな白い砂', gravel: '金砂 — 落ち着いた黄金の砂', black: '黒砂 — 深みのある玄武岩砂' },
           breathPhases: { inhale: '息を吸う', hold: '少し止める', exhale: 'ゆっくり吐く' },
           placeHintToast: '砂の上をタップして配置、ドラッグで移動できます',
+          presetLoadedToast: (name) => `「${name}」を読み込みました`,
+          undoEmptyToast: 'これ以上元に戻せません',
+          undoDoneToast: '前の状態に戻しました',
+          itemRemovedToast: '選択した景物を取り除きました',
+          flattenAllToast: '庭全体を平らにならしました',
           timeFlowingToast: (spd) => `時間が${spd}倍速で流れます`,
           timePausedToast: '現在の時間で一時停止しました',
           timeSpeedSetToast: (lbl) => `時間速度を${lbl}に設定しました`,
-          presets: { island: '静かな島', bridge: '橋のある庭', moon: '月明かりの庭', pond: '池の庭', forest: '森の小道', courtyard: '山水回廊' },
+          presets: { island: '静かな島', bridge: '橋のある庭', moon: '月明かりの庭', pond: '池の庭', forest: '森の小道', courtyard: '山水回廊', walled: '塀の庭' },
           items: {
-            japan: { rock: '苔岩', lantern: '石灯籠', tsukubai: 'つくばい', bridge: '橋', pine: '松', maple: '紅葉', stepping: '飛び石', wall: '築地塀' },
-            korea: { rock: '奇岩', lantern: '八角石灯', tsukubai: '石蓮池', bridge: '橋', pine: '松の盆栽', maple: '梅の木', stepping: '板石の道', wall: '瓦石垣' },
-            china: { rock: '昆山・英石', lantern: '六角亭', tsukubai: '月洞門', bridge: '橋', pine: '迎客松', maple: '竹', stepping: '青石飛び石', wall: '花窓壁' }
+            japan: { rock: '岩', lantern: '石灯籠', tsukubai: '水鉢', bridge: '橋', pine: '松', maple: '紅葉', stepping: '飛び石', wall: '塀' },
+            korea: { rock: '岩', lantern: '石灯籠', tsukubai: '水鉢', bridge: '橋', pine: '松', maple: '梅', stepping: '飛び石', wall: '塀' },
+            china: { rock: '岩', lantern: '六角亭', tsukubai: '月洞門', bridge: '橋', pine: '松', maple: '竹', stepping: '飛び石', wall: '塀' }
           },
           aboutSubtitle: '手のひらの小さな庭園',
           aboutStory: '慌ただしい日々の中でふと息を整えられる静かな場所を、いつも手の中にある小さな画面に収めたいと思いました。砂紋を描き季節の移ろいを眺めるひとときに穏やかな音を重ね、見て聴くだけで心が落ち着く小さなメディア庭園を作りました。',
@@ -10968,7 +11120,7 @@
           guideDone: 'はじめる',
           guideSteps: [
             { title: '砂紋を描く', body: '熊手で砂の上に思いのままの紋様を描きましょう。ならすを長押しすると全体が平らになり、元に戻すを3秒長押しすると初期化されます。' },
-            { title: '景物を配置する', body: '下部から石・木・灯籠・池を選んで庭に置けます。置いたものをタップすると回転や移動ができます。' },
+            { title: '景物を配置する', body: '下部から岩・木・石灯籠・塀を選んで庭に置けます。置いたものをタップすると回転や移動ができます。' },
             { title: '様式と季節', body: '上部メニューから日・韓・中の様式や砂、時間・季節を切り替えられます。季節に合わせて天気も移ろいます。' },
             { title: '3D鑑賞とポラロイド', body: '左上の3Dアイコンで庭を立体的に眺められます。二本指（PCはホイール押しドラッグ）で視点を動かし、撮影モードでポラロイドを保存したり、友達と自分の庭を共有してみましょう。' },
             { title: '庭の秘密とご褒美', body: 'この庭には隠された道具や珍しい風景など、いくつもの秘密が潜んでいます。秘密を見つけるほど、特別なポラロイドフレームがご褒美として解放されます。' }
@@ -11063,14 +11215,19 @@
           sandToast: { white: '白沙 — 细腻素白沙粒', gravel: '金沙 — 沉静暖金沙粒', black: '黑沙 — 深邃玄武岩沙' },
           breathPhases: { inhale: '吸气', hold: '屏息', exhale: '缓缓呼气' },
           placeHintToast: '轻点沙面放置摆件，或拖动调整位置',
+          presetLoadedToast: (name) => `已加载「${name}」`,
+          undoEmptyToast: '已无法继续撤销',
+          undoDoneToast: '已撤销上一步操作',
+          itemRemovedToast: '已移除选中的景物',
+          flattenAllToast: '已将整座庭院抚平',
           timeFlowingToast: (spd) => `时间正以 ${spd} 倍速流动`,
           timePausedToast: '已暂停在当前时刻',
           timeSpeedSetToast: (lbl) => `时间速度已设为 ${lbl}`,
-          presets: { island: '静谧之岛', bridge: '小桥庭院', moon: '月光庭院', pond: '清池小院', forest: '林间小径', courtyard: '山水回廊' },
+          presets: { island: '静谧之岛', bridge: '小桥庭院', moon: '月光庭院', pond: '清池小院', forest: '林间小径', courtyard: '山水回廊', walled: '围墙庭院' },
           items: {
-            japan: { rock: '苔石', lantern: '石灯笼', tsukubai: '蹲踞水钵', bridge: '小桥', pine: '松树', maple: '红枫', stepping: '汀步石', wall: '土墙' },
-            korea: { rock: '奇岩', lantern: '八角石灯', tsukubai: '石莲池', bridge: '小桥', pine: '松树盆景', maple: '梅树', stepping: '薄石汀步', wall: '瓦石墙' },
-            china: { rock: '昆山·英石', lantern: '六角亭', tsukubai: '月洞门', bridge: '小桥', pine: '迎客松', maple: '翠竹', stepping: '青石汀步', wall: '花窗白墙' }
+            japan: { rock: '山石', lantern: '石灯笼', tsukubai: '水钵', bridge: '小桥', pine: '松树', maple: '红枫', stepping: '汀步石', wall: '围墙' },
+            korea: { rock: '山石', lantern: '石灯笼', tsukubai: '水钵', bridge: '小桥', pine: '松树', maple: '梅树', stepping: '汀步石', wall: '围墙' },
+            china: { rock: '山石', lantern: '六角亭', tsukubai: '月洞门', bridge: '小桥', pine: '松树', maple: '翠竹', stepping: '汀步石', wall: '围墙' }
           },
           aboutSubtitle: '掌心中的一方静谧庭院',
           aboutStory: '我想在触手可及的方寸屏幕之间，留出一片能让呼吸慢下来的静谧空间。在勾勒沙纹、静观四季流转的片刻融入柔和声响，打造出这座只需静看与聆听便能安顿心境的小小媒体庭院。',
@@ -11087,7 +11244,7 @@
           guideDone: '开始体验',
           guideSteps: [
             { title: '勾勒沙纹', body: '用耙子在沙面上画出专属纹路。长按平整可一键抹平沙面，长按撤销 3 秒可重置整座庭院。' },
-            { title: '摆放景物', body: '在下方选择石、树、石灯或水池放入庭院，轻点已摆放的景物即可旋转或移动。' },
+            { title: '摆放景物', body: '在下方选择山石、树木、石灯笼或围墙放入庭院，轻点已摆放的景物即可旋转或移动。' },
             { title: '风格与四季', body: '在顶部菜单自由切换中、日、韩风格与沙质、时间及季节，天气也会随季节自然变化。' },
             { title: '3D 观赏与拍立得', body: '点击左上角 3D 图标即可立体游览庭院。双指拖动（电脑按住滚轮拖动）可平移视角，在拍照模式保存拍立得，或与朋友分享你的专属庭院。' },
             { title: '庭院的秘密与奖励', body: '庭院各处藏着许多秘密——从隐藏工具到稀有的四季奇景。发现的秘密越多，就会解锁越特别的拍立得相框作为奖励。' }
@@ -11479,7 +11636,7 @@
         syncLanternLightPool();
       }
 
-      // --- Presets (6 Curated Traditional Layouts, Zero Audio Glitches) ---
+      // --- Presets (7 Curated Traditional Layouts, Zero Audio Glitches) ---
       let _lastPresetUndoMs = 0;
       function applyPreset(name) {
         if (state.autoAsmr) stopAutoAsmr(true);
@@ -11623,7 +11780,7 @@
           addPresetItem('pine', -4.2, -1.8, 0.4, 2110);
           addPresetItem('lantern', 3.9, -2.0, 0.2, 4010);
           carveWaveLines(5, 1.55, 0.36, 0.44);
-          showToast('고요한 섬 정원을 불러왔어요');
+          showToast(getT().presetLoadedToast(getT().presets.island));
         } else if (name === 'bridge') {
           addPresetItem('bridge', 0.0, 0.1, 0.08, 7011);
           addPresetItem('maple', -3.8, -1.9, 0.5, 7022);
@@ -11632,7 +11789,7 @@
           addPresetItem('stepping', -2.9, 0.6, 0.2, 7050);
           addPresetItem('stepping',  2.9, -0.3, -0.1, 7055);
           carveStraightLines(3, 1.25);
-          showToast('다리 정원을 불러왔어요');
+          showToast(getT().presetLoadedToast(getT().presets.bridge));
         } else if (name === 'moon') {
           addPresetItem('lantern', -3.2, -1.5, 0.3, 8110);
           addPresetItem('lantern',  3.4,  1.6, 1.1, 8111);
@@ -11640,7 +11797,7 @@
           addPresetItem('pine',    -4.6,  1.8, 0.6, 8230);
           carveStraightLines(5, 1.65);
           carveConcentric(0.2, 0.2, 1.55, 2.75, 1.15, 3);
-          showToast('달빛 뜰 정원을 불러왔어요');
+          showToast(getT().presetLoadedToast(getT().presets.moon));
         } else if (name === 'pond') {
           addPresetItem('tsukubai', 0.0, -0.3, 0.0, 9101);
           addPresetItem('lantern',  2.7, -1.8, 0.4, 9102);
@@ -11650,7 +11807,7 @@
           addPresetItem('stepping', 0.1,  2.1, 1.52, 9108);
           carveWaveLines(3, 1.35, 0.28, 0.52);
           carveConcentric(0.0, -0.3, 2.35, 2.35, 1.0, 3);
-          showToast('연못 뜰 정원을 불러왔어요');
+          showToast(getT().presetLoadedToast(getT().presets.pond));
         } else if (name === 'forest') {
           addPresetItem('pine',    -4.4, -2.0, 0.5, 6101);
           addPresetItem('maple',   -1.8, -2.2, 1.2, 6102);
@@ -11661,7 +11818,7 @@
           addPresetItem('stepping', -1.4,  0.4, 0.18, 6108);
           addPresetItem('stepping',  1.4, -0.2, -0.15, 6109);
           carveWaveLines(5, 1.65, 0.26, 0.36);
-          showToast('숲 산책길 정원을 불러왔어요');
+          showToast(getT().presetLoadedToast(getT().presets.forest));
         } else if (name === 'courtyard') {
           // 산수 회랑(山水回廊): 실제 동양 회유식 정원 동선 — 좌측 징검돌 → 곡수 위 아치교 → 중앙 징검돌 → 우측 월동문·연못으로 이어지는 산수 산책로 + 배후 주산(소나무·수석) & 객산(단풍·수석)
           const rx = Math.min(state.worldW * 0.40, 8.6);
@@ -11683,7 +11840,42 @@
           carveWaveLines(5, 1.65, 0.38, 0.34);
           carveConcentric(rx * 0.46, -rz * 0.10, 2.35, 2.35, 1.0, 3);
           carveConcentric(rx * 0.66,  rz * 0.46, 1.55, 1.55, 1.0, 3);
-          showToast('산수 회랑 정원을 불러왔어요');
+          showToast(getT().presetLoadedToast(getT().presets.courtyard));
+        } else if (name === 'walled') {
+          // 담장 정원(塀の庭 / 围墙庭院): 중앙을 아늑하게 감싸는 ㄷ자형 전통 담장 안뜰 + 담장 너머 소나무·단풍 차경(借景) + 안뜰 석등·물확 + 앞마당 징검돌·수석
+          const wScale = ITEM_SCALES.wall || 1.66;
+          const jHalf = 0.96 * wScale; // Exact flush snap half-span (1.5936)
+          const backZ = -Math.min(state.worldD * 0.29, 3.85);
+          const wingX = jHalf * 2;     // Exact ±3.1872 symmetrical courtyard width
+          const sideTreeX = Math.min(state.worldW * 0.38, wingX + 1.85);
+          const fgRockX   = Math.min(state.worldW * 0.35, wingX + 1.10);
+          const fgZ       = Math.min(state.worldD * 0.28, 2.25);
+
+          // 1) Symmetrical ㄷ-shaped (U-alcove) flush-snapped garden wall (back 2 + left/right 90° wings)
+          addPresetItem('wall', -jHalf, backZ,         0,           7401);
+          addPresetItem('wall',  jHalf, backZ,         0,           7402);
+          addPresetItem('wall', -wingX, backZ + jHalf, Math.PI / 2, 7403);
+          addPresetItem('wall',  wingX, backZ + jHalf, Math.PI / 2, 7404);
+
+          // 2) Inner walled sanctuary: serene water basin (left-center) + warm glowing lantern (right-back corner)
+          addPresetItem('tsukubai', -0.95, backZ + 1.85,  0.12, 7413);
+          addPresetItem('lantern',   1.65, backZ + 1.35, -0.35, 7419);
+
+          // 3) Borrowed-scenery trees peeking gracefully over the left & right wall eaves
+          addPresetItem('pine',  -sideTreeX, backZ + 0.35, 0.45, 7411);
+          addPresetItem('maple',  sideTreeX, backZ + 0.55, 1.20, 7414);
+
+          // 4) Foreground stepping-stone entrance path + flanking moss/scholar rock islands
+          addPresetItem('stepping', -1.25, fgZ,        -0.18, 7415);
+          addPresetItem('stepping',  1.05, fgZ - 0.85,  0.22, 7416);
+          addPresetItem('rock',     -fgRockX, fgZ - 0.20, 0.70, 7412);
+          addPresetItem('rock',      fgRockX, fgZ - 0.10, 2.15, 7417);
+
+          // 5) Crisp meditative horizontal lines + gentle concentric ripples around both foreground rocks
+          carveStraightLines(5, 1.50);
+          carveConcentric(-fgRockX, fgZ - 0.20, 1.35, 2.15, 1.00, 3);
+          carveConcentric( fgRockX, fgZ - 0.10, 1.35, 2.15, 1.00, 3);
+          showToast(getT().presetLoadedToast(getT().presets.walled));
         }
 
         state.tool = prevTool;
@@ -11733,7 +11925,7 @@
       function undo() {
         const last = state.undoStack.pop();
         if (!last) {
-          showToast('더 이상 되돌릴 수 없어요');
+          showToast(getT().undoEmptyToast);
           return;
         }
         state.batchSandUpdate = true;
@@ -11756,8 +11948,132 @@
         applyContinuousTime(state.timePhase);
         requestShadowUpdate();
         scheduleAutoSave();
-        showToast('이전 상태로 되돌렸어요');
+        showToast(getT().undoDoneToast);
       }
+
+      // Bottom dock horizontal scroll: max 5 visible items, soft left/right edge fade, and always-visible tinted overlay scrollbar (0px height impact)
+      const DOCK_PANEL_IDS = ['toolsPanel', 'objectsPanel', 'presetsPanel'];
+      const MAX_VISIBLE_DOCK_ITEMS = 5;
+      let _dockScrollRaf = 0;
+
+      function getActiveDockPanel() {
+        for (const pid of DOCK_PANEL_IDS) {
+          const el = document.getElementById(pid);
+          if (el && !el.classList.contains('hidden')) return el;
+        }
+        return null;
+      }
+
+      function syncDockScrollUI(recalcCap = true) {
+        const panel = getActiveDockPanel();
+        const track = document.getElementById('dockScrollTrack');
+        const thumb = document.getElementById('dockScrollThumb');
+        if (!panel || !track || !thumb) return;
+
+        if (recalcCap) {
+          const visBtns = Array.from(panel.children).filter(b => !b.classList.contains('hidden'));
+          if (visBtns.length > MAX_VISIBLE_DOCK_ITEMS) {
+            let capW = 0;
+            for (let i = 0; i < MAX_VISIBLE_DOCK_ITEMS; i++) {
+              capW += visBtns[i].offsetWidth;
+            }
+            if (capW > 0) {
+              // 4 inter-button gaps (4px each = 16px) + subtle 10px peek for the 6th item under the right fade
+              panel.style.maxWidth = Math.round(capW + (MAX_VISIBLE_DOCK_ITEMS - 1) * 4 + 10) + 'px';
+            }
+          } else {
+            panel.style.maxWidth = '';
+          }
+        }
+
+        const scrollW = panel.scrollWidth;
+        const clientW = panel.clientWidth;
+        const maxScroll = Math.max(0, scrollW - clientW);
+        const scrollL = panel.scrollLeft;
+
+        const canLeft = maxScroll > 2 && scrollL > 2;
+        const canRight = maxScroll > 2 && scrollL < (maxScroll - 2);
+        panel.classList.toggle('fade-left', canLeft && !canRight);
+        panel.classList.toggle('fade-right', !canLeft && canRight);
+        panel.classList.toggle('fade-both', canLeft && canRight);
+
+        if (maxScroll <= 2) {
+          track.classList.remove('visible');
+        } else {
+          if (recalcCap || !track.classList.contains('visible')) {
+            track.style.left = (panel.offsetLeft + 8) + 'px';
+            track.style.width = Math.max(24, clientW - 16) + 'px';
+          }
+          const ratio = clientW / scrollW;
+          const thumbPct = Math.max(18, Math.min(100, ratio * 100));
+          const progress = Math.max(0, Math.min(1, scrollL / maxScroll));
+          thumb.style.width = thumbPct.toFixed(2) + '%';
+          thumb.style.left = (progress * (100 - thumbPct)).toFixed(2) + '%';
+          track.classList.add('visible');
+        }
+      }
+
+      function scheduleDockScrollSync(recalcCap = true) {
+        if (_dockScrollRaf) cancelAnimationFrame(_dockScrollRaf);
+        _dockScrollRaf = requestAnimationFrame(() => {
+          _dockScrollRaf = 0;
+          syncDockScrollUI(recalcCap);
+        });
+      }
+
+      DOCK_PANEL_IDS.forEach(pid => {
+        const el = document.getElementById(pid);
+        if (!el) return;
+        el.addEventListener('wheel', (e) => {
+          if (el.scrollWidth <= el.clientWidth) return;
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+            el.scrollLeft += e.deltaY;
+            e.preventDefault();
+          }
+        }, { passive: false });
+        el.addEventListener('scroll', () => syncDockScrollUI(false), { passive: true });
+        if (typeof MutationObserver !== 'undefined') {
+          const mo = new MutationObserver((mutations) => {
+            for (const m of mutations) {
+              if (m.target === el && m.type === 'attributes') continue;
+              scheduleDockScrollSync(true);
+              break;
+            }
+          });
+          mo.observe(el, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+        }
+      });
+
+      const _dockScrollTrack = document.getElementById('dockScrollTrack');
+      if (_dockScrollTrack) {
+        let _draggingTrack = false;
+        const _scrollTrackToClientX = (clientX) => {
+          const panel = getActiveDockPanel();
+          if (!panel) return;
+          const rect = _dockScrollTrack.getBoundingClientRect();
+          const frac = Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+          panel.scrollLeft = frac * Math.max(0, panel.scrollWidth - panel.clientWidth);
+        };
+        _dockScrollTrack.addEventListener('pointerdown', (e) => {
+          _draggingTrack = true;
+          try { _dockScrollTrack.setPointerCapture(e.pointerId); } catch (_) {}
+          _scrollTrackToClientX(e.clientX);
+          e.preventDefault();
+        });
+        _dockScrollTrack.addEventListener('pointermove', (e) => {
+          if (!_draggingTrack) return;
+          _scrollTrackToClientX(e.clientX);
+        });
+        const _endTrackDrag = () => { _draggingTrack = false; };
+        _dockScrollTrack.addEventListener('pointerup', _endTrackDrag);
+        _dockScrollTrack.addEventListener('pointercancel', _endTrackDrag);
+      }
+
+      window.addEventListener('resize', () => scheduleDockScrollSync(true), { passive: true });
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => scheduleDockScrollSync(true));
+      }
+      scheduleDockScrollSync(true);
 
       // --- Continuous Smooth Day/Night Cycle Lighting ---
       const TIME_KEYS = [
@@ -15833,6 +16149,7 @@
         document.getElementById('toolsPanel').classList.toggle('hidden', !isTools);
         document.getElementById('objectsPanel').classList.toggle('hidden', !isObj);
         document.getElementById('presetsPanel').classList.toggle('hidden', !isPresets);
+        syncDockScrollUI(true);
 
         if (!isTools) {
           state.lastToolTapKey = null;
@@ -16035,7 +16352,7 @@
         requestShadowUpdate();
         scheduleAutoSave();
         audio.playRemoveSound();
-        showToast('선택한 소품을 제거했어요');
+        showToast(getT().itemRemovedToast);
       });
 
       // Click = undo; hold for 5+ seconds = full garden reset (전체 초기화)
@@ -16162,7 +16479,7 @@
             audio.updateRake(14, 8, 0.5, 'smooth');
             setTimeout(() => audio.stopRake(), 280);
           }
-          showToast('정원 전체를 평탄하게 골랐어요');
+          showToast(getT().flattenAllToast);
         }, 550);
       };
 
