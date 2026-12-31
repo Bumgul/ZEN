@@ -6717,6 +6717,7 @@ img, video { max-width: 100%; height: auto; }
         };
 
         // Seamless, mitered continuous low-poly branch/trunk tube (zero ball-joint seams, zero pinching, exact arc-length UVs)
+        const branchAnchorMap = new WeakMap();
         const addContinuousBranch = (pts, radii, mat, opts = {}) => {
           if (!pts || pts.length < 2) return null;
           const segs = opts.segs || 6;
@@ -6729,25 +6730,36 @@ img, video { max-width: 100%; height: auto; }
           const rawPts = pts.map(toXYZ);
           const rawRad = radii.slice();
 
-          // Embed branch root slightly into parent trunk & flare collar for clean organic fork transitions
+          // Snap child branch root onto exact rendered parent trunk centerline (eliminating Chaikin corner gaps!)
+          const parentAnchor = (pts[0] && typeof pts[0] === 'object') ? branchAnchorMap.get(pts[0]) : null;
+          if (parentAnchor) {
+            rawPts[0] = [parentAnchor.pt[0], parentAnchor.pt[1], parentAnchor.pt[2]];
+          }
+
+          // Embed branch root snugly inside parent trunk core without poking out the back wall
           if (embedStart > 0) {
             const dx = rawPts[1][0] - rawPts[0][0];
             const dy = rawPts[1][1] - rawPts[0][1];
             const dz = rawPts[1][2] - rawPts[0][2];
             const len0 = Math.hypot(dx, dy, dz);
             if (len0 > 0.001) {
+              const effEmbed = parentAnchor ? Math.min(embedStart, parentAnchor.r * 0.45) : embedStart;
               rawPts[0] = [
-                rawPts[0][0] - (dx / len0) * embedStart,
-                rawPts[0][1] - (dy / len0) * embedStart,
-                rawPts[0][2] - (dz / len0) * embedStart
+                rawPts[0][0] - (dx / len0) * effEmbed,
+                rawPts[0][1] - (dy / len0) * effEmbed,
+                rawPts[0][2] - (dz / len0) * effEmbed
               ];
-              rawRad[0] = rawRad[0] * collarFlare;
+              const flared = rawRad[0] * collarFlare;
+              rawRad[0] = parentAnchor ? Math.max(rawRad[0], Math.min(flared, parentAnchor.r * 0.96)) : flared;
             }
           }
 
-          // Low-poly Chaikin elbow bevel at sharper interior bends so gnarled trunks curve cleanly without kinks
+          // Low-poly Chaikin elbow bevel at sharper interior bends + record exact rendered spine anchors
           const cPts = [rawPts[0]];
           const cRad = [rawRad[0]];
+          if (pts[0] && typeof pts[0] === 'object' && !parentAnchor) {
+            branchAnchorMap.set(pts[0], { pt: rawPts[0], r: rawRad[0] });
+          }
           for (let i = 1; i < rawPts.length - 1; i++) {
             const prev = rawPts[i - 1], curr = rawPts[i], next = rawPts[i + 1];
             const ix = curr[0] - prev[0], iy = curr[1] - prev[1], iz = curr[2] - prev[2];
@@ -6757,22 +6769,33 @@ img, video { max-width: 100%; height: auto; }
               const dot = (ix * ox + iy * oy + iz * oz) / (lIn * lOut);
               if (dot < 0.96) {
                 const f = 0.22;
-                cPts.push(
-                  [curr[0] + (prev[0] - curr[0]) * f, curr[1] + (prev[1] - curr[1]) * f, curr[2] + (prev[2] - curr[2]) * f],
-                  [curr[0] + (next[0] - curr[0]) * f, curr[1] + (next[1] - curr[1]) * f, curr[2] + (next[2] - curr[2]) * f]
-                );
-                cRad.push(
-                  rawRad[i] * (1 - f) + rawRad[i - 1] * f,
-                  rawRad[i] * (1 - f) + rawRad[i + 1] * f
-                );
+                const pA = [curr[0] + (prev[0] - curr[0]) * f, curr[1] + (prev[1] - curr[1]) * f, curr[2] + (prev[2] - curr[2]) * f];
+                const pB = [curr[0] + (next[0] - curr[0]) * f, curr[1] + (next[1] - curr[1]) * f, curr[2] + (next[2] - curr[2]) * f];
+                const rA = rawRad[i] * (1 - f) + rawRad[i - 1] * f;
+                const rB = rawRad[i] * (1 - f) + rawRad[i + 1] * f;
+                cPts.push(pA, pB);
+                cRad.push(rA, rB);
+                if (pts[i] && typeof pts[i] === 'object') {
+                  branchAnchorMap.set(pts[i], {
+                    pt: [(pA[0] + pB[0]) * 0.5, (pA[1] + pB[1]) * 0.5, (pA[2] + pB[2]) * 0.5],
+                    r: (rA + rB) * 0.5
+                  });
+                }
                 continue;
               }
             }
             cPts.push(curr);
             cRad.push(rawRad[i]);
+            if (pts[i] && typeof pts[i] === 'object') {
+              branchAnchorMap.set(pts[i], { pt: curr, r: rawRad[i] });
+            }
           }
-          cPts.push(rawPts[rawPts.length - 1]);
-          cRad.push(rawRad[rawRad.length - 1]);
+          const lastIdx = rawPts.length - 1;
+          cPts.push(rawPts[lastIdx]);
+          cRad.push(rawRad[lastIdx]);
+          if (pts[lastIdx] && typeof pts[lastIdx] === 'object') {
+            branchAnchorMap.set(pts[lastIdx], { pt: rawPts[lastIdx], r: rawRad[lastIdx] });
+          }
 
           const n = cPts.length;
           const tangents = [];
@@ -6876,7 +6899,13 @@ img, video { max-width: 100%; height: auto; }
               pushV(b, u0b, v0, t0); pushV(d, u1b, v1, t1); pushV(c, u1a, v1, t1);
             }
           }
-          // Clean faceted tip cap
+          // Clean faceted base & tip caps (zero hollow openings at acute fork angles)
+          const baseC = cPts[0], baseR = rings[0];
+          for (let k = 0; k < segs; k++) {
+            pushV(baseR[k + 1], 0.1, 0, 0);
+            pushV(baseR[k], 0, 0, 0);
+            pushV(baseC, 0.05, 0, 0);
+          }
           const tipC = cPts[n - 1], tipR = rings[n - 1], vTip = cumLen[n - 1] * texScale;
           for (let k = 0; k < segs; k++) {
             pushV(tipR[k], 0, vTip, 1);
@@ -7580,30 +7609,96 @@ img, video { max-width: 100%; height: auto; }
         // =========================================================================
         } else if (type === 'tsukubai') {
           if (style === 'korea') {
-            // 한국 전통 방지원도 석련지 (2단 화강암 연못 테두리 + 2단 둥근 이끼섬·미니 수석 + 비단잉어 2마리 + V홈 연잎·겹잎 연꽃)
-            const waterMat = lpMat(0x2e666e, 0.20, { metalness: 0.12 });
-
-            // Outer granite pond rim + stepped inner coping ledge & raised corner capstones
-            addStyledMesh(new THREE.BoxGeometry(1.50, 0.19, 0.14), 0xc6c0b6, 0.86, 0, 0.075, -0.68);
-            addStyledMesh(new THREE.BoxGeometry(1.50, 0.19, 0.14), 0xc6c0b6, 0.86, 0, 0.075,  0.68);
-            addStyledMesh(new THREE.BoxGeometry(0.14, 0.19, 1.24), 0xc6c0b6, 0.86, -0.68, 0.075, 0);
-            addStyledMesh(new THREE.BoxGeometry(0.14, 0.19, 1.24), 0xc6c0b6, 0.86,  0.68, 0.075, 0);
-            // Inner chiseled granite coping ledge (내부 석단)
-            addStyledMesh(new THREE.BoxGeometry(1.26, 0.12, 0.045), 0xb4aea4, 0.88, 0, 0.06, -0.595);
-            addStyledMesh(new THREE.BoxGeometry(1.26, 0.12, 0.045), 0xb4aea4, 0.88, 0, 0.06,  0.595);
-            addStyledMesh(new THREE.BoxGeometry(0.045, 0.12, 1.15), 0xb4aea4, 0.88, -0.595, 0.06, 0);
-            addStyledMesh(new THREE.BoxGeometry(0.045, 0.12, 1.15), 0xb4aea4, 0.88,  0.595, 0.06, 0);
-            // Stepped corner capstones (모서리 주춧돌)
-            [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]].forEach(([cx, cz]) => {
-              addStyledMesh(new THREE.BoxGeometry(0.18, 0.215, 0.18), 0xd4cfc5, 0.85, cx, 0.088, cz);
-              addStyledMesh(new THREE.BoxGeometry(0.12, 0.032, 0.12), 0xded9cf, 0.84, cx, 0.205, cz);
+            // 한국 전통 방지원도 연지 (창덕궁 부용지·담양 명옥헌 양식: 화강암 장대석·갑석 호안 + 석조 수구·물줄기 + 호안석 원형 섬·반송 소나무 + 부드러운 연잎·겹연꽃·창포 + 유려한 비단잉어)
+            const waterMat = lpMat(0x295f68, 0.16, { metalness: 0.16 });
+            const rippleMat = new THREE.MeshStandardMaterial({
+              color: 0xbfe4ea,
+              roughness: 0.22,
+              metalness: 0.08,
+              transparent: true,
+              opacity: 0.36,
+              flatShading: false
+            });
+            const streamMat = new THREE.MeshStandardMaterial({
+              color: 0xaadbe4,
+              roughness: 0.14,
+              metalness: 0.12,
+              transparent: true,
+              opacity: 0.78,
+              flatShading: false
             });
 
-            // Expansive calm water surface (freezes into gleaming glacial ice in winter)
+            // 1) 화강암 장대석(長臺石) 3분절 석축 호안 + 상단 갑석(甲石) 덮개돌 + 모서리 굄돌
+            const graniteTones = [0xc9c3b8, 0xc0bab0, 0xcfc9bf];
+            const copingTone = 0xd7d2c8;
+            const mortarTone = 0x8f8a80;
+
+            // 하단 어두운 줄눈 베이스 프레임 (장대석 이음새가 은은하게 드러남)
+            addStyledMesh(new THREE.BoxGeometry(1.48, 0.155, 0.132), mortarTone, 0.90, 0, 0.068, -0.68);
+            addStyledMesh(new THREE.BoxGeometry(1.48, 0.155, 0.132), mortarTone, 0.90, 0, 0.068,  0.68);
+            addStyledMesh(new THREE.BoxGeometry(0.132, 0.155, 1.24), mortarTone, 0.90, -0.68, 0.068, 0);
+            addStyledMesh(new THREE.BoxGeometry(0.132, 0.155, 1.24), mortarTone, 0.90,  0.68, 0.068, 0);
+
+            // 사방 3분절 장대석(長臺石) 본체 & 살짝 내민 상단 갑석(甲石)
+            [-0.41, 0, 0.41].forEach((pos, bi) => {
+              const len = bi === 1 ? 0.40 : 0.39;
+              const colN = graniteTones[bi % 3];
+              const colS = graniteTones[(bi + 1) % 3];
+              const colW = graniteTones[(bi + 2) % 3];
+              const colE = graniteTones[(bi + 1) % 3];
+              // 북/남 장대석
+              addStyledMesh(new THREE.BoxGeometry(len, 0.165, 0.146), colN, 0.87, pos, 0.072, -0.68);
+              addStyledMesh(new THREE.BoxGeometry(len, 0.165, 0.146), colS, 0.87, pos, 0.072,  0.68);
+              // 북/남 갑석 (물 쪽으로 은은히 내민 얇은 덮개석)
+              addStyledMesh(new THREE.BoxGeometry(len + 0.008, 0.036, 0.168), copingTone, 0.84, pos, 0.168, -0.676);
+              addStyledMesh(new THREE.BoxGeometry(len + 0.008, 0.036, 0.168), copingTone, 0.84, pos, 0.168,  0.676);
+              // 서/동 장대석
+              addStyledMesh(new THREE.BoxGeometry(0.146, 0.165, len), colW, 0.87, -0.68, 0.072, pos);
+              addStyledMesh(new THREE.BoxGeometry(0.146, 0.165, len), colE, 0.87,  0.68, 0.072, pos);
+              // 서/동 갑석
+              addStyledMesh(new THREE.BoxGeometry(0.168, 0.036, len + 0.008), copingTone, 0.84, -0.676, 0.168, pos);
+              addStyledMesh(new THREE.BoxGeometry(0.168, 0.036, len + 0.008), copingTone, 0.84,  0.676, 0.168, pos);
+            });
+
+            // 내부 수중 화강암 석단(호안 내벽)
+            addStyledMesh(new THREE.BoxGeometry(1.25, 0.11, 0.044), 0xa8a298, 0.89, 0, 0.055, -0.592);
+            addStyledMesh(new THREE.BoxGeometry(1.25, 0.11, 0.044), 0xa8a298, 0.89, 0, 0.055,  0.592);
+            addStyledMesh(new THREE.BoxGeometry(0.044, 0.11, 1.15), 0xa8a298, 0.89, -0.592, 0.055, 0);
+            addStyledMesh(new THREE.BoxGeometry(0.044, 0.11, 1.15), 0xa8a298, 0.89,  0.592, 0.055, 0);
+
+            // 모서리 단정하게 다듬은 화강암 굄돌 (4곳)
+            [[-0.68, -0.68], [0.68, -0.68], [-0.68, 0.68], [0.68, 0.68]].forEach(([cx, cz]) => {
+              addStyledMesh(new THREE.BoxGeometry(0.175, 0.185, 0.175), 0xd2cdc3, 0.85, cx, 0.082, cz);
+              addStyledMesh(new THREE.BoxGeometry(0.192, 0.038, 0.192), 0xdcd7cd, 0.83, cx, 0.184, cz);
+            });
+
+            // 앞쪽 관조용 화강암 디딤 장대석 (부용지·명옥헌 연못가 디딤돌)
+            addStyledMesh(new THREE.BoxGeometry(0.46, 0.068, 0.17), 0xcec8be, 0.86, -0.14, 0.034, 0.82);
+            addStyledMesh(new THREE.BoxGeometry(0.32, 0.052, 0.15), 0xc5bfb5, 0.87,  0.29, 0.026, 0.81);
+
+            // 뒤쪽 전통 석조 수구(石造 水口 — 소쇄원·부용지 스타일 화강암 홈돌 물길 + 맑은 낙수)
+            const spX = -0.24;
+            addStyledMesh(new THREE.BoxGeometry(0.18, 0.085, 0.24), 0xc2bcb2, 0.87, spX, 0.195, -0.71);
+            addStyledMesh(new THREE.BoxGeometry(0.15, 0.032, 0.28), 0xd5d0c6, 0.85, spX, 0.245, -0.64); // 홈돌 바닥
+            addStyledMesh(new THREE.BoxGeometry(0.032, 0.044, 0.27), 0xccc6bc, 0.86, spX - 0.058, 0.272, -0.64); // 좌측 턱
+            addStyledMesh(new THREE.BoxGeometry(0.032, 0.044, 0.27), 0xccc6bc, 0.86, spX + 0.058, 0.272, -0.64); // 우측 턱
+            // 수구 홈 속 고인 물길 & 연못으로 떨어지는 맑은 물줄기
+            const troughWater = addMesh(new THREE.BoxGeometry(0.082, 0.016, 0.25), streamMat, spX, 0.264, -0.635, 0, 0, 0, false, false);
+            troughWater.userData.isPondWater = true;
+            const dropStream = addMesh(new THREE.CylinderGeometry(0.014, 0.022, 0.145, 10), streamMat, spX, 0.195, -0.505, 0.18, 0, 0, false, false);
+            dropStream.userData.isPondWater = true;
+            // 낙수 지점 동심원 잔물결
+            [0.052, 0.098].forEach((rr) => {
+              const rip = addMesh(new THREE.TorusGeometry(rr, 0.0045, 6, 20), rippleMat, spX, 0.136, -0.49, Math.PI / 2, 0, 0, false, false);
+              rip.userData.isPondWater = true;
+            });
+
+            // 2) 연못 깊은 바닥 & 맑은 청옥빛 수면 (겨울 결빙 시스템 100% 연동)
+            addMesh(new THREE.BoxGeometry(1.22, 0.022, 1.22), lpMat(0x1a3135, 0.94, { tex: 'stone' }), 0, 0.045, 0, 0, 0, 0, false, true);
             const pondWaterMesh = addMesh(new THREE.BoxGeometry(1.24, 0.04, 1.24), waterMat, 0, 0.115, 0, 0, 0, 0, false, true);
             pondWaterMesh.userData.isPondWater = true;
 
-            // Winter frozen ice frost-patches & crisp crack sheen on the pond surface
+            // 겨울 결빙 서리판(12각 부드러운 원반) & 빙열
             const pondIceGroup = new THREE.Group();
             pondIceGroup.userData.isIceOverlay = true;
             pondIceGroup.visible = false;
@@ -7615,7 +7710,7 @@ img, video { max-width: 100%; height: auto; }
               metalness: 0.18,
               transparent: true,
               opacity: 0.72,
-              flatShading: true,
+              flatShading: false,
               polygonOffset: true,
               polygonOffsetFactor: -2,
               polygonOffsetUnits: -2
@@ -7628,7 +7723,7 @@ img, video { max-width: 100%; height: auto; }
               metalness: 0.12,
               transparent: true,
               opacity: 0.82,
-              flatShading: true,
+              flatShading: false,
               polygonOffset: true,
               polygonOffsetFactor: -3,
               polygonOffsetUnits: -3
@@ -7641,7 +7736,7 @@ img, video { max-width: 100%; height: auto; }
               [ 0.02, -0.34, 0.18, 0.12, 0.12],
               [-0.32,  0.04, 0.14, 0.20, -0.2]
             ].forEach(([ix, iz, sx, sz, ry]) => {
-              const p = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.008, 6), iceFrostMat);
+              const p = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.008, 12), iceFrostMat);
               p.scale.set(sx, 1, sz); applyWorldSpaceUV(p.geometry, 1.55, sx, 1, sz, true);
               p.position.set(ix, 0.138, iz);
               p.rotation.y = ry;
@@ -7653,7 +7748,7 @@ img, video { max-width: 100%; height: auto; }
               [-0.12,  0.44, 0.36, 0.14],
               [ 0.16, -0.42, 0.34, -0.22]
             ].forEach(([cx, cz, len, ry]) => {
-              const cr = new THREE.Mesh(new THREE.BoxGeometry(len, 0.006, 0.016), iceCrackMat);
+              const cr = new THREE.Mesh(new THREE.BoxGeometry(len, 0.006, 0.014), iceCrackMat);
               cr.position.set(cx, 0.140, cz);
               cr.rotation.y = ry;
               pondIceGroup.add(cr);
@@ -7661,64 +7756,224 @@ img, video { max-width: 100%; height: auto; }
             pondIceGroup.userData.iceMats = [iceFrostMat, iceCrackMat];
             group.add(pondIceGroup);
 
-            // 2-tier round center island (방지원도) + authentic miniature Korean suseok & companion boulder
-            addStyledMesh(new THREE.CylinderGeometry(0.30, 0.36, 0.10, 9), 0x8c877e, 0.88, 0, 0.095, 0);
-            addStyledMesh(new THREE.CylinderGeometry(0.25, 0.29, 0.08, 9), 0xa29d93, 0.86, 0, 0.165, 0);
-            addMossPad(0, 0.205, 0, 0.24, 0.055, 0.24, 0x527a42);
-            addGroundedRock(0.11, 0.96, 1.32, 0.84, lpMat(0x7c7870, 0.88, { tex: 'stone', vertexColors: true }), -0.025, 0.01, 0, 0.5, 0, 0.202);
-            addGroundedRock(0.078, 1.15, 0.72, 0.88, lpMat(0x9a958b, 0.86, { tex: 'stone', vertexColors: true }),  0.095,-0.05, 0, -0.8, 0, 0.198);
+            // 3) 한국 방지원도(方池圓島) — 16각 원형 화강암 호안석 섬 + 둥근 이끼 언덕 + 분재 반송(소나무) & 부드러운 자연석
+            const islandStoneGeo = makeCarvedLatheGeo([
+              [0.34, 0.04], [0.33, 0.10], [0.295, 0.105], [0.29, 0.168],
+              [0.305, 0.172], [0.305, 0.196], [0.265, 0.198], [0.0, 0.198]
+            ], 16);
+            addStyledMesh(islandStoneGeo, 0xbab4aa, 0.87, 0, 0, 0, 0, 0, 0, { jitter: 0.012 });
 
-            // Two miniature low-poly Koi carp (비단잉어) swimming gracefully just below the water surface
+            // 부드럽게 솟은 16각 이끼 언덕
+            const islandMossGeo = makeCarvedLatheGeo([
+              [0.258, 0.194], [0.245, 0.214], [0.195, 0.236], [0.11, 0.248], [0.0, 0.252]
+            ], 16);
+            addStyledMesh(islandMossGeo, 0x4f7842, 0.84, 0, 0, 0, 0, 0, 0, { tex: 'foliage', jitter: 0.010 });
+
+            // 원도 위 둥글고 자연스러운 한국 화강암 수석 2점 (삼각 각짐 없는 부드러운 자연석)
+            const makeSmoothBoulder = (r, sx, sy, sz, colHex, bx, by, bz, ry) => {
+              const bGeo = new THREE.SphereGeometry(r, 12, 8);
+              const pos = bGeo.attributes.position;
+              for (let vi = 0; vi < pos.count; vi++) {
+                const vx = pos.getX(vi), vy = pos.getY(vi), vz = pos.getZ(vi);
+                const w = 1.0 + 0.09 * Math.sin(vx * 22 + vy * 15) + 0.06 * Math.cos(vz * 19 - vy * 13);
+                const flatBot = vy < -r * 0.45 ? -r * 0.45 : vy;
+                pos.setXYZ(vi, vx * sx * w, flatBot * sy * w, vz * sz * w);
+              }
+              bGeo.computeVertexNormals();
+              const bMat = new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.88, metalness: 0.03, flatShading: false });
+              return addMesh(bGeo, bMat, bx, by, bz, 0, ry, 0, true, true);
+            };
+            makeSmoothBoulder(0.072, 1.15, 0.86, 0.92, 0x878279,  0.115, 0.232,  0.055,  0.6);
+            makeSmoothBoulder(0.052, 1.20, 0.68, 0.95, 0x9c968c,  0.065, 0.228, -0.105, -0.9);
+
+            // 원도 중심의 한국 금강적송 분재 (정원 소나무와 동일한 적송 수피·청솔 4톤 팔레트·쌍간 수형·'pine_kr' 구름수관)
+            const pondBarkMat = lpMat(0xc4603a, 0.84, { tex: 'wood', vertexColors: true });
+            const pondPineMats = [0x194726, 0x2c6e37, 0x48944c, 0x76ba6c].map(c =>
+              lpMat(c, 0.80, { tex: 'foliage', vertexColors: true })
+            );
+            const pY0 = 0.232;
+            // 이끼 언덕을 감싸는 노출 뿌리(근장) 4가닥
+            for (let ri = 0; ri < 4; ri++) {
+              const a = (ri / 4) * Math.PI * 2 + 0.45;
+              const rMid = [-0.015 + Math.cos(a) * 0.055, pY0 + 0.008, Math.sin(a) * 0.055];
+              const rTip = [-0.015 + Math.cos(a) * 0.108, pY0 - 0.016, Math.sin(a) * 0.108];
+              addContinuousBranch([[-0.015, pY0 + 0.032, 0], rMid, rTip], [0.020, 0.012, 0.005], pondBarkMat, { segs: 5, embedStart: 0.012, collarFlare: 1.16, shadeBot: 0.64, shadeTop: 0.78 });
+            }
+
+            // 유려한 S자 주간(주 줄기) + 수면으로 뻗는 우아한 쌍간(부 줄기) + 3개 균형 가지
+            const bp0 = [-0.015, pY0 - 0.008,  0.000];
+            const bp1 = [-0.068, pY0 + 0.115,  0.014];
+            const bp2 = [ 0.028, pY0 + 0.242, -0.010];
+            const bp3 = [-0.016, pY0 + 0.355,  0.008];
+            const bp4 = [ 0.018, pY0 + 0.422,  0.000];
+            addContinuousBranch([bp0, bp1, bp2, bp3, bp4], [0.044, 0.034, 0.025, 0.016, 0.009], pondBarkMat, { segs: 7, shadeBot: 0.58, shadeTop: 1.06 });
+
+            // 한국 분재 특유의 쌍간 부줄기 (좌측 연못 수면 위로 우아하게 드리움)
+            const bs1 = [-0.115, pY0 + 0.095, 0.042];
+            const bs2 = [-0.195, pY0 + 0.165, 0.062];
+            addContinuousBranch([bp0, bs1, bs2], [0.024, 0.016, 0.008], pondBarkMat, { segs: 6, embedStart: 0.014, collarFlare: 1.18, shadeBot: 0.64, shadeTop: 1.05 });
+
+            // 균형 잡힌 3개 분재 가지 (모두 주간 중심선에 정확히 결합)
+            const bb1 = [ 0.148, pY0 + 0.258, -0.055];
+            const bb2 = [-0.118, pY0 + 0.315, -0.088];
+            const bb3 = [ 0.088, pY0 + 0.365,  0.072];
+            addContinuousBranch([bp2, bb1], [0.016, 0.007], pondBarkMat, { segs: 6, embedStart: 0.014, collarFlare: 1.18, shadeBot: 0.86, shadeTop: 1.05 });
+            addContinuousBranch([bp2, bb2], [0.014, 0.006], pondBarkMat, { segs: 6, embedStart: 0.014, collarFlare: 1.18, shadeBot: 0.88, shadeTop: 1.05 });
+            addContinuousBranch([bp3, bb3], [0.012, 0.006], pondBarkMat, { segs: 6, embedStart: 0.012, collarFlare: 1.16, shadeBot: 0.92, shadeTop: 1.06 });
+
+            // 정원 소나무와 동일한 'pine_kr' 우산형 구름 솔수관 5단
+            addLowPolyCanopy(bp4[0], bp4[1] + 0.032, bp4[2], 0.150, 0.076, 0.132, pondPineMats, 4, 'pine_kr');
+            addLowPolyCanopy(bs2[0], bs2[1] + 0.026, bs2[2], 0.132, 0.066, 0.114, pondPineMats, 4, 'pine_kr');
+            addLowPolyCanopy(bb1[0], bb1[1] + 0.026, bb1[2], 0.124, 0.062, 0.108, pondPineMats, 4, 'pine_kr');
+            addLowPolyCanopy(bb2[0], bb2[1] + 0.024, bb2[2], 0.108, 0.056, 0.096, pondPineMats, 3, 'pine_kr');
+            addLowPolyCanopy(bb3[0], bb3[1] + 0.022, bb3[2], 0.098, 0.052, 0.088, pondPineMats, 3, 'pine_kr');
+
+            // 가지 끝에 앙증맞게 달린 미니 솔방울 2개
+            const pondConeMat = lpMat(0x7c482b, 0.82, { tex: 'wood' });
+            const pondConeGeo = _getSharedUnitGeo('pinecone');
+            [bs2, bb1].forEach(bp => {
+              const cm = addMesh(pondConeGeo, pondConeMat, bp[0], bp[1] - 0.008, bp[2], 0.14, rng() * Math.PI, 0.08);
+              cm.scale.set(0.56, 0.56, 0.56);
+            });
+
+            // 4) 유려한 곡선형 비단잉어 2마리 (삼각 콘/옥타헤드론 제거 -> 부드러운 유선형 몸체·부채꼴 꼬리)
+            const koiBodyGeo = makeCarvedLatheGeo([
+              [0.0, -0.058], [0.007, -0.044], [0.015, -0.022],
+              [0.023, 0.006], [0.024, 0.026], [0.018, 0.044], [0.008, 0.054], [0.0, 0.058]
+            ], 12);
+            koiBodyGeo.rotateX(Math.PI / 2);
+            koiBodyGeo.scale(0.76, 0.56, 1.0);
+
             [
-              { x: -0.34, z: -0.05, yaw: 0.65, bodyHex: 0xe65232, accentHex: 0xf7f2e8, sc: 1.0 },
-              { x:  0.22, z:  0.38, yaw: -2.25, bodyHex: 0xf2b830, accentHex: 0xe84d2c, sc: 0.88 }
+              { x: -0.35, z: -0.02, yaw: 0.62,  bodyHex: 0xe35434, accentHex: 0xf9f5ec, sc: 1.02 },
+              { x:  0.24, z:  0.39, yaw: -2.28, bodyHex: 0xf2b938, accentHex: 0xe55030, sc: 0.90 }
             ].forEach(({ x, z, yaw, bodyHex, accentHex, sc }) => {
               const koi = new THREE.Group();
-              koi.position.set(x, 0.132, z);
+              koi.position.set(x, 0.130, z);
               koi.rotation.y = yaw;
               koi.scale.set(sc, sc, sc);
-              const kBody = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), lpMat(bodyHex, 0.42, { metalness: 0.08 }));
-              kBody.scale.set(0.55, 0.42, 1.85);
-              koi.add(kBody);
-              const kSpot = new THREE.Mesh(new THREE.OctahedronGeometry(0.022, 0), lpMat(accentHex, 0.44));
-              kSpot.position.set(0, 0.008, 0.012);
-              kSpot.scale.set(0.68, 0.35, 1.15);
-              koi.add(kSpot);
-              const kTail = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.052, 3), lpMat(accentHex, 0.46));
-              kTail.position.set(0, 0, -0.072);
-              kTail.rotation.x = Math.PI / 2;
-              kTail.scale.set(1.15, 1.0, 0.35);
-              koi.add(kTail);
+              const bodyMat = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.34, metalness: 0.08, flatShading: false });
+              const accMat  = new THREE.MeshStandardMaterial({ color: accentHex, roughness: 0.38, metalness: 0.05, flatShading: false });
+
+              koi.add(new THREE.Mesh(koiBodyGeo.clone(), bodyMat));
+
+              // 부드러운 등 무늬
+              const spot = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), accMat);
+              spot.position.set(0, 0.008, 0.010);
+              spot.scale.set(0.82, 0.38, 1.35);
+              koi.add(spot);
+
+              // 우아한 부채꼴 양갈래 꼬리지느러미 (부드러운 납작 타원형)
               [-1, 1].forEach(side => {
-                const fin = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.034, 3), lpMat(accentHex, 0.48));
-                fin.position.set(side * 0.024, -0.003, 0.014);
-                fin.rotation.set(0, 0, -side * 1.25);
+                const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 6), accMat);
+                lobe.position.set(side * 0.011, 0, -0.068);
+                lobe.scale.set(0.65, 0.14, 1.45);
+                lobe.rotation.y = -side * 0.38;
+                koi.add(lobe);
+              });
+
+              // 둥근 가슴지느러미
+              [-1, 1].forEach(side => {
+                const fin = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), accMat);
+                fin.position.set(side * 0.022, -0.002, 0.014);
+                fin.scale.set(1.25, 0.14, 0.68);
+                fin.rotation.y = -side * 0.45;
                 koi.add(fin);
               });
               group.add(koi);
             });
+            koiBodyGeo.dispose();
 
-            // 5 authentic V-notched low-poly lily pads & 2 layered multi-petal lotus blossoms (pink + ivory)
-            [[-0.38, 0.34, 0.155], [0.38, -0.32, 0.145], [0.36, 0.34, 0.125], [-0.36, -0.34, 0.115], [-0.17, 0.44, 0.105]].forEach(([px, pz, pr], idx) => {
-              const padGeo = new THREE.CylinderGeometry(pr, pr * 0.96, 0.015, 9, 1, false, 0, Math.PI * 1.86);
-              addStyledMesh(padGeo, idx % 2 === 0 ? 0x4b8a42 : 0x619b50, 0.72, px, 0.144, pz, 0, rng() * Math.PI * 2, 0, { tex: 'foliage', cast: false, recv: true });
+            // 5) 매끄러운 16각 V홈 연잎 5장 & 둥근 겹꽃잎 한국 연꽃 2송이 + 물방울 연꽃봉오리 (삼각 뿔 완전 제거)
+            [
+              [-0.39,  0.34, 0.155, 0x488240],
+              [ 0.39, -0.32, 0.145, 0x58934b],
+              [ 0.36,  0.35, 0.125, 0x407639],
+              [-0.37, -0.33, 0.112, 0x548c48],
+              [-0.17,  0.44, 0.102, 0x4b8543]
+            ].forEach(([px, pz, pr, hex]) => {
+              const padGeo = new THREE.CylinderGeometry(pr, pr * 0.96, 0.013, 16, 1, false, 0, Math.PI * 1.88);
+              const padMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.72, flatShading: false });
+              addMesh(padGeo, padMat, px, 0.142, pz, 0, rng() * Math.PI * 2, 0, false, true);
             });
-            [[-0.38, 0.34, 0xf288ad, 0xffd6e6, 0xf7cf52], [0.38, -0.32, 0xfff0f5, 0xffe4ec, 0xf5c842]].forEach(([lx, lz, outHex, inHex, podHex]) => {
+
+            // 둥글고 오목한 연꽃잎 빌더 (날카로운 4각 콘 대신 부드러운 타원 꽃잎)
+            const makeCuppedPetal = (pw, plen, pthick) => {
+              const g = new THREE.SphereGeometry(1, 10, 8);
+              const pos = g.attributes.position;
+              for (let vi = 0; vi < pos.count; vi++) {
+                const x = pos.getX(vi), y = pos.getY(vi), z = pos.getZ(vi);
+                // 꽃잎 끝을 부드럽게 모으고 안쪽으로 살짝 오목하게 말아줌
+                const tipTaper = y > 0 ? (1.0 - 0.32 * y * y) : (1.0 - 0.18 * y * y);
+                const cupZ = z * pthick - (1.0 - y * y) * 0.008;
+                pos.setXYZ(vi, x * pw * tipTaper, (y + 1.0) * 0.5 * plen, cupZ);
+              }
+              g.computeVertexNormals();
+              return g;
+            };
+
+            const outerPetalGeo = makeCuppedPetal(0.024, 0.078, 0.007);
+            const innerPetalGeo = makeCuppedPetal(0.018, 0.062, 0.006);
+
+            [
+              [-0.39,  0.34, 0xf290b2, 0xffd9e7, 0xf2c94c], // 연분홍 홍련
+              [ 0.39, -0.32, 0xfff4f7, 0xffe8ef, 0xf0c240]  // 청아한 백련
+            ].forEach(([lx, lz, outHex, inHex, podHex]) => {
+              const outMat = new THREE.MeshStandardMaterial({ color: outHex, roughness: 0.48, flatShading: false });
+              const inMat  = new THREE.MeshStandardMaterial({ color: inHex,  roughness: 0.44, flatShading: false });
+              const podMat = new THREE.MeshStandardMaterial({ color: podHex, roughness: 0.52, flatShading: false });
+              const lotusG = new THREE.Group();
+              lotusG.position.set(lx, 0.150, lz);
+              for (let p = 0; p < 8; p++) {
+                const a = (p / 8) * Math.PI * 2;
+                const holder = new THREE.Group();
+                holder.rotation.y = a;
+                const pet = new THREE.Mesh(outerPetalGeo.clone(), outMat);
+                pet.position.set(0, 0, 0.014);
+                pet.rotation.x = 1.02;
+                holder.add(pet);
+                lotusG.add(holder);
+              }
               for (let p = 0; p < 6; p++) {
-                const a = (p / 6) * Math.PI * 2;
-                addStyledMesh(new THREE.ConeGeometry(0.034, 0.088, 4), outHex, 0.56, lx + Math.cos(a) * 0.044, 0.178, lz + Math.sin(a) * 0.044, 0.68, -a + Math.PI / 2, 0);
+                const a = (p / 6) * Math.PI * 2 + 0.26;
+                const holder = new THREE.Group();
+                holder.rotation.y = a;
+                const pet = new THREE.Mesh(innerPetalGeo.clone(), inMat);
+                pet.position.set(0, 0.004, 0.008);
+                pet.rotation.x = 0.56;
+                holder.add(pet);
+                lotusG.add(holder);
               }
-              for (let p = 0; p < 5; p++) {
-                const a = (p / 5) * Math.PI * 2 + 0.32;
-                addStyledMesh(new THREE.ConeGeometry(0.024, 0.072, 4), inHex, 0.50, lx + Math.cos(a) * 0.024, 0.194, lz + Math.sin(a) * 0.024, 0.34, -a + Math.PI / 2, 0);
-              }
-              addStyledMesh(new THREE.CylinderGeometry(0.024, 0.016, 0.028, 6), podHex, 0.52, lx, 0.196, lz);
+              const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.015, 0.024, 12), podMat);
+              pod.position.set(0, 0.024, 0);
+              lotusG.add(pod);
+              group.add(lotusG);
             });
-            // Tiny closed pink lotus bud + soft mossy pond corner accent
-            addStyledMesh(new THREE.ConeGeometry(0.024, 0.072, 5), 0xf498ba, 0.54, 0.36, 0.195, 0.34, 0.12, 0.25, -0.10);
-            addStyledMesh(new THREE.CylinderGeometry(0.008, 0.010, 0.055, 5), 0x4f8a42, 0.62, 0.36, 0.155, 0.34, 0, 0, 0);
-            addMossPad(-0.52, 0.012, -0.44, 0.20, 0.042, 0.16, 0x4b7544);
-            addMossPad( 0.52, 0.012,  0.42, 0.18, 0.038, 0.15, 0x5d8952);
+            outerPetalGeo.dispose();
+            innerPetalGeo.dispose();
+
+            // 둥근 물방울형 연꽃봉오리 + 연줄기
+            const budGeo = makeCarvedLatheGeo([
+              [0.0, 0.0], [0.016, 0.012], [0.024, 0.032], [0.018, 0.054], [0.008, 0.068], [0.0, 0.074]
+            ], 12);
+            addMesh(budGeo, new THREE.MeshStandardMaterial({ color: 0xf49bb9, roughness: 0.46, flatShading: false }), 0.36, 0.178, 0.35, 0.10, 0.25, -0.08, true, true);
+            addMesh(new THREE.CylinderGeometry(0.006, 0.008, 0.052, 8), new THREE.MeshStandardMaterial({ color: 0x4b8540, roughness: 0.68, flatShading: false }), 0.36, 0.156, 0.35, 0, 0, 0, false, true);
+
+            // 6) 한국 수변 창포(菖蒲) 군락 & 연못가 모서리 이끼
+            const reedMat = new THREE.MeshStandardMaterial({ color: 0x4c7c3e, roughness: 0.72, flatShading: false });
+            [
+              [-0.51, -0.49, 0.20, 0.12, 0.15],
+              [-0.47, -0.52, 0.24, -0.08, -0.12],
+              [-0.53, -0.44, 0.17, 0.18, -0.10],
+              [-0.44, -0.50, 0.19, -0.14, 0.09],
+              [-0.49, -0.46, 0.22, 0.05, -0.16]
+            ].forEach(([rx, rz, h, tx, tz]) => {
+              const blade = new THREE.CylinderGeometry(0.003, 0.009, h, 6);
+              blade.scale(1.4, 1, 0.45);
+              addMesh(blade, reedMat, rx, 0.12 + h * 0.42, rz, tx, rng() * Math.PI, tz, true, true);
+            });
+            addMossPad(-0.56, 0.012, -0.56, 0.18, 0.036, 0.15, 0x4b7544);
+            addMossPad( 0.56, 0.012,  0.54, 0.16, 0.034, 0.14, 0x5a854e);
 
           } else if (style === 'china') {
             // 중국 쑤저우 월동문(月洞門) 디테일 업그레이드:
@@ -8484,11 +8739,11 @@ img, video { max-width: 100%; height: auto; }
 
             } else if (!isPine && isKorea) {
               // 한국 전통 매화나무 (고매: 일체형으로 유려하게 꺾여 뻗는 검붉은 고목 가지 + 5잎 백매·홍매 꽃송이)
-              const lean = flip * (0.14 + rng() * 0.08);
-              const k1 = [-lean * 0.55, yBase + 0.30 * hVar,  0.04 + zOff()];
-              const k2 = [ lean * 0.92, yBase + 0.62 * hVar, -0.05 + zOff()];
-              const k3 = [-lean * 0.15, yBase + 0.96 * hVar,  0.04 + zOff()];
-              const k4 = [ lean * 0.35, yBase + 1.14 * hVar, -0.03 + zOff()];
+              const lean = flip * (0.13 + rng() * 0.06);
+              const k1 = [-lean * 0.45, yBase + 0.30 * hVar,  0.03 + zOff() * 0.7];
+              const k2 = [ lean * 0.72, yBase + 0.62 * hVar, -0.04 + zOff() * 0.7];
+              const k3 = [-lean * 0.14, yBase + 0.95 * hVar,  0.03 + zOff() * 0.6];
+              const k4 = [ lean * 0.32, yBase + 1.14 * hVar, -0.02 + zOff() * 0.5];
 
               addContinuousBranch([[0, yBase + 0.005, 0], k1, k2, k3, k4], [0.095, 0.066, 0.042, 0.024, 0.011], trunkMat, { segs: 7, shadeBot: 0.64, shadeTop: 1.04 });
 
