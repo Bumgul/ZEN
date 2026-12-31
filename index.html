@@ -1940,6 +1940,7 @@ img, video { max-width: 100%; height: auto; }
         <button type="button" data-preset="forest" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">숲 산책길</button>
         <button type="button" data-preset="courtyard" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">산수 회랑</button>
         <button type="button" data-preset="walled" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">담장 정원</button>
+          <button type="button" data-preset="grand" class="preset-opt tool-btn h-11 px-3 rounded-xl text-xs font-medium shrink-0">대정원</button>
       </div>
 
       <!-- Always-accessible Undo & Reset -->
@@ -6933,7 +6934,6 @@ img, video { max-width: 100%; height: auto; }
         };
 
         // Delicate miniature river pebbles & tiny grass tuft accents for curated rock arrangements
-        // Delicate miniature river pebbles & tiny grass tuft accents for curated rock arrangements
         const addPebbleArc = (cx, cz, radius, count, hex) => {
           const pMat = lpMat(hex, 0.86, { tex: 'stone' });
           for (let i = 0; i < count; i++) {
@@ -6962,10 +6962,26 @@ img, video { max-width: 100%; height: auto; }
         const addLowPolyCanopy = (cx, cy, cz, rx, ry, rz, mats, lobes = 4, kind = 'pine') => {
           const _canopyStartIdx = group.children.length;
           if (kind === 'pine' || kind === 'pine_jp' || kind === 'pine_kr' || kind === 'pine_cn') {
-            // Unified artisanal faceted Low-Poly Pine Clouds with distinct regional pruning silhouettes + vertex-AO jewel shading
+            // Unified artisanal faceted Low-Poly Pine Clouds + radiating underside bonsai sub-twigs + 4-tone layered depth
             const isJpCloud = (kind === 'pine_jp' || kind === 'pine');
             const isCnShelf = (kind === 'pine_cn');
             const isKrDome  = (kind === 'pine_kr');
+            const twigHex = isKrDome ? 0xc4603a : isCnShelf ? 0x6b6058 : 0x4f3d32;
+            const subTwigMat = lpMat(twigHex, 0.86, { tex: 'wood', vertexColors: true });
+
+            // Radiating underside bonsai sub-twigs (부챗살형 분재 소지) anchoring the cloud pad cleanly to the bough tip
+            const twigR0 = Math.max(0.0045, rx * 0.042);
+            const twigR1 = Math.max(0.0022, rx * 0.018);
+            const twigBaseY = cy - ry * (isJpCloud ? 0.24 : 0.28);
+            for (let tw = 0; tw < 3; tw++) {
+              const ta = (tw / 3) * Math.PI * 2 + 0.4 + rng() * 0.4;
+              const tr = rx * (0.48 + rng() * 0.14);
+              const tip = [cx + Math.cos(ta) * tr, cy - ry * 0.04, cz + Math.sin(ta) * tr * (rz / Math.max(0.01, rx))];
+              addContinuousBranch([[cx, twigBaseY, cz], tip], [twigR0, twigR1], subTwigMat, {
+                segs: 5, embedStart: twigR0 * 0.9, collarFlare: 1.15, shadeBot: 0.78, shadeTop: 0.96
+              });
+            }
+
             const makePillowGeo = (prx, pry, prz) => {
               const g = new THREE.IcosahedronGeometry(1, 1);
               const pos = g.attributes.position;
@@ -6981,34 +6997,37 @@ img, video { max-width: 100%; height: auto; }
                   yScale = y < 0 ? pry * 0.22 : pry * 0.92;
                 } else if (isCnShelf) {
                   // China: sleek windswept flat-topped Huangshan terrace shelf
-                  yScale = y < 0 ? pry * 0.34 : (y > 0.55 ? pry * 0.72 : pry * 0.85);
+                  yScale = y < 0 ? pry * 0.32 : (y > 0.55 ? pry * 0.72 : pry * 0.85);
                 } else {
                   // Korea: fuller, lush gently domed red-pine umbrella crown
-                  yScale = y < 0 ? pry * 0.44 : pry * 1.15;
+                  yScale = y < 0 ? pry * 0.42 : pry * 1.12;
                 }
-                const rimFlare = (isJpCloud && Math.abs(y) < 0.35) ? 1.08 : 1.0;
+                const rimFlare = (isJpCloud && Math.abs(y) < 0.35) ? 1.09 : 1.0;
                 pos.setXYZ(i, x * n * prx * rimFlare, y * n * yScale, z * n * prz * rimFlare);
               }
               g.computeVertexNormals();
-              applyFacetVertexAO(g, 0.76, 1.12, 0.038);
+              applyFacetVertexAO(g, 0.75, 1.13, 0.036);
               return g;
             };
 
-            // Main sculpted pine cushion
-            addMesh(makePillowGeo(rx * (isJpCloud ? 0.94 : 0.88), ry * (isKrDome ? 1.02 : 0.88), rz * (isJpCloud ? 0.92 : 0.86)), mats[1], cx, cy, cz, 0, rng() * Math.PI, 0);
+            // Grounded darker underside core for rich low-poly layered cloud depth
+            addMesh(makePillowGeo(rx * 0.78, ry * (isJpCloud ? 0.36 : 0.50), rz * 0.74), mats[0], cx, cy - ry * (isJpCloud ? 0.15 : 0.20), cz, 0, rng() * Math.PI, 0);
 
-            // Overlapping sculptural side lobes tuned per regional pruning style
-            const lobeCount = isCnShelf ? 4 : 3;
+            // Main sculpted pine cushion
+            addMesh(makePillowGeo(rx * (isJpCloud ? 0.94 : 0.88), ry * (isKrDome ? 1.00 : 0.86), rz * (isJpCloud ? 0.92 : 0.86)), mats[1], cx, cy, cz, 0, rng() * Math.PI, 0);
+
+            // Rich overlapping sculptural side lobes (4–5 lobes tuned per regional pruning style)
+            const lobeCount = isCnShelf ? 5 : 4;
             for (let i = 0; i < lobeCount; i++) {
-              const a = (i / lobeCount) * Math.PI * 2 + rng() * 0.45;
-              const dist = isCnShelf ? (0.48 + rng() * 0.14) : isJpCloud ? (0.46 + rng() * 0.10) : (0.38 + rng() * 0.12);
-              const sc = isKrDome ? (0.62 + rng() * 0.14) : (0.56 + rng() * 0.14);
+              const a = (i / lobeCount) * Math.PI * 2 + rng() * 0.38;
+              const dist = isCnShelf ? (0.46 + rng() * 0.14) : isJpCloud ? (0.44 + rng() * 0.10) : (0.38 + rng() * 0.12);
+              const sc = isKrDome ? (0.58 + rng() * 0.14) : (0.54 + rng() * 0.14);
               const yOff = isCnShelf
-                ? ((i % 2 === 0 ? -0.10 : 0.10) * ry)
-                : (i === 0 ? -ry * 0.08 : ry * (isKrDome ? 0.12 : 0.05));
+                ? ((i % 2 === 0 ? -0.10 : 0.09) * ry)
+                : (i % 2 === 0 ? -ry * 0.06 : ry * (isKrDome ? 0.13 : 0.06));
               addMesh(
-                makePillowGeo(rx * sc, ry * (isKrDome ? 0.92 : 0.74 + rng() * 0.16), rz * sc),
-                i === 0 ? mats[0] : mats[2],
+                makePillowGeo(rx * sc, ry * (isKrDome ? 0.90 : 0.72 + rng() * 0.15), rz * sc),
+                i === 0 ? mats[0] : (i % 2 === 1 ? mats[2] : mats[1]),
                 cx + Math.cos(a) * rx * dist,
                 cy + yOff,
                 cz + Math.sin(a) * rz * dist,
@@ -7016,76 +7035,96 @@ img, video { max-width: 100%; height: auto; }
               );
             }
 
-            // Grounded darker underside core for rich low-poly layered cloud depth
-            addMesh(makePillowGeo(rx * 0.74, ry * (isJpCloud ? 0.38 : 0.52), rz * 0.70), mats[0], cx, cy - ry * (isJpCloud ? 0.16 : 0.22), cz, 0, rng() * Math.PI, 0);
-            // Sunlit upper highlight tuft
+            // Two sunlit upper highlight tufts for sculpted needle-crown luminosity
             addMesh(
-              makePillowGeo(rx * (isKrDome ? 0.54 : 0.48), ry * (isKrDome ? 0.68 : 0.52), rz * (isKrDome ? 0.50 : 0.46)),
+              makePillowGeo(rx * (isKrDome ? 0.54 : 0.48), ry * (isKrDome ? 0.66 : 0.50), rz * (isKrDome ? 0.50 : 0.46)),
               mats[3],
-              cx + (rng() - 0.5) * rx * 0.16,
+              cx - rx * 0.12 + (rng() - 0.5) * rx * 0.10,
               cy + ry * (isKrDome ? 0.40 : 0.28),
-              cz + (rng() - 0.5) * rz * 0.16,
+              cz + rz * 0.08 + (rng() - 0.5) * rz * 0.10,
+              0, rng() * Math.PI, 0
+            );
+            addMesh(
+              makePillowGeo(rx * (isKrDome ? 0.38 : 0.36), ry * (isKrDome ? 0.48 : 0.40), rz * (isKrDome ? 0.36 : 0.34)),
+              mats[3],
+              cx + rx * 0.22 + (rng() - 0.5) * rx * 0.08,
+              cy + ry * (isKrDome ? 0.30 : 0.22),
+              cz - rz * 0.14 + (rng() - 0.5) * rz * 0.08,
               0, rng() * Math.PI, 0
             );
 
           } else if (kind === 'maple') {
+            // 일본 교토 이로하모미지 단풍 수관: 섬세한 내부 잔가지 3가닥 + 16장 4톤 5갈래 3D 단풍잎
             const mapleLeafGeo = _getSharedMapleLeafGeo();
-            const leafCount = 11;
+            const mapleTwigMat = lpMat(0x523b30, 0.86, { tex: 'wood', vertexColors: true });
+            for (let tw = 0; tw < 3; tw++) {
+              const ta = (tw / 3) * Math.PI * 2 + rng() * 0.5;
+              const tr = rx * (0.58 + rng() * 0.18);
+              const tip = [cx + Math.cos(ta) * tr, cy + 0.03 + (rng() - 0.3) * ry * 0.55, cz + Math.sin(ta) * tr * (rz / Math.max(0.01, rx))];
+              addContinuousBranch([[cx, cy - 0.035, cz], tip], [0.010, 0.0045], mapleTwigMat, {
+                segs: 5, embedStart: 0.012, collarFlare: 1.16, shadeBot: 0.80, shadeTop: 1.00
+              });
+            }
+
+            const leafCount = 16;
             for (let i = 0; i < leafCount; i++) {
               const ringT = i / leafCount;
-              const a = i * 2.39996 + rng() * 0.4;
-              const rad = (0.14 + Math.sqrt(ringT) * 0.78) * rx;
+              const a = i * 2.39996 + rng() * 0.38;
+              const rad = (0.10 + Math.sqrt(ringT) * 0.82) * rx;
               const dome = Math.cos(Math.sqrt(ringT) * Math.PI * 0.45);
               const lx = cx + Math.cos(a) * rad;
-              const lz = cz + Math.sin(a) * rad;
-              const ly = cy - 0.02 + dome * ry * 0.85 + (rng() - 0.5) * 0.04;
-              const sc = (rx / 0.28) * (0.95 + rng() * 0.42);
-              const tone = dome > 0.72 ? 3 : dome > 0.45 ? 2 : (i % 2 === 0 ? 1 : 0);
+              const lz = cz + Math.sin(a) * rad * (rz / Math.max(0.01, rx));
+              const ly = cy - 0.02 + dome * ry * 0.88 + (rng() - 0.5) * 0.04;
+              const sc = (rx / 0.28) * (0.86 + rng() * 0.46);
+              const tone = dome > 0.76 ? 3 : dome > 0.50 ? 2 : (i % 2 === 0 ? 1 : 0);
               const m = addMesh(
                 mapleLeafGeo,
                 mats[tone],
                 lx, ly, lz,
-                (rng() - 0.5) * 0.52,
+                (rng() - 0.5) * 0.54,
                 a + rng() * 1.2,
-                (rng() - 0.5) * 0.52
+                (rng() - 0.5) * 0.54
               );
               m.scale.set(sc, sc, sc);
             }
 
           } else {
-            // 한국 전통 매화나무 (고매: 둥근 5잎 매화꽃 + 황금 꽃술 + 붉은 꽃봉오리 + 섬세한 검은 잔가지)
+            // 한국 전통 매화나무 (고매: 섬세한 4가닥 잔가지 + 14송이 5잎 매화꽃·황금 꽃술 + 가지 끝 붉은 꽃봉오리 군집)
             const blossomGeo = _getSharedBlossomGeo();
             const stamenGeo = _getSharedUnitGeo('stamen');
             const budGeo = _getSharedUnitGeo('bud');
-            const stamenMat = lpMat(0xf5c43d, 0.55);
-            const budMat    = lpMat(0xc43159, 0.62);
-            const twigMat   = lpMat(0x3a2824, 0.88, { tex: 'wood', vertexColors: true });
+            const stamenMat = lpMat(0xf5c43d, 0.52);
+            const budMat    = lpMat(0xc43159, 0.60);
+            const twigMat   = lpMat(0x45312a, 0.86, { tex: 'wood', vertexColors: true });
 
             // Delicate dark-plum sub-twigs radiating gracefully through the blossom cluster
             const twigTips = [];
-            for (let tw = 0; tw < 3; tw++) {
-              const ta = (tw / 3) * Math.PI * 2 + rng() * 0.55;
-              const tr = rx * (0.68 + rng() * 0.25);
-              const tip = [cx + Math.cos(ta) * tr, cy + 0.04 + (rng() - 0.3) * ry * 0.7, cz + Math.sin(ta) * tr * (rz / Math.max(0.01, rx))];
-              addContinuousBranch([[cx, cy - 0.03, cz], tip], [0.011, 0.005], twigMat, { segs: 5, embedStart: 0.012, collarFlare: 1.15, shadeBot: 0.82, shadeTop: 1.02 });
+            for (let tw = 0; tw < 4; tw++) {
+              const ta = (tw / 4) * Math.PI * 2 + rng() * 0.45;
+              const tr = rx * (0.65 + rng() * 0.24);
+              const mid = [cx + Math.cos(ta) * tr * 0.52, cy + 0.01 + (rng() - 0.4) * ry * 0.35, cz + Math.sin(ta) * tr * 0.52 * (rz / Math.max(0.01, rx))];
+              const tip = [cx + Math.cos(ta) * tr, cy + 0.045 + (rng() - 0.3) * ry * 0.65, cz + Math.sin(ta) * tr * (rz / Math.max(0.01, rx))];
+              addContinuousBranch([[cx, cy - 0.032, cz], mid, tip], [0.011, 0.0075, 0.0042], twigMat, {
+                segs: 5, embedStart: 0.012, collarFlare: 1.16, shadeBot: 0.82, shadeTop: 1.02
+              });
               twigTips.push(tip);
             }
 
-            // 11 crisp 5-round-petal plum blossoms with bright golden stamen centers
-            const flCount = 11;
+            // 14 crisp 5-round-petal plum blossoms with bright golden stamen centers
+            const flCount = 14;
             for (let i = 0; i < flCount; i++) {
               const ringT = i / flCount;
               const a = i * 2.39996 + rng() * 0.35;
-              const rad = (0.10 + Math.sqrt(ringT) * 0.86) * rx;
+              const rad = (0.08 + Math.sqrt(ringT) * 0.88) * rx;
               const dome = Math.cos(Math.sqrt(ringT) * Math.PI * 0.44);
               const fx = cx + Math.cos(a) * rad;
               const fz = cz + Math.sin(a) * rad * (rz / Math.max(0.01, rx));
-              const fy = cy - 0.01 + dome * ry * 0.82 + (rng() - 0.5) * 0.035;
-              const sc = (rx / 0.24) * (0.82 + rng() * 0.38);
+              const fy = cy - 0.012 + dome * ry * 0.84 + (rng() - 0.5) * 0.038;
+              const sc = (rx / 0.24) * (0.74 + rng() * 0.44);
               const tone = i % 3 === 0 ? 3 : i % 3 === 1 ? 2 : 1;
-              const rxRot = (rng() - 0.5) * 0.48;
+              const rxRot = (rng() - 0.5) * 0.52;
               const ryRot = rng() * Math.PI * 2;
-              const rzRot = (rng() - 0.5) * 0.48;
+              const rzRot = (rng() - 0.5) * 0.52;
 
               const flower = new THREE.Group();
               flower.position.set(fx, fy, fz);
@@ -7104,9 +7143,13 @@ img, video { max-width: 100%; height: auto; }
               group.add(flower);
             }
 
-            // Plump crimson buds perched at twig tips & outer accents
-            twigTips.forEach((tp) => {
-              addMesh(budGeo, budMat, tp[0], tp[1] + 0.012, tp[2], 0, rng() * Math.PI, 0);
+            // Plump crimson buds perched in delicate pairs at twig tips
+            twigTips.forEach((tp, ti) => {
+              addMesh(budGeo, budMat, tp[0], tp[1] + 0.012, tp[2], 0.12, rng() * Math.PI, 0);
+              if (ti % 2 === 0) {
+                const bm = addMesh(budGeo, budMat, tp[0] + 0.018, tp[1] + 0.004, tp[2] - 0.014, -0.25, rng() * Math.PI, 0.18);
+                bm.scale.set(0.76, 0.76, 0.76);
+              }
             });
             for (let b = 0; b < 3; b++) {
               const a = (b / 3) * Math.PI * 2 + rng() * 0.6;
@@ -7243,7 +7286,7 @@ img, video { max-width: 100%; height: auto; }
               addMesh(makeKunshanCrystalGeo(0.13, 0.07, 0.44,  0.03, -0.08, 5), kunMid,    0.08, 0.09, -0.15, 0, 0.85, 0);
               addMesh(makeKunshanCrystalGeo(0.12, 0.06, 0.36, -0.06,  0.08, 5), kunLight, -0.06, 0.09,  0.16, 0, 2.70, 0);
               addMesh(makeKunshanCrystalGeo(0.10, 0.05, 0.28,  0.08, -0.04, 5), kunMid,    0.26, 0.08, -0.08, 0, 1.80, 0);
-              addMossPad(-0.26, 0.085, -0.10, 0.16, 0.036, 0.14, 0x5c8e64);
+              addMossPad(-0.28, 0.014, -0.12, 0.18, 0.040, 0.15, 0x5c8e64);
               addGrassTuft(-0.36, 0.02, 0.18, 0x4f7f58);
               addPebbleArc(0.02, 0.06, 0.58, 5, kp[0]);
 
@@ -7256,7 +7299,7 @@ img, video { max-width: 100%; height: auto; }
               addMesh(makeYingCragGeo(0.16, 0.42, 0.14,  0.08, -0.02), yingDark, -0.34, -0.012,  0.10, 0, 0.10, 0);
               // 앞쪽을 안정감 있게 받쳐주는 낮은 수묵 와석 + 선명한 이끼 쿠션
               addGroundedRock(0.24, 1.42, 0.44, 0.88, yingMid,  0.14,  0.24, 0, 0.85, 0);
-              addMossPad( 0.04, 0.16, -0.16, 0.22, 0.042, 0.16, 0x5b8b60);
+              addMossPad( 0.04, 0.014, -0.16, 0.24, 0.048, 0.18, 0x5b8b60);
               addGrassTuft(-0.28, 0.02, -0.24, 0x527f58);
               addGrassTuft( 0.38, 0.02, -0.14, 0x5d8b63);
               addPebbleArc(0.0, 0.06, 0.62, 5, yp[0]);
@@ -7268,8 +7311,8 @@ img, video { max-width: 100%; height: auto; }
               addMesh(makeLayeredSlabGeo(0.46, 0.15, 0.35, 7), yingMid,  -0.14,  0.132, -0.04, 0, 0.55, 0);
               addMesh(makeYingCragGeo(0.24, 0.76, 0.20,  0.18,  0.02), yingMain, -0.16,  0.25,  -0.05, 0, 0.40, 0);
               addGroundedRock(0.24, 1.32, 0.58, 0.88, yingMain,  0.26,  0.12, 0.02, 1.45, -0.04);
-              addMossPad( 0.12, 0.17, -0.10, 0.22, 0.044, 0.18, 0x5c8d62);
-              addMossPad(-0.28, 0.27,  0.08, 0.16, 0.036, 0.13, 0x67996b);
+              addMossPad( 0.10, 0.136, -0.04, 0.16, 0.030, 0.13, 0x5c8d62);
+              addMossPad(-0.30, 0.014,  0.16, 0.20, 0.042, 0.16, 0x67996b);
               addGrassTuft(-0.38, 0.02,  0.20, 0x4f7d58);
               addPebbleArc(-0.02, 0.08, 0.62, 5, yp[0]);
             }
@@ -8632,8 +8675,9 @@ img, video { max-width: 100%; height: auto; }
               addMesh(makeLayeredSlabGeo(0.48, 0.18, 0.36, 7), cliffDkMat, -0.08 * flip, 0.0, 0.02, 0, 0.3, 0);
               addMesh(makeYingCragGeo(0.28, 0.44, 0.22, -0.10 * flip, 0.02), cliffMat, -0.16 * flip, 0.04, -0.02, 0, 0.2 * flip, 0);
               addMesh(makeLowPolyRockGeo(0.18, 1.15, 0.88, 0.92, 0, true, true), cliffDkMat, 0.18 * flip, -0.01, 0.12, 0, 1.1, 0);
-              addMossPad(-0.14 * flip, 0.32, 0.05, 0.20, 0.05, 0.16, 0x45734a);
-              addMossPad( 0.08 * flip, 0.16, 0.16, 0.15, 0.04, 0.13, 0x57875a);
+              addMossPad(-0.04 * flip, 0.012, 0.04, 0.42, 0.055, 0.34, 0x45734a);
+              addMossPad(-0.06 * flip, 0.168, 0.02, 0.15, 0.032, 0.12, 0x4f7d54);
+              addMossPad( 0.16 * flip, 0.012, 0.16, 0.18, 0.042, 0.15, 0x57875a);
             } else {
               addMossPad(0, 0.014, 0, 0.47, 0.085, 0.43, 0x4b773c);
               addMossPad(0.21, 0.014, 0.14, 0.24, 0.07, 0.21, 0x64914c);
@@ -8699,8 +8743,10 @@ img, video { max-width: 100%; height: auto; }
               // Sculpted low-poly pinecones (솔방울) seated snugly beneath the red-pine bough tips
               const coneMat = lpMat(0x7c482b, 0.82, { tex: 'wood' });
               const coneGeo = _getSharedUnitGeo('pinecone');
-              [b1, s2, b2].forEach(bp => {
-                addMesh(coneGeo, coneMat, bp[0], bp[1] - 0.012, bp[2], 0.14, rng() * Math.PI, 0.08);
+              [b1, s2, b2, b3, p4].forEach((bp, ci) => {
+                const cm = addMesh(coneGeo, coneMat, bp[0] + (ci % 2 === 0 ? 0.018 : -0.018), bp[1] - 0.012, bp[2], 0.14, rng() * Math.PI, 0.08);
+                const cs = ci >= 3 ? 0.82 : 1.0;
+                cm.scale.set(cs, cs, cs);
               });
 
             } else if (!isPine && !isKorea) {
@@ -8730,11 +8776,14 @@ img, video { max-width: 100%; height: auto; }
               addLowPolyCanopy(tC[0],  tC[1] + 0.04,  tC[2],  0.26, 0.15, 0.24, fMats, 3, 'maple');
               addLowPolyCanopy(tD[0],  tD[1] + 0.04,  tD[2],  0.25, 0.15, 0.22, fMats, 3, 'maple');
 
-              // Tiny faceted fallen maple leaves on moss
-              for (let i = 0; i < 5; i++) {
-                const a = (i / 5) * Math.PI * 2 + rng();
-                const r = 0.20 + rng() * 0.22;
-                addMesh(new THREE.OctahedronGeometry(0.028, 0), fMats[(i % 2) + 2], Math.cos(a) * r, 0.052, Math.sin(a) * r, 0, rng() * Math.PI, 0, false, true);
+              // Crisp 5-lobed fallen maple leaves resting naturally on the moss
+              const fallenMapleGeo = _getSharedMapleLeafGeo();
+              for (let i = 0; i < 7; i++) {
+                const a = (i / 7) * Math.PI * 2 + rng() * 0.5;
+                const r = 0.18 + rng() * 0.25;
+                const fl = addMesh(fallenMapleGeo, fMats[(i % 3) + 1], Math.cos(a) * r, 0.048, Math.sin(a) * r, 0, rng() * Math.PI * 2, 0, false, true);
+                const fs = 0.42 + rng() * 0.16;
+                fl.scale.set(fs, fs, fs);
               }
 
             } else if (!isPine && isKorea) {
@@ -8766,13 +8815,33 @@ img, video { max-width: 100%; height: auto; }
               addLowPolyCanopy(b3[0], b3[1] + 0.03, b3[2], 0.24, 0.12, 0.21, fMats, 3, 'maehwa');
               addLowPolyCanopy(b4[0], b4[1] + 0.03, b4[2], 0.23, 0.12, 0.20, fMats, 3, 'maehwa');
 
-              // Crisp fallen 5-petal plum blossoms resting on the moss
+              // 고목 줄기 마디에 소담하게 핀 간생 매화꽃 3송이 (조선 매화도의 운치)
               const fallenBlossomGeo = _getSharedBlossomGeo();
-              for (let i = 0; i < 6; i++) {
-                const a = (i / 6) * Math.PI * 2 + rng() * 0.5;
-                const r = 0.20 + rng() * 0.24;
+              const trunkStamenGeo = _getSharedUnitGeo('stamen');
+              const trunkStamenMat = lpMat(0xf5c43d, 0.52);
+              [
+                [b1Mid[0], b1Mid[1] + 0.022, b1Mid[2] + 0.014, 0.68],
+                [b2Mid[0], b2Mid[1] + 0.020, b2Mid[2] - 0.012, 0.64],
+                [k2[0] * 0.82, k2[1] + 0.028, k2[2] + 0.024, 0.60]
+              ].forEach(([tx, ty, tz, sc], ti) => {
+                const tf = new THREE.Group();
+                tf.position.set(tx, ty, tz);
+                tf.rotation.set(0.35, ti * 2.1, -0.22);
+                tf.scale.set(sc, sc, sc);
+                tf.add(new THREE.Mesh(fallenBlossomGeo, fMats[ti % 2 === 0 ? 3 : 2]));
+                const ts = new THREE.Mesh(trunkStamenGeo, trunkStamenMat);
+                ts.position.set(0, 0.010, 0);
+                tf.add(ts);
+                group.add(tf);
+              });
+
+              // Crisp fallen 5-petal plum blossoms resting on the moss
+              for (let i = 0; i < 8; i++) {
+                const a = (i / 8) * Math.PI * 2 + rng() * 0.5;
+                const r = 0.18 + rng() * 0.26;
                 const fm = addMesh(fallenBlossomGeo, fMats[i % 2 === 0 ? 3 : 2], Math.cos(a) * r, 0.048, Math.sin(a) * r, 0, rng() * Math.PI * 2, 0, false, true);
-                fm.scale.set(0.52, 0.52, 0.52);
+                const fs = 0.46 + rng() * 0.14;
+                fm.scale.set(fs, fs, fs);
               }
 
             } else if (isChineseCliffPine) {
@@ -10403,14 +10472,6 @@ img, video { max-width: 100%; height: auto; }
         rare_xmas_tree:    2.18  // Winter 5% rare Christmas tree
       };
 
-      // Exact local stone geometry for 4-stone stepping path (matches create3DItem('stepping'))
-      const STEPPING_STONES_LOCAL = [
-        { x: -0.68, z:  0.12, r: 0.25 },
-        { x: -0.22, z: -0.11, r: 0.28 },
-        { x:  0.24, z:  0.10, r: 0.24 },
-        { x:  0.68, z: -0.08, r: 0.26 }
-      ];
-
       // Unified accurate per-object footprint (scaled with ITEM_SCALES * natural scaleVar; individual stone circles for stepping)
       function getItemFootprint(item) {
         if (!item) return { kind: 'circle', r: 0.48 };
@@ -11503,7 +11564,7 @@ img, video { max-width: 100%; height: auto; }
           timeFlowingToast: (spd) => `시간이 ${spd}배속으로 흐릅니다`,
           timePausedToast: '현재 시간대에 멈췄어요',
           timeSpeedSetToast: (lbl) => `시간 속도를 ${lbl}로 맞췄어요`,
-          presets: { island: '고요한 섬', bridge: '다리 정원', moon: '달빛 뜰', pond: '연못 뜰', forest: '숲 산책길', courtyard: '산수 회랑', walled: '담장 정원' },
+          presets: { island: '고요한 섬', bridge: '다리 정원', moon: '달빛 뜰', pond: '연못 뜰', forest: '숲 산책길', courtyard: '산수 회랑', walled: '담장 정원', grand: '대정원' },
           items: {
             japan: { rock: '바위', lantern: '석등', tsukubai: '물확', bridge: '다리', pine: '소나무', maple: '단풍나무', stepping: '디딤돌', wall: '담장' },
             korea: { rock: '바위', lantern: '석등', tsukubai: '물확', bridge: '다리', pine: '소나무', maple: '매화나무', stepping: '디딤돌', wall: '담장' },
@@ -11627,7 +11688,7 @@ img, video { max-width: 100%; height: auto; }
           timeFlowingToast: (spd) => `Time flowing at ${spd}x`,
           timePausedToast: 'Time paused',
           timeSpeedSetToast: (lbl) => `Time speed set to ${lbl}`,
-          presets: { island: 'Quiet Island', bridge: 'Bridge Garden', moon: 'Moonlit Court', pond: 'Pond Court', forest: 'Forest Path', courtyard: 'Mountain Cloister', walled: 'Walled Garden' },
+          presets: { island: 'Quiet Island', bridge: 'Bridge Garden', moon: 'Moonlit Court', pond: 'Pond Court', forest: 'Forest Path', courtyard: 'Mountain Cloister', walled: 'Walled Garden', grand: 'Grand Sanctuary' },
           items: {
             japan: { rock: 'Rock', lantern: 'Lantern', tsukubai: 'Water Basin', bridge: 'Bridge', pine: 'Pine', maple: 'Maple', stepping: 'Stepping Stones', wall: 'Wall' },
             korea: { rock: 'Rock', lantern: 'Lantern', tsukubai: 'Water Basin', bridge: 'Bridge', pine: 'Pine', maple: 'Plum Tree', stepping: 'Stepping Stones', wall: 'Wall' },
@@ -11751,7 +11812,7 @@ img, video { max-width: 100%; height: auto; }
           timeFlowingToast: (spd) => `時間が${spd}倍速で流れます`,
           timePausedToast: '現在の時間で一時停止しました',
           timeSpeedSetToast: (lbl) => `時間速度を${lbl}に設定しました`,
-          presets: { island: '静かな島', bridge: '橋のある庭', moon: '月明かりの庭', pond: '池の庭', forest: '森の小道', courtyard: '山水回廊', walled: '塀の庭' },
+          presets: { island: '静かな島', bridge: '橋のある庭', moon: '月明かりの庭', pond: '池の庭', forest: '森の小道', courtyard: '山水回廊', walled: '塀の庭', grand: '大庭園' },
           items: {
             japan: { rock: '岩', lantern: '石灯籠', tsukubai: '水鉢', bridge: '橋', pine: '松', maple: '紅葉', stepping: '飛び石', wall: '塀' },
             korea: { rock: '岩', lantern: '石灯籠', tsukubai: '水鉢', bridge: '橋', pine: '松', maple: '梅', stepping: '飛び石', wall: '塀' },
@@ -11875,7 +11936,7 @@ img, video { max-width: 100%; height: auto; }
           timeFlowingToast: (spd) => `时间正以 ${spd} 倍速流动`,
           timePausedToast: '已暂停在当前时刻',
           timeSpeedSetToast: (lbl) => `时间速度已设为 ${lbl}`,
-          presets: { island: '静谧之岛', bridge: '小桥庭院', moon: '月光庭院', pond: '清池小院', forest: '林间小径', courtyard: '山水回廊', walled: '围墙庭院' },
+          presets: { island: '静谧之岛', bridge: '小桥庭院', moon: '月光庭院', pond: '清池小院', forest: '林间小径', courtyard: '山水回廊', walled: '围墙庭院', grand: '大庭院' },
           items: {
             japan: { rock: '山石', lantern: '石灯笼', tsukubai: '水钵', bridge: '小桥', pine: '松树', maple: '红枫', stepping: '汀步石', wall: '围墙' },
             korea: { rock: '山石', lantern: '石灯笼', tsukubai: '水钵', bridge: '小桥', pine: '松树', maple: '梅树', stepping: '汀步石', wall: '围墙' },
@@ -11995,6 +12056,10 @@ img, video { max-width: 100%; height: auto; }
           const s = (ITEM_SCALES[it.type] || 1.0) * (it.scaleVar || 1.0);
           newMesh.scale.set(s, s * (it.heightVar || 1.0), s);
           newMesh.position.set(it.x, it.y !== undefined ? it.y : -0.02, it.z);
+          if (it.chinaRotOffset) {
+            const baseRot = (it.baseRotY !== undefined) ? it.baseRotY : it.rotY;
+            it.rotY = baseRot + (newStyle === 'china' ? it.chinaRotOffset : 0);
+          }
           newMesh.rotation.y = it.rotY;
           scene.add(newMesh);
           it.mesh = newMesh;
@@ -12398,6 +12463,46 @@ img, video { max-width: 100%; height: auto; }
           }
         };
 
+        const carveSpiral = (cx, cz, maxR, pitch = 0.34, turns = 4) => {
+          const w = state.simW, h = state.simH, hm = state.heightMap;
+          const invSimW = state.worldW / Math.max(1, w - 1);
+          const invSimH = state.worldD / Math.max(1, h - 1);
+          const halfW = state.worldW * 0.5;
+          const halfD = state.worldD * 0.5;
+          const outerR = Math.min(maxR, Math.max(0.6, turns * pitch + pitch * 0.6));
+          const minX = Math.max(1, Math.floor(((cx - outerR) + halfW) / invSimW));
+          const maxX = Math.min(w - 2, Math.ceil(((cx + outerR) + halfW) / invSimW));
+          const minY = Math.max(1, Math.floor(((cz - outerR) + halfD) / invSimH));
+          const maxY = Math.min(h - 2, Math.ceil(((cz + outerR) + halfD) / invSimH));
+          const invPitch = 1 / Math.max(0.16, pitch);
+          const items = state.items;
+          const hasItems = items.length > 0;
+          const outerRSq = outerR * outerR;
+          for (let y = minY; y <= maxY; y++) {
+            const wz = y * invSimH - halfD;
+            const dz = wz - cz;
+            const dzSq = dz * dz;
+            const row = y * w;
+            for (let x = minX; x <= maxX; x++) {
+              const wx = x * invSimW - halfW;
+              const dx = wx - cx;
+              const dSq = dx * dx + dzSq;
+              if (dSq > outerRSq || dSq < 0.025) continue;
+              if (hasItems && isInsideAnyItemWorld(wx, wz, 0.03)) continue;
+              const r = Math.sqrt(dSq);
+              const theta = Math.atan2(dz, dx);
+              const inFade = r < 0.36 ? (r - 0.16) / 0.20 : 1.0;
+              const outFade = r > outerR - 0.42 ? (outerR - r) / 0.42 : 1.0;
+              const blend = Math.max(0, Math.min(1, inFade * outFade));
+              const u = r * invPitch - (theta / (Math.PI * 2));
+              const phase = u - Math.floor(u);
+              const targetH = _evalGrooveProfile(phase, 0.96, 0.58);
+              const idx = row + x;
+              hm[idx] = hm[idx] * (1 - blend) + targetH * blend;
+            }
+          }
+        };
+
         // 5% chance when creating a preset: spring -> sakura, summer pond -> frog, autumn -> golden maple, winter -> Christmas tree
         const presetRareTree = Math.random() < 0.05
           ? (state.season === 'spring'
@@ -12434,12 +12539,31 @@ img, video { max-width: 100%; height: auto; }
           carveWaveLines(5, 1.55, 0.36, 0.44);
           showToast(getT().presetLoadedToast(getT().presets.island));
         } else if (name === 'bridge') {
-          addPresetItem('bridge', 0.0, 0.1, 0.08, 7011);
-          addPresetItem('maple', -3.8, -1.9, 0.5, 7022);
-          addPresetItem('pine',   4.0,  1.8, 1.4, 7033);
-          addPresetItem('lantern', 3.4, -1.8, 0.3, 7041);
-          addPresetItem('stepping', -2.9, 0.6, 0.2, 7050);
-          addPresetItem('stepping',  2.9, -0.3, -0.1, 7055);
+          // 아치교 좌우 램프 끝선에 정확히 이어지는 자연스러운 곡선 디딤돌 산책로 (겹침·어긋남 제로)
+          const bAng = 0.08;
+          const bCx = 0.0, bCz = 0.10;
+          const rampHalf = 1.12 * (ITEM_SCALES.bridge || 1.78);   // ~1.99
+          const stepHalf = 0.90 * (ITEM_SCALES.stepping || 1.52); // ~1.37
+          const bDirX = Math.cos(bAng), bDirZ = -Math.sin(bAng);
+          const lAng = bAng + 0.10;
+          const rAng = bAng - 0.08;
+          // 좌측 램프 끝 → 좌측 디딤돌 오른쪽 끝이 0.14 간격으로 자연스럽게 연결
+          const lEndX = bCx - bDirX * (rampHalf + 0.14);
+          const lEndZ = bCz - bDirZ * (rampHalf + 0.14);
+          const lStepX = lEndX - Math.cos(lAng) * stepHalf;
+          const lStepZ = lEndZ + Math.sin(lAng) * stepHalf;
+          // 우측 램프 끝 → 우측 디딤돌 왼쪽 끝이 0.14 간격으로 자연스럽게 연결
+          const rEndX = bCx + bDirX * (rampHalf + 0.14);
+          const rEndZ = bCz + bDirZ * (rampHalf + 0.14);
+          const rStepX = rEndX + Math.cos(rAng) * stepHalf;
+          const rStepZ = rEndZ - Math.sin(rAng) * stepHalf;
+
+          addPresetItem('bridge',   bCx,    bCz,    bAng, 7011);
+          addPresetItem('stepping', lStepX, lStepZ, lAng, 7050);
+          addPresetItem('stepping', rStepX, rStepZ, rAng, 7055);
+          addPresetItem('maple',   -3.9,   -2.1,    0.5,  7022);
+          addPresetItem('pine',     4.1,    2.0,    1.4,  7033);
+          addPresetItem('lantern',  3.4,   -2.0,    0.3,  7041);
           carveStraightLines(3, 1.25);
           showToast(getT().presetLoadedToast(getT().presets.bridge));
         } else if (name === 'moon') {
@@ -12451,57 +12575,86 @@ img, video { max-width: 100%; height: auto; }
           carveConcentric(0.2, 0.2, 1.55, 2.75, 1.15, 3);
           showToast(getT().presetLoadedToast(getT().presets.moon));
         } else if (name === 'pond') {
-          addPresetItem('tsukubai', 0.0, -0.3, 0.0, 9101);
-          addPresetItem('lantern',  2.7, -1.8, 0.4, 9102);
-          addPresetItem('maple',   -3.4, -1.6, 0.9, 9104);
-          addPresetItem('rock',    -2.6,  1.4, 1.5, 9105);
-          addPresetItem('rock',     3.2,  1.2, 2.4, 9107);
-          addPresetItem('stepping', 0.1,  2.1, 1.52, 9108);
+          // 연못·물확 정면 진입로: 연못 앞 디딤돌과 겹치지 않고 정확히 앞에서 맞이하는 수직 디딤돌 길
+          addPresetItem('tsukubai', 0.0, -0.55, 0.0,        9101);
+          addPresetItem('stepping', 0.0,  2.55, Math.PI / 2, 9108);
+          addPresetItem('lantern',  2.9, -1.95, 0.4,        9102);
+          addPresetItem('maple',   -3.5, -1.75, 0.9,        9104);
+          addPresetItem('rock',    -2.8,  1.35, 1.5,        9105);
+          addPresetItem('rock',     3.2,  1.25, 2.4,        9107);
           carveWaveLines(3, 1.35, 0.28, 0.52);
-          carveConcentric(0.0, -0.3, 2.35, 2.35, 1.0, 3);
+          carveConcentric(0.0, -0.55, 2.35, 2.35, 1.0, 3);
           showToast(getT().presetLoadedToast(getT().presets.pond));
         } else if (name === 'forest') {
-          addPresetItem('pine',    -4.4, -2.0, 0.5, 6101);
-          addPresetItem('maple',   -1.8, -2.2, 1.2, 6102);
-          addPresetItem('pine',     2.6, -2.1, 2.0, 6103);
-          addPresetItem('maple',    4.4,  1.4, 0.8, 6104);
-          addPresetItem('rock',    -3.2,  1.5, 0.4, 6106);
-          addPresetItem('lantern',  1.4,  1.7, 0.2, 6107);
-          addPresetItem('stepping', -1.4,  0.4, 0.18, 6108);
-          addPresetItem('stepping',  1.4, -0.2, -0.15, 6109);
+          // 숲속 오솔길: 두 디딤돌이 중앙에서 끊김 없이 매끄러운 S자 곡선으로 이어지도록 정렬
+          const stepHalf = 0.88 * (ITEM_SCALES.stepping || 1.52); // ~1.34
+          const fAng1 = 0.18;
+          const fAng2 = 0.12;
+          const joinX = 0.0, joinZ = 0.05;
+          const fs1X = joinX - Math.cos(fAng1) * (stepHalf + 0.06);
+          const fs1Z = joinZ + Math.sin(fAng1) * (stepHalf + 0.06);
+          const fs2X = joinX + Math.cos(fAng2) * (stepHalf + 0.06);
+          const fs2Z = joinZ - Math.sin(fAng2) * (stepHalf + 0.06);
+
+          addPresetItem('pine',    -4.4, -2.0,  0.5,   6101);
+          addPresetItem('maple',   -1.8, -2.2,  1.2,   6102);
+          addPresetItem('pine',     2.6, -2.1,  2.0,   6103);
+          addPresetItem('maple',    4.4,  1.5,  0.8,   6104);
+          addPresetItem('rock',    -3.3,  1.65, 0.4,   6106);
+          addPresetItem('lantern',  1.7,  1.75, 0.2,   6107);
+          addPresetItem('stepping', fs1X, fs1Z, fAng1, 6108);
+          addPresetItem('stepping', fs2X, fs2Z, fAng2, 6109);
           carveWaveLines(5, 1.65, 0.26, 0.36);
           showToast(getT().presetLoadedToast(getT().presets.forest));
         } else if (name === 'courtyard') {
-          // 산수 회랑(山水回廊): 실제 동양 회유식 정원 동선 — 좌측 징검돌 → 곡수 위 아치교 → 중앙 징검돌 → 우측 월동문·연못으로 이어지는 산수 산책로 + 배후 주산(소나무·수석) & 객산(단풍·수석)
+          // 산수 회랑(山水回廊): 좌측 디딤돌 → 아치교 → 중앙 디딤돌 → 우측 연못·월동문으로 실제 보행 각도(+0.18 rad)에 맞춰 한 줄로 매끄럽게 연결
           const rx = Math.min(state.worldW * 0.40, 8.6);
           const rz = Math.min(state.worldD * 0.38, 5.8);
-          // 1) 좌→우로 자연스럽게 이어지는 회랑 산책 동선 (징검돌1 → 다리 → 징검돌2 → 월동문·연못·물확)
-          addPresetItem('stepping', -rx * 0.72,  rz * 0.44, -0.22, 5108);
-          addPresetItem('bridge',   -rx * 0.34,  rz * 0.24,  0.22, 5101);
-          addPresetItem('stepping',  rx * 0.08,  rz * 0.08, -0.18, 5112);
-          addPresetItem('tsukubai',  rx * 0.46, -rz * 0.10, -0.24, 5102);
+          const pathAng = 0.18; // +Y 회전 = 좌하단에서 우상단(-Z)으로 자연스럽게 이어지는 동선
+          const ux = Math.cos(pathAng), uz = -Math.sin(pathAng);
+          const bridgeHalf = 1.12 * (ITEM_SCALES.bridge || 1.78);   // ~1.99
+          const stepHalf   = 0.88 * (ITEM_SCALES.stepping || 1.52); // ~1.34
+          const pondHalf   = 0.82 * (ITEM_SCALES.tsukubai || 1.98); // ~1.62
+          // 화면 폭에 비례하되 물리적 간격이 겹치거나 벌어지지 않도록 다리 중심을 기준으로 동선 계산
+          const bCx = -Math.min(rx * 0.26, 1.85);
+          const bCz =  Math.min(rz * 0.18, 0.85);
+          const s1Dist = bridgeHalf + stepHalf + 0.16; // ~3.49
+          const s2Dist = bridgeHalf + stepHalf + 0.16; // ~3.49
+          const tDist  = s2Dist + stepHalf + pondHalf + 0.24; // ~6.69
+
+          const s1X = bCx - ux * s1Dist, s1Z = bCz - uz * s1Dist;
+          const s2X = bCx + ux * s2Dist, s2Z = bCz + uz * s2Dist;
+          const tX  = Math.min(rx * 0.72, bCx + ux * tDist);
+          const tZ  = bCz + uz * ((tX - bCx) / ux);
+
+          // 1) 좌→우로 끊김 없이 이어지는 회랑 산책 동선 (징검돌1 → 다리 → 징검돌2 → 연못·월동문·물확)
+          addPresetItem('stepping', s1X, s1Z, pathAng + 0.04, 5108);
+          addPresetItem('bridge',   bCx, bCz, pathAng,        5101);
+          addPresetItem('stepping', s2X, s2Z, pathAng - 0.04, 5112);
+          const cGate = addPresetItem('tsukubai', tX, tZ, state.gardenStyle === 'china' ? (pathAng + Math.PI / 2) : pathAng, 5102);
+          if (cGate) { cGate.baseRotY = pathAng; cGate.chinaRotOffset = Math.PI / 2; }
           // 2) 좌측 상단 주산(主山) 군집: 소나무 + 기암 수석 + 다리 어귀 석등
-          addPresetItem('pine',     -rx * 0.64, -rz * 0.56,  0.48, 5106);
-          addPresetItem('rock',     -rx * 0.34, -rz * 0.52,  0.75, 5110);
-          addPresetItem('lantern',  -rx * 0.52, -rz * 0.08,  0.32, 5105);
-          // 3) 우측 객산(客山) 군집: 월동문·연못 뒤편 단풍/대나무 + 후면 정원등 + 우측 앞쪽 수석 섬
-          addPresetItem('maple',     rx * 0.76, -rz * 0.48,  1.25, 5107);
-          addPresetItem('lantern',   rx * 0.28, -rz * 0.56,  0.88, 5104);
-          addPresetItem('rock',      rx * 0.66,  rz * 0.46,  2.10, 5109);
-          // 4) 다리 아래를 유유히 흐르는 곡수 물결 + 월동문·수석 주위 동심원 파문
+          addPresetItem('pine',     -rx * 0.68, -rz * 0.58,  0.48, 5106);
+          addPresetItem('rock',     -rx * 0.34, -rz * 0.56,  0.75, 5110);
+          addPresetItem('lantern',   bCx - 1.35, bCz - 1.85, 0.32, 5105);
+          // 3) 우측 객산(客山) 군집: 연못·월동문 뒤편 단풍/대나무 + 후면 정원등 + 우측 앞쪽 수석 섬
+          addPresetItem('maple',     rx * 0.78, -rz * 0.58,  1.25, 5107);
+          addPresetItem('lantern',   rx * 0.24, -rz * 0.62,  0.88, 5104);
+          addPresetItem('rock',      rx * 0.64,  rz * 0.56,  2.10, 5109);
+          // 4) 다리 아래를 유유히 흐르는 곡수 물결 + 연못·수석 주위 동심원 파문
           carveWaveLines(5, 1.65, 0.38, 0.34);
-          carveConcentric(rx * 0.46, -rz * 0.10, 2.35, 2.35, 1.0, 3);
-          carveConcentric(rx * 0.66,  rz * 0.46, 1.55, 1.55, 1.0, 3);
+          carveConcentric(tX, tZ, 2.35, 2.35, 1.0, 3);
+          carveConcentric(rx * 0.64, rz * 0.56, 1.55, 1.55, 1.0, 3);
           showToast(getT().presetLoadedToast(getT().presets.courtyard));
         } else if (name === 'walled') {
-          // 담장 정원(塀の庭 / 围墙庭院): 중앙을 아늑하게 감싸는 ㄷ자형 전통 담장 안뜰 + 담장 너머 소나무·단풍 차경(借景) + 안뜰 석등·물확 + 앞마당 징검돌·수석
+          // 담장 정원(塀の庭 / 围墙庭院): 중앙을 아늑하게 감싸는 ㄷ자형 전통 담장 안뜰 + 담장 너머 소나무·단풍 차경(借景) + 안뜰 석등·물확 + 앞마당 연속 징검돌·수석
           const wScale = ITEM_SCALES.wall || 1.66;
           const jHalf = 0.96 * wScale; // Exact flush snap half-span (1.5936)
           const backZ = -Math.min(state.worldD * 0.29, 3.85);
           const wingX = jHalf * 2;     // Exact ±3.1872 symmetrical courtyard width
-          const sideTreeX = Math.min(state.worldW * 0.38, wingX + 1.85);
-          const fgRockX   = Math.min(state.worldW * 0.35, wingX + 1.10);
-          const fgZ       = Math.min(state.worldD * 0.28, 2.25);
+          const sideTreeX = Math.min(state.worldW * 0.39, wingX + 1.85);
+          const fgRockX   = Math.min(state.worldW * 0.36, wingX + 1.15);
+          const fgZ       = Math.min(state.worldD * 0.28, 2.35);
 
           // 1) Symmetrical ㄷ-shaped (U-alcove) flush-snapped garden wall (back 2 + left/right 90° wings)
           addPresetItem('wall', -jHalf, backZ,         0,           7401);
@@ -12511,23 +12664,94 @@ img, video { max-width: 100%; height: auto; }
 
           // 2) Inner walled sanctuary: serene water basin (left-center) + warm glowing lantern (right-back corner)
           addPresetItem('tsukubai', -0.95, backZ + 1.85,  0.12, 7413);
-          addPresetItem('lantern',   1.65, backZ + 1.35, -0.35, 7419);
+          addPresetItem('lantern',   1.70, backZ + 1.35, -0.35, 7419);
 
           // 3) Borrowed-scenery trees peeking gracefully over the left & right wall eaves
           addPresetItem('pine',  -sideTreeX, backZ + 0.35, 0.45, 7411);
           addPresetItem('maple',  sideTreeX, backZ + 0.55, 1.20, 7414);
 
-          // 4) Foreground stepping-stone entrance path + flanking moss/scholar rock islands
-          addPresetItem('stepping', -1.25, fgZ,        -0.18, 7415);
-          addPresetItem('stepping',  1.05, fgZ - 0.85,  0.22, 7416);
-          addPresetItem('rock',     -fgRockX, fgZ - 0.20, 0.70, 7412);
-          addPresetItem('rock',      fgRockX, fgZ - 0.10, 2.15, 7417);
+          // 4) Foreground continuous stepping-stone entrance path (2개 디딤돌이 중앙에서 부드럽게 이어짐) + flanking scholar rocks
+          const stepHalf = 0.88 * (ITEM_SCALES.stepping || 1.52); // ~1.34
+          const wAng1 = 0.14;
+          const wAng2 = 0.08;
+          const wJoinX = 0.0, wJoinZ = fgZ - 0.12;
+          const ws1X = wJoinX - Math.cos(wAng1) * (stepHalf + 0.06);
+          const ws1Z = wJoinZ + Math.sin(wAng1) * (stepHalf + 0.06);
+          const ws2X = wJoinX + Math.cos(wAng2) * (stepHalf + 0.06);
+          const ws2Z = wJoinZ - Math.sin(wAng2) * (stepHalf + 0.06);
+          addPresetItem('stepping', ws1X,     ws1Z,       wAng1, 7415);
+          addPresetItem('stepping', ws2X,     ws2Z,       wAng2, 7416);
+          addPresetItem('rock',    -fgRockX,  fgZ - 0.18, 0.70,  7412);
+          addPresetItem('rock',     fgRockX,  fgZ - 0.10, 2.15,  7417);
 
           // 5) Crisp meditative horizontal lines + gentle concentric ripples around both foreground rocks
           carveStraightLines(5, 1.50);
-          carveConcentric(-fgRockX, fgZ - 0.20, 1.35, 2.15, 1.00, 3);
+          carveConcentric(-fgRockX, fgZ - 0.18, 1.35, 2.15, 1.00, 3);
           carveConcentric( fgRockX, fgZ - 0.10, 1.35, 2.15, 1.00, 3);
           showToast(getT().presetLoadedToast(getT().presets.walled));
+        } else if (name === 'grand') {
+          // 대정원(大庭園): 14개 오브젝트(ㄴ자 전통 담장·아치교·연속 디딤돌·연못·소나무2·단풍/매화2·석등2·삼존석3) + 다층 ZEN 모래결(곡수 물결 + 중앙 원상 소용돌이 + 연못·삼존석 겹동심원)
+          const rx = Math.min(state.worldW * 0.42, 8.8);
+          const rz = Math.min(state.worldD * 0.40, 5.9);
+          const wScale = ITEM_SCALES.wall || 1.66;
+          const jHalf = 0.96 * wScale; // 1.5936 flush corner snap
+
+          // 1) 좌상단 아늑한 ㄱ/ㄴ자 전통 담장 배경 (모서리 정확 밀착)
+          const wallBackZ = -Math.min(rz * 0.72, 3.85);
+          const wallCornerX = -Math.min(rx * 0.56, 4.35);
+          addPresetItem('wall', wallCornerX + jHalf, wallBackZ,         0,           9501);
+          addPresetItem('wall', wallCornerX,         wallBackZ + jHalf, Math.PI / 2, 9502);
+
+          // 2) 좌하단→우중앙으로 끊김 없이 이어지는 산책 동선 (디딤돌1 → 아치교 → 디딤돌2 → 연못·월동문·물확)
+          const pathAng = 0.16;
+          const ux = Math.cos(pathAng), uz = -Math.sin(pathAng);
+          const bridgeHalf = 1.12 * (ITEM_SCALES.bridge || 1.78);
+          const stepHalf   = 0.88 * (ITEM_SCALES.stepping || 1.52);
+          const pondHalf   = 0.82 * (ITEM_SCALES.tsukubai || 1.98);
+          const bCx = -Math.min(rx * 0.20, 1.55);
+          const bCz =  Math.min(rz * 0.36, 1.95);
+          const s1Dist = bridgeHalf + stepHalf + 0.15;
+          const s2Dist = bridgeHalf + stepHalf + 0.15;
+          const tDist  = s2Dist + stepHalf + pondHalf + 0.24;
+
+          const s1X = bCx - ux * s1Dist, s1Z = bCz - uz * s1Dist;
+          const s2X = bCx + ux * s2Dist, s2Z = bCz + uz * s2Dist;
+          const tX  = Math.min(rx * 0.70, bCx + ux * tDist);
+          const tZ  = Math.max(-rz * 0.32, bCz + uz * ((tX - bCx) / ux));
+
+          addPresetItem('stepping', s1X, s1Z, pathAng + 0.05, 9508);
+          addPresetItem('bridge',   bCx, bCz, pathAng,        9503);
+          addPresetItem('stepping', s2X, s2Z, pathAng - 0.04, 9509);
+          const gGate = addPresetItem('tsukubai', tX, tZ, state.gardenStyle === 'china' ? (pathAng + Math.PI / 2) : pathAng, 9504);
+          if (gGate) { gGate.baseRotY = pathAng; gGate.chinaRotOffset = Math.PI / 2; }
+
+          // 3) 사계절·삼국 실루엣을 살리는 4그루 수목 (담장 너머 소나무 + 우상단 소나무 + 중앙배경 단풍/매화 + 우전경 단풍/대나무)
+          addPresetItem('pine',  wallCornerX - 1.15, wallBackZ + 0.25,  0.42, 9511);
+          addPresetItem('maple',  0.35,              wallBackZ + 0.10,  1.15, 9512);
+          addPresetItem('pine',   rx * 0.80,         wallBackZ + 0.35, -0.65, 9513);
+          addPresetItem('maple',  rx * 0.78,         rz * 0.62,         1.85, 9514);
+
+          // 4) 정원 양쪽을 따뜻하게 밝히는 석등/정자 2기 (담장 안뜰 어귀 + 우측 연못 후면)
+          addPresetItem('lantern', wallCornerX + 1.55, wallBackZ + 1.45,  0.28, 9515);
+          addPresetItem('lantern', tX - 0.55,          wallBackZ + 0.75, -0.32, 9519);
+
+          // 5) 삼존석(三尊石) 구도 수석 3점 (좌전경 + 중앙 후면 + 우전경)
+          const r1X = -rx * 0.76, r1Z = rz * 0.68;
+          const r2X =  1.85,      r2Z = wallBackZ + 1.35;
+          const r3X =  rx * 0.34, r3Z = rz * 0.68;
+          addPresetItem('rock', r1X, r1Z, 0.65, 9521);
+          addPresetItem('rock', r2X, r2Z, 1.45, 9522);
+          addPresetItem('rock', r3X, r3Z, 2.25, 9523);
+
+          // 6) 다층 가레산스이 ZEN 모래결 무늬:
+          //    전체 5갈래 유수 곡선 + 중앙 원상(圓相) 소용돌이 + 연못 4겹 대파문 + 삼존석 3곳 동심원 파문
+          carveWaveLines(5, 1.48, 0.42, 0.38);
+          carveSpiral(-0.25, -0.55, 2.35, 0.34, 5);
+          carveConcentric(tX,  tZ,  1.95, 3.05, 1.10, 4);
+          carveConcentric(r1X, r1Z, 1.15, 2.05, 0.96, 3);
+          carveConcentric(r2X, r2Z, 1.05, 1.85, 0.92, 3);
+          carveConcentric(r3X, r3Z, 1.15, 2.05, 0.96, 3);
+          showToast(getT().presetLoadedToast(getT().presets.grand));
         }
 
         state.tool = prevTool;
