@@ -5891,19 +5891,28 @@
           if (y > maxY) maxY = y;
         }
         const span = Math.max(0.001, maxY - minY);
+        if (!geo.attributes.normal && typeof geo.computeVertexNormals === 'function') geo.computeVertexNormals();
         const colors = new Float32Array(pos.count * 3);
-        const isNonIndexed = !geo.index;
         const norm = geo.attributes.normal;
         for (let i = 0; i < pos.count; i++) {
           const y = pos.getY(i);
           const u = Math.max(0, Math.min(1, (y - minY) / span));
           // Smooth S-curve from grounded shaded base to sunlit upper crest
           const s = u * u * (3 - 2 * u);
-          const triId = isNonIndexed ? Math.floor(i / 3) : i;
-          const jitter = Math.abs(Math.sin(triId * 12.9898 + 78.233) * 43758.5453) % 1;
-          const jAmt = (jitter - 0.5) * 2 * facetJitter;
-          // Per-facet directional light/crevice contrast (upward facets catch warm sun, overhangs hold cool shadow)
+          // Hash quantized face normal so coplanar triangles on the SAME flat face share identical shading (zero diagonal quad seams!)
+          const nx = norm ? norm.getX(i) : 0;
           const ny = norm ? norm.getY(i) : 0;
+          const nz = norm ? norm.getZ(i) : 0;
+          let jAmt = 0;
+          if (facetJitter > 0 && Math.abs(ny) < 0.99) {
+            const qx = Math.round(nx * 24);
+            const qy = Math.round(ny * 24);
+            const qz = Math.round(nz * 24);
+            const faceHash = qx * 12.9898 + qy * 78.233 + qz * 37.719;
+            const jitter = Math.abs(Math.sin(faceHash) * 43758.5453) % 1;
+            jAmt = (jitter - 0.5) * 2 * facetJitter;
+          }
+          // Per-facet directional light/crevice contrast (upward facets catch warm sun, overhangs hold cool shadow)
           const dirBoost = ny > 0 ? ny * 0.055 : ny * 0.095;
           const shade = Math.max(0.58, Math.min(1.16, bottomShade + (topShade - bottomShade) * s + jAmt + dirBoost));
           // Subtle warm-sunlit crest vs cool-shaded base/overhang tint
@@ -8199,13 +8208,6 @@
               const rawSt = makeCarvedLatheGeo([
                 [o.r * 1.14, -0.140], [o.r * 1.12, 0.038], [o.r * 1.02, 0.072], [o.r * 0.92, 0.086]
               ], 4, Math.PI / 4 + o.rot * 0.18);
-              const rPos = rawSt.attributes.position;
-              for (let vi = 0; vi < rPos.count; vi++) {
-                const vx = rPos.getX(vi), vy = rPos.getY(vi), vz = rPos.getZ(vi);
-                const topShift = vy > 0.065 ? (Math.sin(vx * 7 + vz * 5 + i * 1.7) * 0.003) : 0;
-                rPos.setXYZ(vi, vx, vy + topShift, vz);
-              }
-              rawSt.computeVertexNormals();
               const st = addStyledMesh(rawSt, qCols[i % qCols.length], 0.80, o.x, 0, o.z, 0, 0, 0, { tex: 'stone', aoBot: 0.75, aoTop: 1.09 });
               st.scale.set(o.sx * 1.14, 1, o.sz * 0.82);
             });
@@ -8231,10 +8233,9 @@
               for (let vi = 0; vi < rPos.count; vi++) {
                 const vx = rPos.getX(vi), vy = rPos.getY(vi), vz = rPos.getZ(vi);
                 const ang = Math.atan2(vz, vx);
-                // Natural hand-split granite edge irregularity + very subtle flat-hewn top texture
+                // Natural hand-split granite edge irregularity while keeping the top walking face strictly flat & coplanar
                 const split = 1.0 + Math.sin(ang * 2 + i * 2.7 + seed * 0.17) * 0.095 + Math.cos(ang * 3 - i * 1.4) * 0.045;
-                const flatRipple = vy > o.h * 0.88 ? (Math.sin(vx * 7.5 + vz * 6.2 + i * 1.9) * 0.0032) : 0;
-                rPos.setXYZ(vi, vx * split, vy + flatRipple, vz * split);
+                rPos.setXYZ(vi, vx * split, vy, vz * split);
               }
               rawSt.computeVertexNormals();
               const st = addStyledMesh(rawSt, kCols[(i + Math.abs(seed)) % kCols.length], 0.87, o.x, 0, o.z, 0, 0, 0, { tex: 'stone', aoBot: 0.78, aoTop: 1.09 });
@@ -12770,7 +12771,7 @@
         else if (item.type === 'maple' || item.type === 'rare_sakura' || item.type === 'rare_golden_maple') b = { r: 1.08 * s, h: 1.74 * s * hMul };
         else if (item.type === 'lantern')   b = { r: 0.68 * s, h: 1.60 * s };
         else if (item.type === 'bridge')    b = { r: 1.28 * s, h: 0.76 * s };
-        else if (item.type === 'wall')      b = { r: 1.05 * s, h: 0.84 * s };
+        else if (item.type === 'wall')      b = { r: 1.08 * s, h: 1.16 * s, isWall: true, hx: 1.04 * s, hz: 0.30 * s };
         else if (item.type === 'rock')      b = { r: 0.78 * s, h: 0.86 * s * hMul };
         else if (item.type === 'tsukubai')  b = { r: 0.88 * s, h: 0.72 * s };
         else if (item.type === 'rare_frog') b = { r: 0.52 * s, h: 0.68 * s };
@@ -12786,6 +12787,70 @@
         return getObjectBounds(item).h;
       }
 
+      // Exact outer wooden border top Y at (x, z) including taller corner cubes (-Infinity if outside border band)
+      function getOuterBorderTopAt(x, z, pad = 0.28) {
+        const hw = state.worldW * 0.5;
+        const hd = state.worldD * 0.5;
+        const ax = Math.abs(x);
+        const az = Math.abs(z);
+        const innerX = hw + rimOff - pad;
+        const outerX = hw + rimOff + rimW + pad;
+        const innerZ = hd + rimOff - pad;
+        const outerZ = hd + rimOff + rimW + pad;
+        const inXBand = ax >= innerX && ax <= outerX && az <= outerZ;
+        const inZBand = az >= innerZ && az <= outerZ && ax <= outerX;
+        if (!inXBand && !inZBand) return -Infinity;
+        const isCorner = ax >= innerX && az >= innerZ;
+        const cubeTop = rimBottomY + (state.style === 'japan' ? (rimW + 0.05) : (rimW + 0.16));
+        return isCorner ? cubeTop : (rimBottomY + rimH);
+      }
+
+      // Exact signed clearance distance & outward normal from any placed object (OBB for walls, circle for others)
+      const _visObsOut = { dist: 99, nx: 1, nz: 0, h: 0.5 };
+      function evalVisitorObstacle(it, px, pz) {
+        const b = getObjectBounds(it);
+        _visObsOut.h = b.h;
+        const dx = px - it.x;
+        const dz = pz - it.z;
+        if (b.isWall) {
+          const rot = it.rotY || 0;
+          const c = Math.cos(rot), s = Math.sin(rot);
+          // Transform world delta into wall local space (inverse rotation by -rotY)
+          const lx = dx * c - dz * s;
+          const lz = dx * s + dz * c;
+          const qx = Math.abs(lx) - b.hx;
+          const qz = Math.abs(lz) - b.hz;
+          let lnx = 0, lnz = 0, dist = 0;
+          if (qx > 0 || qz > 0) {
+            const ox = Math.max(0, qx), oz = Math.max(0, qz);
+            dist = Math.hypot(ox, oz);
+            lnx = dist > 1e-5 ? (Math.sign(lx) * ox) / dist : 0;
+            lnz = dist > 1e-5 ? (Math.sign(lz) * oz) / dist : 1;
+          } else {
+            // Inside wall OBB: push out along shallowest axis
+            if (qx > qz) {
+              dist = qx;
+              lnx = lx >= 0 ? 1 : -1;
+              lnz = 0;
+            } else {
+              dist = qz;
+              lnx = 0;
+              lnz = lz >= 0 ? 1 : -1;
+            }
+          }
+          // Rotate local outward normal back to world space (+rotY)
+          _visObsOut.dist = dist;
+          _visObsOut.nx = lnx * c + lnz * s;
+          _visObsOut.nz = -lnx * s + lnz * c;
+          return _visObsOut;
+        }
+        const od = Math.hypot(dx, dz);
+        _visObsOut.dist = od - b.r;
+        _visObsOut.nx = od > 1e-4 ? dx / od : 1;
+        _visObsOut.nz = od > 1e-4 ? dz / od : 0;
+        return _visObsOut;
+      }
+
       function getSandHeightAt(wx, wz) {
         if (!state.heightMap) return 0;
         const sp = worldToSim(wx, wz);
@@ -12796,8 +12861,11 @@
 
       function pickNextVisitorTarget() {
         // 60% chance to perch on a 3D object, 40% chance to land softly right on the open sand
-        if (state.items.length > 0 && Math.random() < 0.60) {
-          const obj = state.items[Math.floor(Math.random() * state.items.length)];
+        const perchPool = state.season === 'summer'
+          ? state.items.filter(it => it.type === 'rock' || it.type === 'stepping' || it.type === 'tsukubai' || it.type === 'bridge')
+          : state.items;
+        if (perchPool.length > 0 && Math.random() < 0.60) {
+          const obj = perchPool[Math.floor(Math.random() * perchPool.length)];
           visitorState.perchObj = obj;
           visitorState.target = {
             x: obj.x + (Math.random() - 0.5) * 0.16,
@@ -13115,7 +13183,7 @@
             startX = (Math.random() - 0.5) * state.worldW * 0.58; startZ = fenceOutZ;
             entryX = startX * 0.85; entryZ = hd - 1.05;
           }
-          visitorGroup.position.set(startX, -0.45, startZ);
+          visitorGroup.position.set(startX, 0.0, startZ);
           visitorGroup.rotation.set(0, Math.atan2(entryX - startX, entryZ - startZ), 0);
           visitorGroup.scale.set(0.95, 0.95, 0.95);
           visitorGroup.visible = true;
@@ -15291,11 +15359,8 @@
               // Lifelike Japanese Tree Frog Hop FSM: idle/throat-pulse -> anticipation crouch -> hind-leg kick arc -> squash land + Hinoki border collision
               const hw = state.worldW * 0.5;
               const hd = state.worldD * 0.5;
-              const rimTopY = 0.29;
               const isInsideSand = (x, z) => Math.abs(x) <= hw - 0.12 && Math.abs(z) <= hd - 0.12;
-              const isInFenceBand = (x, z) =>
-                (Math.abs(x) > hw - 0.10 && Math.abs(x) < hw + 0.92 && Math.abs(z) <= hd + 0.92) ||
-                (Math.abs(z) > hd - 0.10 && Math.abs(z) < hd + 0.92 && Math.abs(x) <= hw + 0.92);
+              const isInFenceBand = (x, z) => getOuterBorderTopAt(x, z, 0.24) > -Infinity;
 
               if (visitorState.frogThroat) {
                 const throatPulse = 1 + Math.sin(visitorState.phase * 6.5) * 0.12;
@@ -15359,24 +15424,21 @@
                     }
                   }
 
-                  // Deflect frog hop landing away from non-target 3D objects
+                  // Deflect frog hop landing away from non-target 3D objects (including OBB garden walls)
                   for (const it of state.items) {
                     if (it === visitorState.perchObj && horizDist - hopLen < 0.35) continue;
-                    const b = getObjectBounds(it);
-                    const odx = endX - it.x;
-                    const odz = endZ - it.z;
-                    const od = Math.hypot(odx, odz);
-                    if (od < b.r + 0.22) {
-                      const push = (b.r + 0.26) / (od || 0.01);
-                      endX = it.x + (od > 0.01 ? odx * push : b.r + 0.26);
-                      endZ = it.z + (od > 0.01 ? odz * push : 0);
+                    const obs = evalVisitorObstacle(it, endX, endZ);
+                    if (obs.dist < 0.24) {
+                      const pushOut = 0.28 - obs.dist;
+                      endX += obs.nx * pushOut;
+                      endZ += obs.nz * pushOut;
                       endY = getSandHeightAt(endX, endZ) + 0.032;
                     }
                   }
 
                   const realHopDist = Math.hypot(endX - visitorState.hopStart.x, endZ - visitorState.hopStart.z);
                   const crossesFence = isVault || isInFenceBand((visitorState.hopStart.x + endX) * 0.5, (visitorState.hopStart.z + endZ) * 0.5) || (!isInsideSand(visitorState.hopStart.x, visitorState.hopStart.z) !== !isInsideSand(endX, endZ));
-                  const minRimApex = crossesFence ? 1.05 : 0.46;
+                  const minRimApex = crossesFence ? 1.38 : 0.46;
                   visitorState.hopApex = Math.max(minRimApex, 0.38 + realHopDist * 0.24);
                   visitorState.hopEnd = { x: endX, y: endY, z: endZ };
                   visitorState.hopDur = crossesFence ? Math.max(0.56, 0.36 + realHopDist * 0.14) : (0.34 + realHopDist * 0.13);
@@ -15394,23 +15456,21 @@
                 const arc = 4 * apex * u * (1 - u);
                 let newY = hs.y + (he.y - hs.y) * u + arc;
 
-                // Outer Hinoki fence vertical collision: never clip through the wooden border!
-                if (isInFenceBand(visitorGroup.position.x, visitorGroup.position.z)) {
-                  newY = Math.max(newY, rimTopY + 0.06);
+                // Outer wooden border vertical collision: never clip through the border rim or corner cubes!
+                const frogBorderTop = getOuterBorderTopAt(visitorGroup.position.x, visitorGroup.position.z, 0.24);
+                if (frogBorderTop > -Infinity) {
+                  newY = Math.max(newY, frogBorderTop + 0.14);
                 }
                 visitorGroup.position.y = newY;
 
-                // Keep hopping frog outside non-target objects in mid-air
+                // Keep hopping frog outside non-target objects (including OBB garden walls) in mid-air
                 for (const it of state.items) {
                   if (it === visitorState.perchObj) continue;
-                  const b = getObjectBounds(it);
-                  const odx = visitorGroup.position.x - it.x;
-                  const odz = visitorGroup.position.z - it.z;
-                  const od = Math.hypot(odx, odz);
-                  if (od < b.r + 0.18 && visitorGroup.position.y < b.h + 0.16) {
-                    const push = (b.r + 0.20) / (od || 0.01);
-                    visitorGroup.position.x = it.x + (od > 0.01 ? odx * push : b.r + 0.20);
-                    visitorGroup.position.z = it.z + (od > 0.01 ? odz * push : 0);
+                  const obs = evalVisitorObstacle(it, visitorGroup.position.x, visitorGroup.position.z);
+                  if (obs.dist < 0.20 && visitorGroup.position.y < obs.h + 0.16) {
+                    const pushOut = 0.22 - obs.dist;
+                    visitorGroup.position.x += obs.nx * pushOut;
+                    visitorGroup.position.z += obs.nz * pushOut;
                   }
                 }
 
@@ -15465,29 +15525,38 @@
                 visitorState.vx += (steerX - visitorState.vx) * Math.min(1, dt * steerRate);
                 visitorState.vz += (steerZ - visitorState.vz) * Math.min(1, dt * steerRate);
 
-                // Proactive 3D obstacle avoidance: early climb + tangential steer + smooth ground landing descent
+                // Proactive 3D obstacle avoidance: outer border overfly + early climb + tangential steer + smooth landing
                 let minClearY = horizDist < 1.35
                   ? tgt.y + Math.max(0, 0.35 - tgt.y) * Math.max(0, (horizDist - 0.12) / 1.23)
                   : 0.35;
+
+                // Keep flying visitors gracefully ABOVE the outer wooden border when entering, crossing, or leaving
+                const hwFly = state.worldW * 0.5;
+                const hdFly = state.worldD * 0.5;
+                const borderClearDist = Math.max(Math.abs(visitorGroup.position.x) - (hwFly - 0.95), Math.abs(visitorGroup.position.z) - (hdFly - 0.95));
+                if (borderClearDist > 0) {
+                  const outerCubeMax = rimBottomY + (state.style === 'japan' ? (rimW + 0.05) : (rimW + 0.16));
+                  const ramp = Math.min(1, borderClearDist / 0.85);
+                  const overflyY = outerCubeMax + (visitorState.type === 'spring' ? 0.52 : 0.44);
+                  minClearY = Math.max(minClearY, 0.35 + (overflyY - 0.35) * ramp);
+                }
+
                 for (const it of state.items) {
-                  const b = getObjectBounds(it);
-                  const odx = visitorGroup.position.x - it.x;
-                  const odz = visitorGroup.position.z - it.z;
-                  const od = Math.hypot(odx, odz);
+                  const obs = evalVisitorObstacle(it, visitorGroup.position.x, visitorGroup.position.z);
                   const isTargetPerch = it === visitorState.perchObj;
-                  const lookAheadDist = b.r + 1.35;
-                  if (od < lookAheadDist) {
-                    const proximity = 1 - od / lookAheadDist;
-                    const safeH = isTargetPerch ? (b.h + 0.06) : (b.h + 0.42);
+                  const lookAheadMargin = 1.35;
+                  if (obs.dist < lookAheadMargin) {
+                    const proximity = 1 - Math.max(0, obs.dist) / lookAheadMargin;
+                    const safeH = isTargetPerch ? (obs.h + 0.06) : (obs.h + 0.42);
                     minClearY = Math.max(minClearY, 0.35 + (safeH - 0.35) * Math.min(1, proximity * 1.65));
 
-                    if (!isTargetPerch && visitorGroup.position.y < b.h + 0.28 && od < b.r + 0.95) {
-                      const rnx = odx / (od || 0.01);
-                      const rnz = odz / (od || 0.01);
+                    if (!isTargetPerch && visitorGroup.position.y < obs.h + 0.28 && obs.dist < 0.95) {
+                      const rnx = obs.nx;
+                      const rnz = obs.nz;
                       // Choose tangent direction aligned with current velocity so creature arcs smoothly around
                       const t1x = -rnz, t1z = rnx;
                       const side = (t1x * visitorState.vx + t1z * visitorState.vz) >= 0 ? 1 : -1;
-                      const push = (1 - od / (b.r + 0.95)) * 4.8;
+                      const push = (1 - Math.max(0, obs.dist) / 0.95) * 4.8;
                       visitorState.vx += (rnx * 0.85 + t1x * side * 0.75) * push * dt * 4.2;
                       visitorState.vz += (rnz * 0.85 + t1z * side * 0.75) * push * dt * 4.2;
                     }
@@ -15497,7 +15566,7 @@
                 visitorGroup.position.x += visitorState.vx * dt;
                 visitorGroup.position.z += visitorState.vz * dt;
 
-                // Vertical bob synced to wing-beat cadence, clamped safely above nearby objects
+                // Vertical bob synced to wing-beat cadence, clamped safely above nearby objects & outer border
                 const bob = visitorState.type === 'spring'
                   ? Math.sin(visitorState.phase * 5.2) * 0.11
                   : Math.sin(visitorState.phase * 2.8) * 0.08;
@@ -15506,22 +15575,26 @@
                 const targetY = Math.max(minClearY, sandFloorClear, tgt.y + bob * Math.min(1, horizDist));
                 visitorGroup.position.y += (targetY - visitorGroup.position.y) * Math.min(1, dt * 7.5);
 
-                // Hard 3D safety shell: guarantee zero clipping into any tree canopy, rock, lantern, or bridge
+                // Hard outer border vertical safety shell: guarantee zero clipping through the outer garden wall!
+                const flyBorderTop = getOuterBorderTopAt(visitorGroup.position.x, visitorGroup.position.z, 0.34);
+                if (flyBorderTop > -Infinity) {
+                  const minBorderY = flyBorderTop + (visitorState.type === 'spring' ? 0.28 : 0.24);
+                  if (visitorGroup.position.y < minBorderY) visitorGroup.position.y = minBorderY;
+                }
+
+                // Hard 3D safety shell: guarantee zero clipping into any wall, tree canopy, rock, lantern, or bridge
                 for (const it of state.items) {
-                  const b = getObjectBounds(it);
+                  const obs = evalVisitorObstacle(it, visitorGroup.position.x, visitorGroup.position.z);
                   const isTargetPerch = it === visitorState.perchObj;
-                  const odx = visitorGroup.position.x - it.x;
-                  const odz = visitorGroup.position.z - it.z;
-                  const od = Math.hypot(odx, odz);
-                  const shellR = b.r + 0.14;
-                  const shellH = isTargetPerch ? (b.h - 0.02) : (b.h + 0.22);
-                  if (od < shellR && visitorGroup.position.y < shellH) {
-                    if (visitorGroup.position.y > b.h * 0.62 || isTargetPerch) {
+                  const shellMargin = 0.18;
+                  const shellH = isTargetPerch ? (obs.h - 0.02) : (obs.h + 0.24);
+                  if (obs.dist < shellMargin && visitorGroup.position.y < shellH) {
+                    if (visitorGroup.position.y > obs.h * 0.60 || isTargetPerch) {
                       visitorGroup.position.y = shellH;
                     } else {
-                      const pushScale = shellR / (od || 0.01);
-                      visitorGroup.position.x = it.x + (od > 0.01 ? odx * pushScale : shellR);
-                      visitorGroup.position.z = it.z + (od > 0.01 ? odz * pushScale : 0);
+                      const pushOut = shellMargin - obs.dist;
+                      visitorGroup.position.x += obs.nx * pushOut;
+                      visitorGroup.position.z += obs.nz * pushOut;
                     }
                   }
                 }
@@ -15559,9 +15632,9 @@
               const sz = visitorGroup.position.z >= 0 ? 1 : -1;
               visitorState.vaultNext = true;
               if (Math.abs(visitorGroup.position.x) / hw > Math.abs(visitorGroup.position.z) / hd) {
-                visitorState.target = { x: sx * (hw + 1.45), y: -0.45, z: visitorGroup.position.z };
+                visitorState.target = { x: sx * (hw + 1.45), y: 0.0, z: visitorGroup.position.z };
               } else {
-                visitorState.target = { x: visitorGroup.position.x, y: -0.45, z: sz * (hd + 1.45) };
+                visitorState.target = { x: visitorGroup.position.x, y: 0.0, z: sz * (hd + 1.45) };
               }
             } else {
               const halfTan = Math.tan(((camera.fov || 45) * Math.PI) / 360);
@@ -15570,9 +15643,9 @@
               const sx = visitorGroup.position.x >= 0 ? 1 : -1;
               const sz = visitorGroup.position.z >= 0 ? 1 : -1;
               if (Math.abs(visitorGroup.position.x) > Math.abs(visitorGroup.position.z)) {
-                visitorState.target = { x: sx * (visHalfW + 1.8), y: 1.4, z: visitorGroup.position.z };
+                visitorState.target = { x: sx * (visHalfW + 1.8), y: 2.05, z: visitorGroup.position.z };
               } else {
-                visitorState.target = { x: visitorGroup.position.x, y: 1.4, z: sz * (visHalfD + 1.8) };
+                visitorState.target = { x: visitorGroup.position.x, y: 2.05, z: sz * (visHalfD + 1.8) };
               }
             }
           }
@@ -17514,8 +17587,9 @@
       }
 
       function decodeHeightMapBase64(b64, targetHm, srcW = 0, srcH = 0) {
-        if (!b64 || !targetHm) return false;
-        const bin = atob(b64);
+        if (typeof b64 !== 'string' || !b64 || b64.length > 1200000 || !targetHm) return false;
+        let bin = '';
+        try { bin = atob(b64); } catch (_) { return false; }
         if (bin.length === targetHm.length) {
           for (let i = 0; i < bin.length; i++) {
             let b = bin.charCodeAt(i);
@@ -17572,6 +17646,8 @@
             dayCount: state.dayCount || 1,
             timeSpeed: state.timeSpeed,
             timeFlowing: state.timeFlowing,
+            stickUnlocked: !!state.stickUnlocked,
+            wideSmoothUnlocked: !!(typeof btnWideSmoothTool !== 'undefined' && btnWideSmoothTool && !btnWideSmoothTool.classList.contains('hidden')),
             savedW: state.worldW,
             savedD: state.worldD,
             hmW: state.simW,
@@ -17585,7 +17661,13 @@
             })),
             hm: encodeHeightMapBase64(state.heightMap)
           };
-          localStorage.setItem(GARDEN_SAVE_KEY, JSON.stringify(payload));
+          try {
+            localStorage.setItem(GARDEN_SAVE_KEY, JSON.stringify(payload));
+          } catch (_) {
+            // QuotaExceeded fallback: preserve items, style, season & unlocked tools even if sand heightmap exceeds storage quota
+            payload.hm = '';
+            try { localStorage.setItem(GARDEN_SAVE_KEY, JSON.stringify(payload)); } catch (__) {}
+          }
         } catch (_) {}
       }
 
@@ -17651,6 +17733,18 @@
             state.timePhase = ((data.timePhase % 4) + 4) % 4;
           }
 
+          // Restore unlocked secret tools if previously discovered
+          if (data.stickUnlocked) {
+            state.stickUnlocked = true;
+            if (typeof btnStickTool !== 'undefined' && btnStickTool) btnStickTool.classList.remove('hidden');
+          }
+          if (data.wideSmoothUnlocked) {
+            if (typeof btnWideSmoothTool !== 'undefined' && btnWideSmoothTool) btnWideSmoothTool.classList.remove('hidden');
+          }
+
+          // Restore sculpted sand heightmap FIRST so placed items (especially stepping stones) sit at exact saved sand elevation
+          if (data.hm) decodeHeightMapBase64(data.hm, state.heightMap, data.hmW || 0, data.hmH || 0);
+
           // Restore placed 3D items (capped, type-whitelisted, and proportionally mapped to current viewport)
           state.batchSandUpdate = true;
           clearAllItems();
@@ -17674,9 +17768,6 @@
           });
           state.batchSandUpdate = false;
           syncLanternLightPool();
-
-          // Restore sculpted sand heightmap (bilinearly resampled if device resolution differs)
-          if (data.hm) decodeHeightMapBase64(data.hm, state.heightMap, data.hmW || 0, data.hmH || 0);
           if (state.season === 'winter') {
             state.snowCover = 0.34;
             state._lastObjSnow = -1;
@@ -17706,7 +17797,12 @@
           const curH = window.innerHeight || 0;
           const dw = Math.abs(curW - _deskBaseW);
           const dh = Math.abs(curH - _deskBaseH);
-          const shouldReload = !_isCoarsePtr ? (dw > 24 || dh > 24) : (dw > 60);
+          const shareOrAlbumOpen =
+            (typeof showcaseState !== 'undefined' && showcaseState.active) ||
+            (typeof shareSheetModal !== 'undefined' && shareSheetModal && !shareSheetModal.classList.contains('hidden')) ||
+            (typeof zenAlbumModal !== 'undefined' && zenAlbumModal && !zenAlbumModal.classList.contains('hidden')) ||
+            (typeof zenAlbumLightbox !== 'undefined' && zenAlbumLightbox && !zenAlbumLightbox.classList.contains('hidden'));
+          const shouldReload = !shareOrAlbumOpen && (!_isCoarsePtr ? (dw > 24 || dh > 24) : (dw > 60));
           if (shouldReload) {
             if (_deskEnlargeReloadTimer) clearTimeout(_deskEnlargeReloadTimer);
             _deskEnlargeReloadTimer = setTimeout(() => {
@@ -19968,6 +20064,46 @@
           _capturedSquareCanvas = null;
         }
         if (sharePreviewImg) sharePreviewImg.src = '';
+        _cachedShareFile = null;
+        _cachedShareFileKey = '';
+      }
+
+      let _cachedShareFile = null;
+      let _cachedShareFileKey = '';
+      let _shareFilePrepSeq = 0;
+
+      function getCurrentSharePrepKey() {
+        const cap = polaroidCaptionInput ? polaroidCaptionInput.value.trim().slice(0, 42) : '';
+        const frameEl = document.getElementById('polaroidPrintFrame');
+        const fid = frameEl ? (frameEl.getAttribute('data-frame') || 'classic') : 'classic';
+        return `${fid}|${cap}`;
+      }
+
+      function prewarmShareImageFile() {
+        if (!_capturedSquareCanvas || typeof File === 'undefined') return;
+        const key = getCurrentSharePrepKey();
+        if (_cachedShareFile && _cachedShareFileKey === key) return;
+        const seq = ++_shareFilePrepSeq;
+        setTimeout(() => {
+          if (seq !== _shareFilePrepSeq || !_capturedSquareCanvas) return;
+          let cvs = null;
+          try {
+            cvs = renderPolaroidCanvas(true);
+            if (typeof cvs.toBlob === 'function') {
+              cvs.toBlob((blob) => {
+                if (cvs) { try { cvs.width = 0; cvs.height = 0; } catch (_) {} cvs = null; }
+                if (seq === _shareFilePrepSeq && blob) {
+                  _cachedShareFile = new File([blob], 'zen-polaroid.png', { type: 'image/png' });
+                  _cachedShareFileKey = key;
+                }
+              }, 'image/png');
+            } else {
+              try { cvs.width = 0; cvs.height = 0; } catch (_) {}
+            }
+          } catch (_) {
+            if (cvs) { try { cvs.width = 0; cvs.height = 0; } catch (_) {} }
+          }
+        }, 120);
       }
 
       function closePolaroidStudio() {
@@ -20011,6 +20147,7 @@
         if (_pCard) { _pCard.style.transition = ''; _pCard.style.transform = ''; _pCard.style.opacity = '1'; }
         if (_pSheen) _pSheen.style.opacity = '0';
         if (shareSheetModal) shareSheetModal.classList.remove('hidden');
+        prewarmShareImageFile();
         audio.playChime(0, 0.55);
       }
 
@@ -20022,7 +20159,7 @@
 
       function downloadPolaroidPhoto(includeInviteCta = false) {
         if (typeof archiveCurrentPolaroid === 'function' && !_currentPolaroidArchived) {
-          archiveCurrentPolaroid({ animate: false, silent: true });
+          setTimeout(() => { if (!_currentPolaroidArchived && _capturedSquareCanvas) archiveCurrentPolaroid({ animate: false, silent: true }); }, 320);
         }
         try {
           const cvs = renderPolaroidCanvas(includeInviteCta);
@@ -20082,34 +20219,58 @@
         const url = getShareUrl();
         const shareTitle = 'ZEN';
         const shareText = buildShareMessageText();
-        const combinedText = `${shareText}
-${url}`;
+        const combinedText = `${shareText}\n${url}`;
 
+        // Use pre-warmed PNG File synchronously so iOS Safari / Android Chrome user-gesture activation never expires!
         let imageFile = null;
         if (preferFiles && typeof File !== 'undefined' && typeof navigator.canShare === 'function') {
-          let cvs = null;
-          try {
-            cvs = renderPolaroidCanvas(true);
-            const blob = await new Promise((resolve) => cvs.toBlob(resolve, 'image/png'));
-            if (blob) {
-              imageFile = new File([blob], 'zen-polaroid.png', { type: 'image/png' });
-            }
-          } catch (_) {
-          } finally {
-            if (cvs) {
-              try { cvs.width = 0; cvs.height = 0; } catch (_) {}
+          const curKey = getCurrentSharePrepKey();
+          if (_cachedShareFile && _cachedShareFileKey === curKey) {
+            imageFile = _cachedShareFile;
+          } else {
+            let cvs = null;
+            try {
+              cvs = renderPolaroidCanvas(true);
+              const blob = await new Promise((resolve) => cvs.toBlob(resolve, 'image/png'));
+              if (blob) {
+                imageFile = new File([blob], 'zen-polaroid.png', { type: 'image/png' });
+                _cachedShareFile = imageFile;
+                _cachedShareFileKey = curKey;
+              }
+            } catch (_) {
+            } finally {
+              if (cvs) { try { cvs.width = 0; cvs.height = 0; } catch (_) {} }
             }
           }
         }
 
         try {
-          if (imageFile && navigator.canShare({ files: [imageFile] })) {
-            await navigator.share({
-              title: shareTitle,
-              text: combinedText,
-              files: [imageFile]
-            });
-            return 'shared';
+          if (imageFile) {
+            const fullPayload = { title: shareTitle, text: combinedText, files: [imageFile] };
+            let canFull = false;
+            try { canFull = navigator.canShare(fullPayload); } catch (_) { canFull = false; }
+            if (canFull) {
+              try {
+                await navigator.share(fullPayload);
+                return 'shared';
+              } catch (e1) {
+                if (e1 && e1.name === 'AbortError') return 'aborted';
+                // iOS Safari fallback: retry with files-only payload while copying link+text silently
+                try {
+                  if (navigator.canShare({ files: [imageFile] })) {
+                    copyTextSilently(combinedText);
+                    await navigator.share({ files: [imageFile] });
+                    return 'shared';
+                  }
+                } catch (e2) {
+                  if (e2 && e2.name === 'AbortError') return 'aborted';
+                }
+              }
+            } else if (navigator.canShare({ files: [imageFile] })) {
+              copyTextSilently(combinedText);
+              await navigator.share({ files: [imageFile] });
+              return 'shared';
+            }
           }
           await navigator.share({
             title: shareTitle,
@@ -20124,19 +20285,15 @@ ${url}`;
       }
 
       async function triggerNativePolaroidShare() {
-        if (typeof archiveCurrentPolaroid === 'function' && !_currentPolaroidArchived) {
-          archiveCurrentPolaroid({ animate: false, silent: true });
-        }
         const res = await tryNativeWebShare(true);
+        if (typeof archiveCurrentPolaroid === 'function' && !_currentPolaroidArchived) {
+          setTimeout(() => { if (!_currentPolaroidArchived && _capturedSquareCanvas) archiveCurrentPolaroid({ animate: false, silent: true }); }, 320);
+        }
         if (res === 'shared' || res === 'aborted') return;
 
-        // If native OS Web Share API is unavailable, copy link + save Polaroid cleanly
-        try {
-          const payload = `${buildShareMessageText()}\n${getShareUrl()}`;
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            await navigator.clipboard.writeText(payload);
-          }
-        } catch (_) {}
+        // If native OS Web Share API is unavailable or blocked, copy link + save Polaroid cleanly
+        const payload = `${buildShareMessageText()}\n${getShareUrl()}`;
+        await copyTextReliable(payload);
         downloadPolaroidPhoto(true);
         showToast(getT().copiedLinkToast || '공유 링크와 초대 문구를 복사했어요');
       }
@@ -20168,26 +20325,39 @@ ${url}`;
       if (btnCloseShareSheet) {
         btnCloseShareSheet.addEventListener('click', closePolaroidStudio);
       }
+      async function copyTextReliable(payload) {
+        try {
+          if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(payload);
+            return true;
+          }
+        } catch (_) {}
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = payload;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, payload.length);
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return !!ok;
+        } catch (_) {
+          return false;
+        }
+      }
+
       if (btnCopyShareLink) {
         btnCopyShareLink.addEventListener('click', async () => {
           const t = getT();
           const url = getShareUrl();
           const payload = `${buildShareMessageText()}\n${url}`;
-          try {
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(payload);
-            } else {
-              const ta = document.createElement('textarea');
-              ta.value = payload;
-              ta.style.position = 'fixed';
-              ta.style.opacity = '0';
-              document.body.appendChild(ta);
-              ta.select();
-              document.execCommand('copy');
-              document.body.removeChild(ta);
-            }
-            showToast(t.copiedLinkToast || '공유 링크와 초대 문구를 복사했어요');
-          } catch (_) {}
+          await copyTextReliable(payload);
+          showToast(t.copiedLinkToast || '공유 링크와 초대 문구를 복사했어요');
         });
       }
       function copyTextSilently(text) {
@@ -20320,8 +20490,10 @@ ${url}`;
               }
             };
             req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
+            req.onerror = () => { _albumDbPromise = null; resolve(null); };
+            req.onblocked = () => { _albumDbPromise = null; resolve(null); };
           } catch (_) {
+            _albumDbPromise = null;
             resolve(null);
           }
         });
@@ -20371,6 +20543,7 @@ ${url}`;
             tx.objectStore(ALBUM_STORE_NAME).put(rec);
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
           } catch (_) { resolve(); }
         });
         if (!skipReload) {
@@ -20398,6 +20571,7 @@ ${url}`;
             tx.objectStore(ALBUM_STORE_NAME).delete(id);
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
+            tx.onabort = () => resolve();
           } catch (_) { resolve(); }
         });
         if (!silent) await loadAllAlbumRecords();
