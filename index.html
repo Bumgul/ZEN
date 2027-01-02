@@ -13728,6 +13728,11 @@ img, video { max-width: 100%; height: auto; }
         hopStart: { x: 0, y: 0.04, z: 0 },
         hopEnd: { x: 0, y: 0.04, z: 0 },
         hopDur: 0.45,
+        takeoffTimer: 0,
+        takeoffDur: 0.68,
+        takeoffStartY: 0,
+        wingPhase: 0,
+        wingAngle: 0.35,
         leaving: false
       };
 
@@ -13753,10 +13758,18 @@ img, video { max-width: 100%; height: auto; }
       }
 
       function getVisitorFootOffset(seasonType) {
-        if (seasonType === 'spring') return 0.028;
-        if (seasonType === 'summer') return 0.016;
-        if (seasonType === 'autumn') return 0.080;
-        return 0.36; // winter crystal hovers gracefully above surface
+        if (seasonType === 'spring') return 0.052;
+        if (seasonType === 'summer') return 0.026;
+        if (seasonType === 'autumn') return 0.095;
+        return 0.38; // winter crystal hovers gracefully above surface
+      }
+
+      // Slightly lifted clearance over raked sand so wings & body never sink into nearby sand ridges
+      function getVisitorGroundOffset(seasonType) {
+        if (seasonType === 'spring') return 0.135;
+        if (seasonType === 'summer') return 0.048;
+        if (seasonType === 'autumn') return 0.150;
+        return 0.72;
       }
 
       function getVisitorBodyRadius(seasonType) {
@@ -13977,16 +13990,17 @@ img, video { max-width: 100%; height: auto; }
             const isTarget = it === perchObj;
             if (isTarget) {
               if (!isFrog) {
-                if (horizDist > 0.34) {
+                if (horizDist > 0.36) {
                   // Approaching target perch: stay strictly ABOVE or OUTSIDE until directly over landing spot
                   const approachH = Math.max(obs.h, target.y) + 0.18;
                   if (obs.dist < visR && pos.y < approachH) {
-                    if (pos.y > obs.h * 0.62) {
+                    if (pos.y > obs.h * 0.45) {
                       pos.y = approachH;
                     } else {
                       const pushOut = visR - obs.dist + 0.01;
                       pos.x += obs.nx * pushOut;
                       pos.z += obs.nz * pushOut;
+                      pos.y += 0.04; // gentle upward nudge prevents side-wall deadlock on tall trees
                       if (velObj) {
                         const vn = velObj.vx * obs.nx + velObj.vz * obs.nz;
                         if (vn < 0) { velObj.vx -= vn * obs.nx; velObj.vz -= vn * obs.nz; }
@@ -14025,8 +14039,9 @@ img, video { max-width: 100%; height: auto; }
           if (!moved) break;
         }
 
-        // 3) Sand floor safety shell
-        const sandFloor = Math.max(0.0, getSandHeightAt(pos.x, pos.z)) + footOff;
+        // 3) Sand floor safety shell (respects local sand ridge peaks so wings never clip)
+        const floorClear = perchObj ? footOff : getVisitorGroundOffset(seasonType);
+        const sandFloor = getLocalSandPeakY(pos.x, pos.z, isFrog ? 0.20 : 0.30) + floorClear;
         if (pos.y < sandFloor) pos.y = sandFloor;
       }
 
@@ -14193,6 +14208,41 @@ img, video { max-width: 100%; height: auto; }
         return state.heightMap[sy * state.simW + sx] * 0.16;
       }
 
+      // Sample max sand height across a creature's wingspan/footprint so landing in a groove never clips adjacent ridges
+      function getLocalSandPeakY(wx, wz, rad = 0.28) {
+        let maxY = getSandHeightAt(wx, wz);
+        const y1 = getSandHeightAt(wx + rad, wz);
+        const y2 = getSandHeightAt(wx - rad, wz);
+        const y3 = getSandHeightAt(wx, wz + rad);
+        const y4 = getSandHeightAt(wx, wz - rad);
+        if (y1 > maxY) maxY = y1;
+        if (y2 > maxY) maxY = y2;
+        if (y3 > maxY) maxY = y3;
+        if (y4 > maxY) maxY = y4;
+        return Math.max(0.0, maxY);
+      }
+
+      function triggerVisitorTakeoff(launchSpd = 1.15) {
+        if (visitorState.type === 'summer') return;
+        const dur = visitorState.type === 'autumn' ? 0.52 : visitorState.type === 'winter' ? 0.58 : 0.68;
+        visitorState.takeoffDur = dur;
+        visitorState.takeoffTimer = dur;
+        visitorState.takeoffStartY = visitorGroup.position.y;
+        const yaw = visitorGroup.rotation.y;
+        const fwdX = Math.sin(yaw);
+        const fwdZ = Math.cos(yaw);
+        const tgt = visitorState.target;
+        const dx = tgt ? (tgt.x - visitorGroup.position.x) : fwdX;
+        const dz = tgt ? (tgt.z - visitorGroup.position.z) : fwdZ;
+        const dLen = Math.hypot(dx, dz) || 1;
+        // Launch gently along current body orientation blended smoothly toward the new heading
+        const mixX = fwdX * 0.68 + (dx / dLen) * 0.32;
+        const mixZ = fwdZ * 0.68 + (dz / dLen) * 0.32;
+        const mLen = Math.hypot(mixX, mixZ) || 1;
+        visitorState.vx = (mixX / mLen) * launchSpd;
+        visitorState.vz = (mixZ / mLen) * launchSpd;
+      }
+
       function pickNextVisitorTarget() {
         // 62% chance to perch on a real raycasted 3D object surface, 38% chance to land softly on open sand
         const perchPool = state.season === 'summer'
@@ -14235,11 +14285,12 @@ img, video { max-width: 100%; height: auto; }
           }
           if (!blocked) break;
         }
-        const sandY = Math.max(0.0, getSandHeightAt(tx, tz));
-        const footOff = getVisitorFootOffset(state.season);
+        const sampleRad = state.season === 'summer' ? 0.20 : 0.30;
+        const sandY = getLocalSandPeakY(tx, tz, sampleRad);
+        const groundOff = getVisitorGroundOffset(state.season);
         visitorState.target = {
           x: tx,
-          y: state.season === 'winter' ? (sandY + 0.72 + Math.random() * 0.36) : (sandY + footOff),
+          y: state.season === 'winter' ? (sandY + groundOff + Math.random() * 0.36) : (sandY + groundOff),
           z: tz
         };
         visitorState.mode = 'move';
@@ -14509,6 +14560,10 @@ img, video { max-width: 100%; height: auto; }
         visitorState.vz = 0;
         visitorState.hopState = 'idle';
         visitorState.hopTimer = 0.20;
+        visitorState.takeoffTimer = 0;
+        visitorState.takeoffStartY = 0;
+        visitorState.wingPhase = 0;
+        visitorState.wingAngle = 0.35;
         buildVisitorMesh(state.season);
 
         const halfTan = Math.tan(((camera.fov || 45) * Math.PI) / 360);
@@ -14547,7 +14602,7 @@ img, video { max-width: 100%; height: auto; }
           visitorState.hopState = 'crouch';
           visitorState.hopTimer = 0.14;
           visitorState.vaultNext = true;
-          visitorState.target = { x: entryX, y: getSandHeightAt(entryX, entryZ) + 0.032, z: entryZ };
+          visitorState.target = { x: entryX, y: getLocalSandPeakY(entryX, entryZ, 0.20) + getVisitorGroundOffset('summer'), z: entryZ };
         } else {
           // Spawn butterflies/dragonflies far outside the visible viewport so they fly in from afar
           const edgeX = Math.max(state.worldW * 0.68, visHalfW + 3.6);
@@ -16843,6 +16898,7 @@ img, video { max-width: 100%; height: auto; }
                 visitorState.perchObj = null;
                 visitorState.modeTimer = 0;
                 pickNextVisitorTarget();
+                triggerVisitorTakeoff(1.25);
               }
             }
 
@@ -16879,44 +16935,50 @@ img, video { max-width: 100%; height: auto; }
                 const fx = Math.max(-limX, Math.min(limX, visitorGroup.position.x + awayX * fleeDist + (Math.random() - 0.5) * 2.4));
                 const fz = Math.max(-limZ, Math.min(limZ, visitorGroup.position.z + awayZ * fleeDist + (Math.random() - 0.5) * 2.4));
                 if (visitorState.type === 'summer') {
-                  visitorState.target = { x: fx, y: getSandHeightAt(fx, fz) + getVisitorFootOffset('summer'), z: fz };
+                  visitorState.target = { x: fx, y: getLocalSandPeakY(fx, fz, 0.20) + getVisitorGroundOffset('summer'), z: fz };
                   visitorState.hopState = 'crouch';
                   visitorState.hopTimer = 0.05;
                 } else {
                   visitorState.target = { x: fx, y: 1.55 + Math.random() * 0.9, z: fz };
-                  visitorState.vx = awayX * 2.6;
-                  visitorState.vz = awayZ * 2.6;
-                  visitorGroup.position.y += 0.16;
+                  visitorState.takeoffDur = 0.48;
+                  visitorState.takeoffTimer = 0.48;
+                  visitorState.takeoffStartY = visitorGroup.position.y;
+                  visitorState.vx = awayX * 2.3;
+                  visitorState.vz = awayZ * 2.3;
                 }
                 emitLightRipple(visitorGroup.position.x, visitorGroup.position.z, 0xdff6ff, 1.4, 2.2);
               }
             }
 
             if (visitorState.perchObj && visitorState.type !== 'winter') {
-              // Stay flush on the exact raycasted surface point
-              visitorGroup.position.x += (visitorState.target.x - visitorGroup.position.x) * Math.min(1, dt * 10);
-              visitorGroup.position.y += (visitorState.target.y - visitorGroup.position.y) * Math.min(1, dt * 10);
-              visitorGroup.position.z += (visitorState.target.z - visitorGroup.position.z) * Math.min(1, dt * 10);
+              // Settle softly onto the exact raycasted surface point without magnetic snapping
+              visitorGroup.position.x += (visitorState.target.x - visitorGroup.position.x) * Math.min(1, dt * 4.8);
+              visitorGroup.position.y += (visitorState.target.y - visitorGroup.position.y) * Math.min(1, dt * 4.8);
+              visitorGroup.position.z += (visitorState.target.z - visitorGroup.position.z) * Math.min(1, dt * 4.8);
             } else if (!visitorState.perchObj && visitorState.type !== 'winter') {
-              const baseClear = getVisitorFootOffset(visitorState.type);
-              const groundSandY = Math.max(0.0, getSandHeightAt(visitorGroup.position.x, visitorGroup.position.z)) + baseClear;
-              visitorGroup.position.y += (groundSandY - visitorGroup.position.y) * Math.min(1, dt * 8);
+              const sampleRad = visitorState.type === 'summer' ? 0.20 : 0.30;
+              const groundSandY = getLocalSandPeakY(visitorGroup.position.x, visitorGroup.position.z, sampleRad) + getVisitorGroundOffset(visitorState.type);
+              // Gentle breathing hover-bob (tiny 0.008) on butterflies so resting just above sand feels alive
+              const restLift = visitorState.type === 'spring' ? Math.sin(visitorState.phase * 1.9) * 0.007 : 0;
+              visitorGroup.position.y += ((groundSandY + restLift) - visitorGroup.position.y) * Math.min(1, dt * 4.8);
             }
             if (visitorState.type === 'spring') {
-              // Gentle sunlit basking: wings held gracefully upward (24..58 deg) so they never dip into the surface
-              const slowFlap = Math.sin(visitorState.phase * 1.9) * 0.30 + 0.72;
-              if (visitorState.wingL) visitorState.wingL.rotation.z = slowFlap;
-              if (visitorState.wingR) visitorState.wingR.rotation.z = -slowFlap;
+              // Smoothly blend flight wings into gentle sunlit basking (26..58 deg)
+              const slowFlap = Math.sin(visitorState.phase * 1.85) * 0.28 + 0.72;
+              visitorState.wingAngle += (slowFlap - visitorState.wingAngle) * Math.min(1, dt * 8.0);
+              if (visitorState.wingL) visitorState.wingL.rotation.z = visitorState.wingAngle;
+              if (visitorState.wingR) visitorState.wingR.rotation.z = -visitorState.wingAngle;
               visitorGroup.rotation.y += Math.sin(visitorState.phase * 0.6) * dt * 0.14;
             } else if (visitorState.type === 'summer') {
               // Subtle frog breathing pulse & occasional curious head turn
               const breath = 1 + Math.sin(visitorState.phase * 5.2) * 0.04;
               visitorGroup.scale.set(breath, 1 / Math.sqrt(breath), breath);
             } else if (visitorState.type === 'autumn') {
-              // Quick dragonfly wing micro-shimmer
-              const shimmer = Math.sin(nowMs * 0.028) * 0.07;
-              if (visitorState.wingL) visitorState.wingL.rotation.z = 0.08 + shimmer;
-              if (visitorState.wingR) visitorState.wingR.rotation.z = -0.08 - shimmer;
+              // Smoothly settle dragonfly wings into crisp micro-shimmer
+              const shimmer = 0.09 + Math.sin(nowMs * 0.028) * 0.065;
+              visitorState.wingAngle += (shimmer - visitorState.wingAngle) * Math.min(1, dt * 11.0);
+              if (visitorState.wingL) visitorState.wingL.rotation.z = visitorState.wingAngle;
+              if (visitorState.wingR) visitorState.wingR.rotation.z = -visitorState.wingAngle;
             } else if (visitorState.type === 'winter') {
               visitorGroup.rotation.y += dt * 0.75;
               visitorGroup.position.y = visitorState.target.y + Math.sin(visitorState.phase * 2.2) * 0.05;
@@ -16925,6 +16987,7 @@ img, video { max-width: 100%; height: auto; }
               visitorState.hopState = 'idle';
               visitorState.hopTimer = 0.2;
               pickNextVisitorTarget();
+              triggerVisitorTakeoff(visitorState.type === 'autumn' ? 1.55 : 1.05);
             }
           } else {
             const tgt = visitorState.target;
@@ -16989,7 +17052,8 @@ img, video { max-width: 100%; height: auto; }
                   };
                   let endX = visitorGroup.position.x + nx * hopLen;
                   let endZ = visitorGroup.position.z + nz * hopLen;
-                  let endY = isVault ? tgt.y : (horizDist - hopLen < 0.28 ? tgt.y : getSandHeightAt(endX, endZ) + 0.032);
+                  const frogGroundOff = getVisitorGroundOffset('summer');
+                  let endY = isVault ? tgt.y : (horizDist - hopLen < 0.28 ? tgt.y : getLocalSandPeakY(endX, endZ, 0.20) + frogGroundOff);
 
                   // Enforce Hinoki outer-border collision when hopping inside the garden
                   if (!isVault && !visitorState.leaving) {
@@ -16997,7 +17061,7 @@ img, video { max-width: 100%; height: auto; }
                     endX = Math.max(-hw + padWall, Math.min(hw - padWall, endX));
                     endZ = Math.max(-hd + padWall, Math.min(hd - padWall, endZ));
                     if (horizDist - hopLen >= 0.28) {
-                      endY = getSandHeightAt(endX, endZ) + 0.032;
+                      endY = getLocalSandPeakY(endX, endZ, 0.20) + frogGroundOff;
                     }
                   }
 
@@ -17009,7 +17073,7 @@ img, video { max-width: 100%; height: auto; }
                       const pushOut = 0.28 - obs.dist;
                       endX += obs.nx * pushOut;
                       endZ += obs.nz * pushOut;
-                      endY = getSandHeightAt(endX, endZ) + 0.032;
+                      endY = getLocalSandPeakY(endX, endZ, 0.20) + frogGroundOff;
                     }
                   }
 
@@ -17060,29 +17124,60 @@ img, video { max-width: 100%; height: auto; }
                 }
               }
             } else {
-              // Natural Steering Flight with Overhead-Descent Landing & Strict 3D Collision
-              const baseSpd = visitorState.type === 'autumn' ? 2.15 : visitorState.type === 'winter' ? 0.92 : 1.45;
-              const slowFactor = horizDist < 1.1 ? Math.max(0.24, horizDist / 1.1) : 1.0;
-              const desiredSpd = baseSpd * slowFactor;
+              // Natural Steering Flight with Organic Flutter-Flare Landing, Graceful Takeoff & 3D Collision
+              const isTakingOff = visitorState.takeoffTimer > 0;
+              let takeoffProg = 1.0;
+              if (isTakingOff) {
+                visitorState.takeoffTimer = Math.max(0, visitorState.takeoffTimer - dt);
+                takeoffProg = 1 - (visitorState.takeoffTimer / Math.max(0.1, visitorState.takeoffDur));
+              }
 
-              if (horizDist < 0.18 && visitorGroup.position.y >= tgt.y - 0.04) {
-                // Final vertical touch-down from directly above the exact raycasted surface
-                visitorGroup.position.x += (tgt.x - visitorGroup.position.x) * Math.min(1, dt * 9);
-                visitorGroup.position.z += (tgt.z - visitorGroup.position.z) * Math.min(1, dt * 9);
-                visitorGroup.position.y += (tgt.y - visitorGroup.position.y) * Math.min(1, dt * 6.5);
-                visitorState.vx *= 0.6;
-                visitorState.vz *= 0.6;
+              const baseSpd = visitorState.type === 'autumn' ? 2.15 : visitorState.type === 'winter' ? 0.92 : 1.45;
+              const slowFactor = (!isTakingOff && horizDist < 1.35)
+                ? Math.max(0.24, Math.pow(horizDist / 1.35, 0.82))
+                : 1.0;
+              const desiredSpd = baseSpd * slowFactor;
+              let inFinalSettle = false;
+              let flareAmt = 0;
+
+              if (!isTakingOff && horizDist < 0.36 && visitorGroup.position.y >= tgt.y - 0.08) {
+                // Feather-light hover-settle descent (no magnetic snapping!)
+                inFinalSettle = true;
+                const vertGap = Math.max(0, visitorGroup.position.y - tgt.y);
+                flareAmt = Math.min(1, vertGap * 2.2 + horizDist * 1.4);
+                const settleHover = visitorState.type === 'spring'
+                  ? Math.sin(visitorState.wingPhase * 1.05) * 0.016 * Math.min(1, vertGap * 3.0)
+                  : 0;
+                const hLerp = Math.min(1, dt * 4.2);
+                const vLerp = Math.min(1, dt * 3.4);
+                visitorGroup.position.x += (tgt.x - visitorGroup.position.x) * hLerp;
+                visitorGroup.position.z += (tgt.z - visitorGroup.position.z) * hLerp;
+                visitorGroup.position.y += ((tgt.y + settleHover) - visitorGroup.position.y) * vLerp;
+                const velDamp = Math.exp(-dt * 4.5);
+                visitorState.vx *= velDamp;
+                visitorState.vz *= velDamp;
                 resolveVisitorCollisions(visitorGroup.position, visitorState.type, visitorState.perchObj, tgt, horizDist, visitorState);
-                if (visitorGroup.position.distanceTo(_tmpVec3.set(tgt.x, tgt.y, tgt.z)) < 0.05) {
-                  visitorGroup.position.set(tgt.x, tgt.y, tgt.z);
+
+                if (visitorState.type !== 'winter') {
+                  // Gentle nose-up braking flare that levels out softly right before touchdown
+                  const brakePitch = -0.17 * Math.min(1, flareAmt);
+                  visitorGroup.rotation.x += (brakePitch - visitorGroup.rotation.x) * Math.min(1, dt * 6.0);
+                  visitorGroup.rotation.z += (0 - visitorGroup.rotation.z) * Math.min(1, dt * 6.5);
+                } else {
+                  visitorGroup.rotation.y += dt * 0.85;
+                }
+
+                const remH = Math.hypot(tgt.x - visitorGroup.position.x, tgt.z - visitorGroup.position.z);
+                const remY = Math.abs(tgt.y - visitorGroup.position.y);
+                if (remH < 0.055 && remY < 0.032) {
                   visitorState.mode = 'perch';
                   visitorState.modeTimer = 3.2 + Math.random() * 2.2;
                 }
               } else {
                 const ux = horizDist > 1e-4 ? dx / horizDist : 0;
                 const uz = horizDist > 1e-4 ? dz / horizDist : 1;
-                // Damp weave to 0 during final landing descent so creature glides straight onto perch
-                const weaveFade = Math.min(1, Math.max(0, (horizDist - 0.25) / 0.75));
+                // Damp weave smoothly as creature enters final approach or right at takeoff
+                const weaveFade = Math.min(1, Math.max(0, (horizDist - 0.34) / 0.85)) * Math.min(1, takeoffProg * 1.4);
                 const weave = (visitorState.type === 'spring'
                   ? Math.sin(visitorState.phase * 2.6) * 0.48
                   : visitorState.type === 'autumn'
@@ -17090,15 +17185,23 @@ img, video { max-width: 100%; height: auto; }
                     : Math.sin(visitorState.phase * 1.4) * 0.20) * weaveFade;
                 const steerX = (ux - uz * weave) * desiredSpd;
                 const steerZ = (uz + ux * weave) * desiredSpd;
-                const steerRate = visitorState.type === 'autumn' ? 5.5 : 3.4;
+                // Smoothly ramp steering rate on takeoff so the creature arcs away instead of pivoting on the spot
+                const baseSteer = visitorState.type === 'autumn' ? 5.5 : 3.4;
+                const steerRate = isTakingOff ? (1.5 + (baseSteer - 1.5) * takeoffProg) : baseSteer;
                 visitorState.vx += (steerX - visitorState.vx) * Math.min(1, dt * steerRate);
                 visitorState.vz += (steerZ - visitorState.vz) * Math.min(1, dt * steerRate);
 
-                // Two-phase overhead-descent altitude corridor
-                const cruiseMinY = visitorState.type === 'spring' ? 0.56 : visitorState.type === 'autumn' ? 0.48 : 0.65;
-                let minClearY = horizDist < 0.95
-                  ? tgt.y + Math.max(0, cruiseMinY - tgt.y) * Math.max(0, (horizDist - 0.12) / 0.83)
+                // Two-phase overhead-descent altitude corridor + smooth takeoff climb arc
+                const cruiseMinY = visitorState.type === 'spring' ? 0.58 : visitorState.type === 'autumn' ? 0.50 : 0.68;
+                let minClearY = (!isTakingOff && horizDist < 1.15)
+                  ? tgt.y + Math.max(0, cruiseMinY - tgt.y) * Math.pow(Math.max(0, (horizDist - 0.20) / 0.95), 0.85)
                   : cruiseMinY;
+
+                if (isTakingOff) {
+                  const climbPeak = visitorState.type === 'autumn' ? 0.56 : 0.64;
+                  const climbCurve = Math.sin(Math.min(1, takeoffProg * 1.15) * Math.PI * 0.5);
+                  minClearY = Math.max(minClearY, visitorState.takeoffStartY + climbPeak * climbCurve);
+                }
 
                 // Keep flying visitors gracefully ABOVE the outer wooden border when entering, crossing, or leaving
                 const hwFly = state.worldW * 0.5;
@@ -17118,9 +17221,9 @@ img, video { max-width: 100%; height: auto; }
                   if (obs.dist < lookAheadMargin) {
                     const proximity = 1 - Math.max(0, obs.dist) / lookAheadMargin;
                     if (isTargetPerch) {
-                      // Climb cleanly OVER the target object until directly above (horizDist <= 0.42), then descend softly!
+                      // Climb cleanly OVER the target object until directly above (horizDist <= 0.48), then descend softly!
                       const overheadY = Math.max(obs.h, tgt.y) + 0.34;
-                      const descentT = Math.min(1, Math.max(0, horizDist / 0.42));
+                      const descentT = Math.min(1, Math.max(0, horizDist / 0.48));
                       const smoothDesc = descentT * descentT * (3 - 2 * descentT);
                       const desiredTargetClear = tgt.y + (overheadY - tgt.y) * smoothDesc;
                       minClearY = Math.max(minClearY, desiredTargetClear * Math.min(1, 0.35 + proximity * 0.9));
@@ -17144,14 +17247,15 @@ img, video { max-width: 100%; height: auto; }
                 visitorGroup.position.z += visitorState.vz * dt;
 
                 // Vertical bob synced to wing-beat cadence, smoothly damped to 0 as creature touches down
-                const bobFade = Math.min(1, Math.max(0, (horizDist - 0.14) / 0.85));
+                const bobFade = Math.min(1, Math.max(0, (horizDist - 0.24) / 0.90));
                 const bob = (visitorState.type === 'spring'
-                  ? Math.sin(visitorState.phase * 5.2) * 0.10
-                  : Math.sin(visitorState.phase * 2.8) * 0.07) * bobFade;
-                const sandFloorClear = Math.max(0.0, getSandHeightAt(visitorGroup.position.x, visitorGroup.position.z))
-                  + (horizDist > 0.55 ? (visitorState.type === 'spring' ? 0.42 : visitorState.type === 'autumn' ? 0.30 : 0.18) : getVisitorFootOffset(visitorState.type));
+                  ? Math.sin(visitorState.phase * 5.2) * 0.095
+                  : Math.sin(visitorState.phase * 2.8) * 0.065) * bobFade;
+                const sandFloorClear = getLocalSandPeakY(visitorGroup.position.x, visitorGroup.position.z, 0.30)
+                  + (horizDist > 0.65 ? (visitorState.type === 'spring' ? 0.44 : visitorState.type === 'autumn' ? 0.32 : 0.22) : getVisitorGroundOffset(visitorState.type));
                 const targetY = Math.max(minClearY, sandFloorClear, tgt.y + bob);
-                visitorGroup.position.y += (targetY - visitorGroup.position.y) * Math.min(1, dt * 8.0);
+                const yFollowRate = isTakingOff ? 5.2 : 6.4;
+                visitorGroup.position.y += (targetY - visitorGroup.position.y) * Math.min(1, dt * yFollowRate);
 
                 // Hard multi-pass 3D collision shell (zero clipping into any object, wall, moon gate, canopy, or border)
                 const postHorizDist = Math.hypot(tgt.x - visitorGroup.position.x, tgt.z - visitorGroup.position.z);
@@ -17162,20 +17266,34 @@ img, video { max-width: 100%; height: auto; }
                   let diff = targetYaw - visitorGroup.rotation.y;
                   while (diff > Math.PI) diff -= Math.PI * 2;
                   while (diff < -Math.PI) diff += Math.PI * 2;
-                  visitorGroup.rotation.y += diff * Math.min(1, dt * 7);
-                  const bank = Math.max(-0.40, Math.min(0.40, -diff * 0.62)) * bobFade;
-                  visitorGroup.rotation.z += (bank - visitorGroup.rotation.z) * Math.min(1, dt * 6);
-                  visitorGroup.rotation.x += (0.14 * slowFactor * bobFade - visitorGroup.rotation.x) * Math.min(1, dt * 5);
+                  const yawRate = isTakingOff ? (3.6 + 3.4 * takeoffProg) : 6.5;
+                  visitorGroup.rotation.y += diff * Math.min(1, dt * yawRate);
+                  const bank = Math.max(-0.38, Math.min(0.38, -diff * 0.58)) * bobFade;
+                  visitorGroup.rotation.z += (bank - visitorGroup.rotation.z) * Math.min(1, dt * 5.5);
+                  // Nose-up climb on takeoff, slight braking flare on approach, gentle forward tilt in cruise
+                  const approachFlare = (!isTakingOff && horizDist < 1.1) ? (-0.15 * (1 - horizDist / 1.1)) : 0;
+                  const desiredPitch = isTakingOff
+                    ? (-0.22 * (1 - takeoffProg) + 0.08 * takeoffProg)
+                    : (0.12 * slowFactor * bobFade + approachFlare);
+                  visitorGroup.rotation.x += (desiredPitch - visitorGroup.rotation.x) * Math.min(1, dt * 5.0);
                 } else {
                   visitorGroup.rotation.y += dt * 0.95;
                 }
               }
 
-              const flapFreq = visitorState.type === 'autumn' ? 0.038 : 0.015;
-              const flapAmp = visitorState.type === 'autumn' ? 0.48 : 0.72;
-              const flap = Math.sin(nowMs * flapFreq) * flapAmp + (visitorState.type === 'spring' ? 0.18 : 0);
-              if (visitorState.wingL) visitorState.wingL.rotation.z = flap;
-              if (visitorState.wingR) visitorState.wingR.rotation.z = -flap;
+              // Continuous wingbeat phase & smooth angle interpolation (energetic on takeoff, softer flutter on landing)
+              const baseWingHz = visitorState.type === 'autumn' ? 38.0 : 15.0;
+              const wingSpeedMul = isTakingOff ? (1.42 - 0.42 * takeoffProg) : (inFinalSettle ? 0.86 : 1.0);
+              visitorState.wingPhase += dt * baseWingHz * wingSpeedMul;
+              const baseAmp = visitorState.type === 'autumn' ? 0.48 : 0.72;
+              const ampMul = isTakingOff ? (1.14 - 0.14 * takeoffProg) : (inFinalSettle ? (0.48 + 0.34 * Math.min(1, flareAmt)) : 1.0);
+              const wingBias = visitorState.type === 'spring'
+                ? (inFinalSettle ? (0.56 - 0.20 * Math.min(1, flareAmt)) : 0.20)
+                : 0.04;
+              const desiredWing = Math.sin(visitorState.wingPhase) * (baseAmp * ampMul) + wingBias;
+              visitorState.wingAngle += (desiredWing - visitorState.wingAngle) * Math.min(1, dt * 15.0);
+              if (visitorState.wingL) visitorState.wingL.rotation.z = visitorState.wingAngle;
+              if (visitorState.wingR) visitorState.wingR.rotation.z = -visitorState.wingAngle;
             }
           }
 
