@@ -11343,7 +11343,7 @@ img, video { max-width: 100%; height: auto; }
           ? ((state.autoAsmr && state.autoAnim && state.autoAnim.isErasing) ? 1.45 : 0.72)
           : (state.tool === 'stylus')
             ? 0.48
-            : ((silent && state.batchSandUpdate) ? 3.1 : 0.62);
+            : 0.62;
         const baseEffectiveDist = worldDist + Math.abs(dYaw) * halfSpan;
         const steps = Math.max(1, Math.ceil(baseEffectiveDist / stepDiv));
         const fallbackDirX = worldDist > 1e-4 ? worldDx / worldDist : Math.cos(toolCursor.rotation.y || 0);
@@ -12264,9 +12264,165 @@ img, video { max-width: 100%; height: auto; }
         }
       }
 
+      // Ultra-fast single-pass analytical preset sand carvers (~50x faster than multi-thousand brush stamps, zero main-thread freeze!)
+      const _evalGrooveProfile = (phase, valleyDepth = 0.94, ridgeHeight = 0.55) => {
+        const wave = -Math.cos(Math.PI * 2 * phase);
+        return wave < 0 ? (wave * valleyDepth) : ((0.84 * wave + 0.16 * Math.sqrt(wave)) * ridgeHeight);
+      };
+
+      const carveWaveLines = (tines, spacing, amp, freq) => {
+        const w = state.simW, h = state.simH, hm = state.heightMap;
+        const invSimW = state.worldW / Math.max(1, w - 1);
+        const invSimH = state.worldD / Math.max(1, h - 1);
+        const halfW = state.worldW * 0.5;
+        const halfD = state.worldD * 0.5;
+        const limW = state.worldW * 0.47;
+        const limD = state.worldD * 0.45;
+        const tinePitch = spacing / Math.max(1, tines);
+        const invPitch = 1 / Math.max(0.08, tinePitch);
+        const items = state.items;
+        const hasItems = items.length > 0;
+        // Precompute sin(wx * freq) * amp once per column
+        const colWave = new Float32Array(w);
+        for (let x = 1; x < w - 1; x++) {
+          const wx = x * invSimW - halfW;
+          colWave[x] = amp ? Math.sin(wx * freq) * amp : 0;
+        }
+        for (let y = 1; y < h - 1; y++) {
+          const wz = y * invSimH - halfD;
+          const row = y * w;
+          // Edge fade near top/bottom garden border
+          const absZ = Math.abs(wz);
+          if (absZ > limD + 0.55) continue;
+          const zFade = absZ <= limD ? 1.0 : Math.max(0, 1 - (absZ - limD) / 0.55);
+          for (let x = 1; x < w - 1; x++) {
+            const wx = x * invSimW - halfW;
+            const absX = Math.abs(wx);
+            if (absX > limW + 0.35) continue;
+            if (hasItems && isInsideAnyItemWorld(wx, wz, 0.03)) continue;
+            const xFade = absX <= limW ? 1.0 : Math.max(0, 1 - (absX - limW) / 0.35);
+            const u = (wz - colWave[x] + limD) * invPitch;
+            const phase = u - Math.floor(u);
+            hm[row + x] = _evalGrooveProfile(phase) * zFade * xFade;
+          }
+        }
+      };
+
+      const carveStraightLines = (tines, spacing) => {
+        carveWaveLines(tines, spacing, 0, 0);
+      };
+
+      const carveConcentric = (cx, cz, rStart, rEnd, step, tines = 3) => {
+        const w = state.simW, h = state.simH, hm = state.heightMap;
+        const invSimW = state.worldW / Math.max(1, w - 1);
+        const invSimH = state.worldD / Math.max(1, h - 1);
+        const halfW = state.worldW * 0.5;
+        const halfD = state.worldD * 0.5;
+        const tinePitch = Math.max(0.24, step / Math.max(1, tines));
+        const halfBand = ((tines - 1) * tinePitch) * 0.5 + tinePitch * 0.72;
+        const minR = Math.max(0.18, rStart - halfBand);
+        // Quantize outer radius to exact full groove cycles ending on neutral shoulder (phase = 0.75 -> height = 0)
+        // Eliminates cross-hatched waffle/scallop artifacts where circular rings meet horizontal straight lines!
+        const rawBand = Math.max(tinePitch * 2, (rEnd + halfBand) - minR);
+        const numRings = Math.max(2, Math.round(rawBand / tinePitch));
+        const maxR = minR + (numRings - 0.25) * tinePitch;
+        const outerEdgeFeather = Math.min(0.08, tinePitch * 0.24);
+        const clearOuterR = maxR + outerEdgeFeather;
+        const minX = Math.max(1, Math.floor(((cx - clearOuterR) + halfW) / invSimW));
+        const maxX = Math.min(w - 2, Math.ceil(((cx + clearOuterR) + halfW) / invSimW));
+        const minY = Math.max(1, Math.floor(((cz - clearOuterR) + halfD) / invSimH));
+        const maxY = Math.min(h - 2, Math.ceil(((cz + clearOuterR) + halfD) / invSimH));
+        const invPitch = 1 / tinePitch;
+        const items = state.items;
+        const hasItems = items.length > 0;
+        const clearOuterRSq = clearOuterR * clearOuterR;
+        for (let y = minY; y <= maxY; y++) {
+          const wz = y * invSimH - halfD;
+          const dz = wz - cz;
+          const dzSq = dz * dz;
+          const row = y * w;
+          for (let x = minX; x <= maxX; x++) {
+            const wx = x * invSimW - halfW;
+            const dx = wx - cx;
+            const dSq = dx * dx + dzSq;
+            if (dSq > clearOuterRSq) continue;
+            if (hasItems && isInsideAnyItemWorld(wx, wz, 0.03)) continue;
+            const r = Math.sqrt(dSq);
+            const idx = row + x;
+            if (r < minR) {
+              // Keep inner island around central stones serenely smooth (no stray horizontal lines trapped inside!)
+              hm[idx] = 0;
+              continue;
+            }
+            if (r <= maxR) {
+              // 100% pure crisp circular ripple (zero background straight-line bleed-through!)
+              const u = (r - minR) * invPitch;
+              const phase = u - Math.floor(u);
+              const inEdge = r < minR + 0.09 ? ((r - minR) / 0.09) : 1.0;
+              const inSmooth = inEdge * inEdge * (3 - 2 * inEdge);
+              hm[idx] = _evalGrooveProfile(phase) * inSmooth;
+            } else {
+              // Razor-thin anti-aliased transition outside the neutral outer shoulder
+              const t = (r - maxR) / outerEdgeFeather;
+              const s = t * t * (3 - 2 * t);
+              hm[idx] = hm[idx] * s;
+            }
+          }
+        }
+      };
+
+      const carveSpiral = (cx, cz, maxR, pitch = 0.34, turns = 4) => {
+        const w = state.simW, h = state.simH, hm = state.heightMap;
+        const invSimW = state.worldW / Math.max(1, w - 1);
+        const invSimH = state.worldD / Math.max(1, h - 1);
+        const halfW = state.worldW * 0.5;
+        const halfD = state.worldD * 0.5;
+        const outerR = Math.min(maxR, Math.max(0.6, turns * pitch + pitch * 0.6));
+        const edgeFeather = Math.min(0.09, pitch * 0.26);
+        const clearOuterR = outerR + edgeFeather;
+        const minX = Math.max(1, Math.floor(((cx - clearOuterR) + halfW) / invSimW));
+        const maxX = Math.min(w - 2, Math.ceil(((cx + clearOuterR) + halfW) / invSimW));
+        const minY = Math.max(1, Math.floor(((cz - clearOuterR) + halfD) / invSimH));
+        const maxY = Math.min(h - 2, Math.ceil(((cz + clearOuterR) + halfD) / invSimH));
+        const invPitch = 1 / Math.max(0.16, pitch);
+        const items = state.items;
+        const hasItems = items.length > 0;
+        const clearOuterRSq = clearOuterR * clearOuterR;
+        for (let y = minY; y <= maxY; y++) {
+          const wz = y * invSimH - halfD;
+          const dz = wz - cz;
+          const dzSq = dz * dz;
+          const row = y * w;
+          for (let x = minX; x <= maxX; x++) {
+            const wx = x * invSimW - halfW;
+            const dx = wx - cx;
+            const dSq = dx * dx + dzSq;
+            if (dSq > clearOuterRSq) continue;
+            if (hasItems && isInsideAnyItemWorld(wx, wz, 0.03)) continue;
+            const r = Math.sqrt(dSq);
+            const idx = row + x;
+            if (r <= outerR) {
+              const theta = Math.atan2(dz, dx);
+              const inEdge = r < 0.24 ? Math.max(0, (r - 0.06) / 0.18) : 1.0;
+              const inSmooth = inEdge * inEdge * (3 - 2 * inEdge);
+              const outEdge = r > outerR - 0.08 ? Math.max(0, (outerR - r) / 0.08) : 1.0;
+              const outSmooth = outEdge * outEdge * (3 - 2 * outEdge);
+              const u = r * invPitch - (theta / (Math.PI * 2));
+              const phase = u - Math.floor(u);
+              hm[idx] = _evalGrooveProfile(phase, 0.96, 0.58) * inSmooth * outSmooth;
+            } else {
+              const t = (r - outerR) / edgeFeather;
+              const s = t * t * (3 - 2 * t);
+              hm[idx] = hm[idx] * s;
+            }
+          }
+        }
+      };
+
       function applyRandomInitialGarden() {
         state.batchSandUpdate = true;
         state.heightMap.fill(0);
+        if (state.relaxMask) state.relaxMask.fill(0);
         clearAllItems();
 
         const prevTool = state.tool;
@@ -12400,36 +12556,20 @@ img, video { max-width: 100%; height: auto; }
         state.lastInitialArchetype = pick;
         themes[pick]();
 
-        // Rake a calm base sand pattern (gentle waves or straight lines)
-        state.tool = 'rake';
-        state.tines = 5;
+        // Analytical silk-smooth base sand pattern (gentle waves or crisp straight lines, zero sawtooth!)
         const patternStyle = Math.floor(Math.random() * 2);
-        const halfW = state.worldW * 0.46;
-        const halfD = state.worldD * 0.44;
-        for (let wz = -halfD; wz <= halfD; wz += 1.48) {
-          for (let wx = -halfW; wx < halfW - 0.4; wx += 0.5) {
-            const wy1 = patternStyle === 0 ? wz + Math.sin(wx * 0.45) * 0.35 : wz;
-            const wy2 = patternStyle === 0 ? wz + Math.sin((wx + 0.5) * 0.45) * 0.35 : wz;
-            simulateStroke(worldToSim(wx, wy1), worldToSim(wx + 0.5, wy2), 0.5, null, null, true);
-          }
+        if (patternStyle === 0) {
+          carveWaveLines(5, 1.50, 0.34, 0.44);
+        } else {
+          carveStraightLines(5, 1.48);
         }
 
-        // Trace concentric Zen ripples cleanly outside each scaled object's real footprint
-        state.tines = 3;
+        // Analytical razor-clean concentric Zen ripples around focal stones/trees/lanterns/basins
+        // (skip stepping stones, bridges, and straight walls so elongated paths sit naturally in the sand)
         state.items.forEach(it => {
+          if (it.type === 'stepping' || it.type === 'bridge' || it.type === 'wall') return;
           const fpR = getItemFootprint(it).r;
-          [fpR + 0.52, fpR + 1.08].forEach(rad => {
-            const segs = 28;
-            for (let i = 0; i < segs; i++) {
-              const a1 = (i / segs) * Math.PI * 2;
-              const a2 = ((i + 1) / segs) * Math.PI * 2;
-              simulateStroke(
-                worldToSim(it.x + Math.cos(a1) * rad, it.z + Math.sin(a1) * rad),
-                worldToSim(it.x + Math.cos(a2) * rad, it.z + Math.sin(a2) * rad),
-                0.5, null, null, true
-              );
-            }
-          });
+          carveConcentric(it.x, it.z, fpR + 0.46, fpR + 1.12, 0.96, 3);
         });
 
         state.tool = prevTool;
@@ -12459,138 +12599,6 @@ img, video { max-width: 100%; height: auto; }
 
         const prevTool = state.tool;
         const prevTines = state.tines;
-
-        // Ultra-fast single-pass analytical preset sand carvers (~50x faster than multi-thousand brush stamps, zero main-thread freeze!)
-        const _evalGrooveProfile = (phase, valleyDepth = 0.94, ridgeHeight = 0.55) => {
-          const wave = -Math.cos(Math.PI * 2 * phase);
-          return wave < 0 ? (wave * valleyDepth) : ((0.84 * wave + 0.16 * Math.sqrt(wave)) * ridgeHeight);
-        };
-
-        const carveWaveLines = (tines, spacing, amp, freq) => {
-          const w = state.simW, h = state.simH, hm = state.heightMap;
-          const invSimW = state.worldW / Math.max(1, w - 1);
-          const invSimH = state.worldD / Math.max(1, h - 1);
-          const halfW = state.worldW * 0.5;
-          const halfD = state.worldD * 0.5;
-          const limW = state.worldW * 0.47;
-          const limD = state.worldD * 0.45;
-          const tinePitch = spacing / Math.max(1, tines);
-          const invPitch = 1 / Math.max(0.08, tinePitch);
-          const items = state.items;
-          const hasItems = items.length > 0;
-          // Precompute sin(wx * freq) * amp once per column
-          const colWave = new Float32Array(w);
-          for (let x = 1; x < w - 1; x++) {
-            const wx = x * invSimW - halfW;
-            colWave[x] = amp ? Math.sin(wx * freq) * amp : 0;
-          }
-          for (let y = 1; y < h - 1; y++) {
-            const wz = y * invSimH - halfD;
-            const row = y * w;
-            // Edge fade near top/bottom garden border
-            const absZ = Math.abs(wz);
-            if (absZ > limD + 0.55) continue;
-            const zFade = absZ <= limD ? 1.0 : Math.max(0, 1 - (absZ - limD) / 0.55);
-            for (let x = 1; x < w - 1; x++) {
-              const wx = x * invSimW - halfW;
-              const absX = Math.abs(wx);
-              if (absX > limW + 0.35) continue;
-              if (hasItems && isInsideAnyItemWorld(wx, wz, 0.03)) continue;
-              const xFade = absX <= limW ? 1.0 : Math.max(0, 1 - (absX - limW) / 0.35);
-              const u = (wz - colWave[x] + limD) * invPitch;
-              const phase = u - Math.floor(u);
-              hm[row + x] = _evalGrooveProfile(phase) * zFade * xFade;
-            }
-          }
-        };
-
-        const carveStraightLines = (tines, spacing) => {
-          carveWaveLines(tines, spacing, 0, 0);
-        };
-
-        const carveConcentric = (cx, cz, rStart, rEnd, step, tines = 3) => {
-          const w = state.simW, h = state.simH, hm = state.heightMap;
-          const invSimW = state.worldW / Math.max(1, w - 1);
-          const invSimH = state.worldD / Math.max(1, h - 1);
-          const halfW = state.worldW * 0.5;
-          const halfD = state.worldD * 0.5;
-          const tinePitch = Math.max(0.24, step / Math.max(1, tines));
-          const halfBand = ((tines - 1) * tinePitch) * 0.5 + tinePitch * 0.72;
-          const minR = Math.max(0.1, rStart - halfBand);
-          const maxR = rEnd + halfBand;
-          const minX = Math.max(1, Math.floor(((cx - maxR) + halfW) / invSimW));
-          const maxX = Math.min(w - 2, Math.ceil(((cx + maxR) + halfW) / invSimW));
-          const minY = Math.max(1, Math.floor(((cz - maxR) + halfD) / invSimH));
-          const maxY = Math.min(h - 2, Math.ceil(((cz + maxR) + halfD) / invSimH));
-          const invPitch = 1 / tinePitch;
-          const items = state.items;
-          const hasItems = items.length > 0;
-          const maxRSq = maxR * maxR;
-          const minRSq = minR * minR;
-          for (let y = minY; y <= maxY; y++) {
-            const wz = y * invSimH - halfD;
-            const dz = wz - cz;
-            const dzSq = dz * dz;
-            const row = y * w;
-            for (let x = minX; x <= maxX; x++) {
-              const wx = x * invSimW - halfW;
-              const dx = wx - cx;
-              const dSq = dx * dx + dzSq;
-              if (dSq < minRSq || dSq > maxRSq) continue;
-              if (hasItems && isInsideAnyItemWorld(wx, wz, 0.03)) continue;
-              const r = Math.sqrt(dSq);
-              // Smooth blend at inner & outer ring edges
-              const inFade = r < minR + 0.28 ? (r - minR) / 0.28 : 1.0;
-              const outFade = r > maxR - 0.34 ? (maxR - r) / 0.34 : 1.0;
-              const blend = Math.max(0, Math.min(1, inFade * outFade));
-              const u = (r - minR) * invPitch;
-              const phase = u - Math.floor(u);
-              const targetH = _evalGrooveProfile(phase);
-              const idx = row + x;
-              hm[idx] = hm[idx] * (1 - blend) + targetH * blend;
-            }
-          }
-        };
-
-        const carveSpiral = (cx, cz, maxR, pitch = 0.34, turns = 4) => {
-          const w = state.simW, h = state.simH, hm = state.heightMap;
-          const invSimW = state.worldW / Math.max(1, w - 1);
-          const invSimH = state.worldD / Math.max(1, h - 1);
-          const halfW = state.worldW * 0.5;
-          const halfD = state.worldD * 0.5;
-          const outerR = Math.min(maxR, Math.max(0.6, turns * pitch + pitch * 0.6));
-          const minX = Math.max(1, Math.floor(((cx - outerR) + halfW) / invSimW));
-          const maxX = Math.min(w - 2, Math.ceil(((cx + outerR) + halfW) / invSimW));
-          const minY = Math.max(1, Math.floor(((cz - outerR) + halfD) / invSimH));
-          const maxY = Math.min(h - 2, Math.ceil(((cz + outerR) + halfD) / invSimH));
-          const invPitch = 1 / Math.max(0.16, pitch);
-          const items = state.items;
-          const hasItems = items.length > 0;
-          const outerRSq = outerR * outerR;
-          for (let y = minY; y <= maxY; y++) {
-            const wz = y * invSimH - halfD;
-            const dz = wz - cz;
-            const dzSq = dz * dz;
-            const row = y * w;
-            for (let x = minX; x <= maxX; x++) {
-              const wx = x * invSimW - halfW;
-              const dx = wx - cx;
-              const dSq = dx * dx + dzSq;
-              if (dSq > outerRSq || dSq < 0.025) continue;
-              if (hasItems && isInsideAnyItemWorld(wx, wz, 0.03)) continue;
-              const r = Math.sqrt(dSq);
-              const theta = Math.atan2(dz, dx);
-              const inFade = r < 0.36 ? (r - 0.16) / 0.20 : 1.0;
-              const outFade = r > outerR - 0.42 ? (outerR - r) / 0.42 : 1.0;
-              const blend = Math.max(0, Math.min(1, inFade * outFade));
-              const u = r * invPitch - (theta / (Math.PI * 2));
-              const phase = u - Math.floor(u);
-              const targetH = _evalGrooveProfile(phase, 0.96, 0.58);
-              const idx = row + x;
-              hm[idx] = hm[idx] * (1 - blend) + targetH * blend;
-            }
-          }
-        };
 
         // 5% chance when creating a preset: spring -> sakura, summer pond -> frog, autumn -> golden maple, winter -> Christmas tree
         const presetRareTree = Math.random() < 0.05
@@ -15247,7 +15255,7 @@ img, video { max-width: 100%; height: auto; }
       function trySnapZenCircle() {
         const pts = state.strokePts;
         if (!pts || pts.length < 14 || !state.preStrokeHeightMap) return false;
-        if (state.tool !== 'rake') return false;
+        if (state.tool !== 'rake' || state.tines === 1) return false;
 
         // 1. Path length check
         let pathLen = 0;
@@ -15344,6 +15352,199 @@ img, video { max-width: 100%; height: auto; }
         emitLightRipple(snapX, snapZ, 0xcff6ff, Math.min(4.2, snapR + 0.9), 2.0);
         showToast('완벽한 원형으로 다듬었어요');
         return true;
+      }
+
+      // Smart Wall-Anchored Zen Arc Auto-Fit:
+      // Snaps hand-drawn Quarter-Circles (1/4원 at corners) & Semicircles (반원 along straight walls)
+      // ONLY when endpoints are touching the outer garden wall and NEVER in single-tine stick (막대) mode.
+      function trySnapWallZenArc() {
+        const pts = state.strokePts;
+        if (!pts || pts.length < 10 || !state.preStrokeHeightMap) return false;
+        if (state.tool !== 'rake' || state.tines === 1) return false;
+
+        let pathLen = 0;
+        for (let i = 1; i < pts.length; i++) {
+          pathLen += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+        }
+        if (pathLen < 1.8) return false;
+
+        const hw = state.worldW * 0.5;
+        const hd = state.worldD * 0.5;
+        const ts = state.toolScale || 1.0;
+        const rakeHalfW = ((state.tines - 1) * 7.8 * ts * 0.5) / BASE_SIM_PPM;
+        // Tolerance so outer tines touching the wooden wall reliably qualify as "against the wall"
+        const wallTol = Math.max(1.25, rakeHalfW + 0.85);
+
+        const p0 = pts[0];
+        const p1 = pts[pts.length - 1];
+
+        const carveSnappedArc = (cx, cz, r, aStart, aEnd, toastMsg, rippleX, rippleZ) => {
+          state.heightMap.set(state.preStrokeHeightMap);
+          if (state.relaxMask) state.relaxMask.fill(0);
+
+          const totalAng = aEnd - aStart;
+          const ccw = totalAng < 0 ? -1 : 1;
+          const arcLen = Math.abs(totalAng) * r;
+          const segs = Math.max(28, Math.ceil(arcLen / 0.22));
+          const xNorm = Math.max(0, Math.min(1, (rippleX + hw) / state.worldW));
+
+          let prevSim = worldToSim(cx + Math.cos(aStart) * r, cz + Math.sin(aStart) * r);
+          let prevYaw = Math.atan2(-Math.cos(aStart) * ccw, -Math.sin(aStart) * ccw);
+
+          for (let i = 1; i <= segs; i++) {
+            const a = aStart + (i / segs) * totalAng;
+            const wx = cx + Math.cos(a) * r;
+            const wz = cz + Math.sin(a) * r;
+            const nextSim = worldToSim(wx, wz);
+            const tx = -Math.sin(a) * ccw;
+            const tz = Math.cos(a) * ccw;
+            const nextYaw = Math.atan2(-tz, tx);
+            simulateStroke(prevSim, nextSim, xNorm, prevYaw, nextYaw);
+            prevSim = nextSim;
+            prevYaw = nextYaw;
+          }
+          syncSandMesh(null);
+          audio.playChime((xNorm * 2 - 1) * 0.5);
+          emitLightRipple(rippleX, rippleZ, 0xcff6ff, Math.min(3.8, r + 0.8), 1.9);
+          showToast(toastMsg);
+          return true;
+        };
+
+        const evalArcStats = (cx, cz) => {
+          let sumR = 0;
+          const rs = new Array(pts.length);
+          for (let i = 0; i < pts.length; i++) {
+            const r = Math.hypot(pts[i].x - cx, pts[i].z - cz);
+            rs[i] = r;
+            sumR += r;
+          }
+          const meanR = sumR / pts.length;
+          let varR = 0;
+          for (let i = 0; i < rs.length; i++) {
+            const dr = rs[i] - meanR;
+            varR += dr * dr;
+          }
+          const stdRatio = meanR > 1e-4 ? Math.sqrt(varR / rs.length) / meanR : 99;
+
+          let totalSweep = 0;
+          let prevAng = Math.atan2(pts[0].z - cz, pts[0].x - cx);
+          for (let i = 1; i < pts.length; i++) {
+            const ang = Math.atan2(pts[i].z - cz, pts[i].x - cx);
+            let d = ang - prevAng;
+            while (d > Math.PI) d -= Math.PI * 2;
+            while (d < -Math.PI) d += Math.PI * 2;
+            totalSweep += d;
+            prevAng = ang;
+          }
+          return { meanR, stdRatio, totalSweep };
+        };
+
+        // --- A) Corner Quarter-Circle (1/4원): one endpoint on a vertical wall, the other on the adjacent horizontal wall ---
+        const corners = [
+          { sx: -1, sz: -1, angV: Math.PI * 0.5,  angH: 0 },             // Top-Left:  +Z (PI/2) <-> +X (0)
+          { sx:  1, sz: -1, angV: Math.PI * 0.5,  angH: Math.PI },       // Top-Right: +Z (PI/2) <-> -X (PI)
+          { sx: -1, sz:  1, angV: -Math.PI * 0.5, angH: 0 },             // Bot-Left:  -Z (-PI/2) <-> +X (0)
+          { sx:  1, sz:  1, angV: -Math.PI * 0.5, angH: -Math.PI }       // Bot-Right: -Z (-PI/2) <-> -X (-PI)
+        ];
+        for (const cn of corners) {
+          const cx = cn.sx * hw;
+          const cz = cn.sz * hd;
+          const p0OnV = Math.abs(p0.x - cx) <= wallTol && Math.abs(p0.z - cz) >= 0.9;
+          const p0OnH = Math.abs(p0.z - cz) <= wallTol && Math.abs(p0.x - cx) >= 0.9;
+          const p1OnV = Math.abs(p1.x - cx) <= wallTol && Math.abs(p1.z - cz) >= 0.9;
+          const p1OnH = Math.abs(p1.z - cz) <= wallTol && Math.abs(p1.x - cx) >= 0.9;
+
+          const vToH = p0OnV && p1OnH && !(p0OnH && p1OnV);
+          const hToV = p0OnH && p1OnV && !(p0OnV && p1OnH);
+          if (!vToH && !hToV) continue;
+
+          const { meanR, stdRatio, totalSweep } = evalArcStats(cx, cz);
+          const absSweep = Math.abs(totalSweep);
+          if (meanR < 1.1 || meanR > Math.min(hw, hd) * 1.45) continue;
+          if (stdRatio > 0.24) continue;
+          if (absSweep < Math.PI * 0.34 || absSweep > Math.PI * 0.68) continue;
+
+          // Reject straight diagonal chords across the corner (a real quarter-arc bows outward by ~1.41x vs chord midpoint)
+          const midChordR = Math.hypot((p0.x + p1.x) * 0.5 - cx, (p0.z + p1.z) * 0.5 - cz);
+          if (midChordR > 1e-4 && (meanR / midChordR) < 1.14) continue;
+
+          const startBase = vToH ? cn.angV : cn.angH;
+          const endBase   = vToH ? cn.angH : cn.angV;
+          const dirSign   = endBase >= startBase ? 1 : -1;
+          const overshoot = 0.06 * dirSign;
+          const midAng = (startBase + endBase) * 0.5;
+          const ripX = cx + Math.cos(midAng) * meanR;
+          const ripZ = cz + Math.sin(midAng) * meanR;
+          return carveSnappedArc(cx, cz, meanR, startBase - overshoot, endBase + overshoot, '모서리 1/4원 문양으로 다듬었어요', ripX, ripZ);
+        }
+
+        // --- B) Wall-Edge Semicircle (반원): both endpoints anchored on the same outer garden wall, arcing inward ---
+        const walls = [
+          {
+            // Top wall (z = -hd), inward +Z: angle 0 (+X) -> PI (-X)
+            match: () => Math.abs(p0.z + hd) <= wallTol && Math.abs(p1.z + hd) <= wallTol,
+            center: () => ({ cx: (p0.x + p1.x) * 0.5, cz: -hd }),
+            inward: (p) => p.z + hd,
+            angA: 0, angB: Math.PI,
+            aFromStart: () => p0.x >= p1.x
+          },
+          {
+            // Bottom wall (z = +hd), inward -Z: angle PI (-X) -> 2*PI (+X)
+            match: () => Math.abs(p0.z - hd) <= wallTol && Math.abs(p1.z - hd) <= wallTol,
+            center: () => ({ cx: (p0.x + p1.x) * 0.5, cz: hd }),
+            inward: (p) => hd - p.z,
+            angA: Math.PI, angB: Math.PI * 2,
+            aFromStart: () => p0.x <= p1.x
+          },
+          {
+            // Left wall (x = -hw), inward +X: angle -PI/2 (-Z) -> +PI/2 (+Z)
+            match: () => Math.abs(p0.x + hw) <= wallTol && Math.abs(p1.x + hw) <= wallTol,
+            center: () => ({ cx: -hw, cz: (p0.z + p1.z) * 0.5 }),
+            inward: (p) => p.x + hw,
+            angA: -Math.PI * 0.5, angB: Math.PI * 0.5,
+            aFromStart: () => p0.z <= p1.z
+          },
+          {
+            // Right wall (x = +hw), inward -X: angle +PI/2 (+Z) -> +3*PI/2 (-Z)
+            match: () => Math.abs(p0.x - hw) <= wallTol && Math.abs(p1.x - hw) <= wallTol,
+            center: () => ({ cx: hw, cz: (p0.z + p1.z) * 0.5 }),
+            inward: (p) => hw - p.x,
+            angA: Math.PI * 0.5, angB: Math.PI * 1.5,
+            aFromStart: () => p0.z >= p1.z
+          }
+        ];
+
+        const endSpan = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+        if (endSpan >= 1.8) {
+          for (const wl of walls) {
+            if (!wl.match()) continue;
+            const { cx, cz } = wl.center();
+            const { meanR, stdRatio, totalSweep } = evalArcStats(cx, cz);
+            const absSweep = Math.abs(totalSweep);
+            if (meanR < 0.9 || meanR > Math.min(hw, hd) * 1.15) continue;
+            if (stdRatio > 0.25) continue;
+            if (absSweep < Math.PI * 0.68 || absSweep > Math.PI * 1.32) continue;
+
+            // Ensure the arc actually bulges inward into the garden (rejects straight strokes along the wall!)
+            let maxInward = 0;
+            for (let i = 0; i < pts.length; i++) {
+              const dIn = wl.inward(pts[i]);
+              if (dIn > maxInward) maxInward = dIn;
+            }
+            if (maxInward < meanR * 0.65) continue;
+
+            const forward = wl.aFromStart();
+            const startBase = forward ? wl.angA : wl.angB;
+            const endBase   = forward ? wl.angB : wl.angA;
+            const dirSign   = endBase >= startBase ? 1 : -1;
+            const overshoot = 0.06 * dirSign;
+            const midAng = (startBase + endBase) * 0.5;
+            const ripX = cx + Math.cos(midAng) * meanR;
+            const ripZ = cz + Math.sin(midAng) * meanR;
+            return carveSnappedArc(cx, cz, meanR, startBase - overshoot, endBase + overshoot, '벽면 반원 문양으로 다듬었어요', ripX, ripZ);
+          }
+        }
+        return false;
       }
 
       const showcaseState = {
@@ -15547,7 +15748,8 @@ img, video { max-width: 100%; height: auto; }
         saveUndo();
         state.isDrawing = true;
         const startPos = deflectWorldCursor(hit.pt.x, hit.pt.z);
-        if (state.tool === 'rake') {
+        const canSnapRake = (state.tool === 'rake' && state.tines > 1);
+        if (canSnapRake) {
           if (!state._preStrokeBuf || state._preStrokeBuf.length !== state.heightMap.length) {
             state._preStrokeBuf = new Float32Array(state.heightMap.length);
           }
@@ -15556,7 +15758,7 @@ img, video { max-width: 100%; height: auto; }
         } else {
           state.preStrokeHeightMap = null;
         }
-        state.strokePts = (state.tool === 'rake') ? [{ x: startPos.x, z: startPos.z }] : null;
+        state.strokePts = canSnapRake ? [{ x: startPos.x, z: startPos.z }] : null;
         _lastStylusMoveMs = performance.now();
         state.targetWorldPt = { x: hit.pt.x, z: hit.pt.z };
         state.smoothTargetPt = { x: hit.pt.x, z: hit.pt.z };
@@ -15804,7 +16006,9 @@ img, video { max-width: 100%; height: auto; }
           state.dragOverTrash = false;
         }
         if (state.isDrawing) {
-          trySnapZenCircle();
+          if (!trySnapZenCircle()) {
+            trySnapWallZenArc();
+          }
         }
         state.strokePts = null;
         state.preStrokeHeightMap = null;
