@@ -2244,19 +2244,23 @@ img, video { max-width: 100%; height: auto; }
 
   <script>
     (() => {
-      // --- Adaptive Quality Profile (PC high-res fine sand vs Mobile & Tablet balanced smooth sand) ---
+      // --- Adaptive Quality Profile (PC ultra-crisp 1024x768 sand, Tablet/Foldable 640x480, Phone 480x360) ---
       const _isCoarsePtr = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+      const _isFinePtr = !!(window.matchMedia && window.matchMedia('(pointer: fine)').matches);
       const _uaStr = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
-      const _hasMultiTouch = (typeof navigator !== 'undefined' && (navigator.maxTouchPoints || 0) > 1);
-      const _isTouchDevice = _isCoarsePtr || _hasMultiTouch || /iPad|iPhone|iPod|Android|Tablet/i.test(_uaStr);
-      const _isTabletLike = _isTouchDevice && Math.min(window.innerWidth || 0, window.innerHeight || 0) >= 600;
+      const _isMobileUA = /iPad|iPhone|iPod|Android|Tablet/i.test(_uaStr);
+      const _isTouchDevice = (_isCoarsePtr && !_isFinePtr) || _isMobileUA;
+      const _initMinDim = Math.min(window.innerWidth || 0, window.innerHeight || 0);
+      const _initMaxDim = Math.max(window.innerWidth || 0, window.innerHeight || 0);
+      const _isTabletLike = _isTouchDevice && (_initMinDim >= 520 || _initMaxDim >= 880);
+      const _isDesktopPC = !_isTouchDevice;
       if (_isTouchDevice && typeof document !== 'undefined' && document.documentElement) {
         document.documentElement.classList.add('is-touch-device');
       }
-      const _SAND_SIM_W = _isTouchDevice ? 480 : 640;
-      const _SAND_SIM_H = _isTouchDevice ? 360 : 480;
-      const _SAND_MESH_W = _isTouchDevice ? 160 : (_SAND_SIM_W / 2);
-      const _SAND_MESH_H = _isTouchDevice ? 120 : (_SAND_SIM_H / 2);
+      const _SAND_SIM_W = _isDesktopPC ? 1024 : (_isTabletLike ? 640 : 480);
+      const _SAND_SIM_H = _isDesktopPC ? 768  : (_isTabletLike ? 480 : 360);
+      const _SAND_MESH_W = _isDesktopPC ? 384 : (_isTabletLike ? 240 : 160);
+      const _SAND_MESH_H = _isDesktopPC ? 288 : (_isTabletLike ? 180 : 120);
 
       // --- State ---
       const state = {
@@ -4581,22 +4585,39 @@ img, video { max-width: 100%; height: auto; }
       renderer.shadowMap.needsUpdate = true;
       function getOptimalPixelRatio(w, h) {
         const dpr = window.devicePixelRatio || 1;
-        const maxDpr = _isCoarsePtr ? 1.45 : 1.75;
-        const area = Math.max(1, (w || window.innerWidth || 1024) * (h || window.innerHeight || 768));
-        const budgetDpr = Math.sqrt((_isCoarsePtr ? 2100000 : 3200000) / area);
+        const vw = w || window.innerWidth || 1024;
+        const vh = h || window.innerHeight || 768;
+        const isLargeTouch = _isTouchDevice && (Math.min(vw, vh) >= 520 || Math.max(vw, vh) >= 880);
+        const maxDpr = _isDesktopPC ? 2.0 : (isLargeTouch ? 1.65 : 1.45);
+        const area = Math.max(1, vw * vh);
+        const pixelBudget = _isDesktopPC ? 5800000 : (isLargeTouch ? 2900000 : 2100000);
+        const budgetDpr = Math.sqrt(pixelBudget / area);
         return Math.max(1, Math.min(dpr, maxDpr, budgetDpr));
       }
+      function getGardenAreaScale(w, h) {
+        const vw = w || window.innerWidth || 1024;
+        const vh = h || window.innerHeight || 768;
+        const minDim = Math.min(vw, vh);
+        const maxDim = Math.max(vw, vh);
+        if (minDim < 500 && maxDim < 880) return 0.86; // compact phone
+        if (minDim < 760 && maxDim < 1100) return 1.06; // foldable unfolded / small tablet
+        return 1.18; // large tablet / desktop PC
+      }
+      // Keep physical rake size constant as garden grows larger on Desktop, Tablet & Foldable -> finer raking!
       function getResponsiveToolScale(w, h) {
-        const minDim = Math.min(w || window.innerWidth || 1024, h || window.innerHeight || 768);
-        if (minDim < 440) return 0.86;
-        if (minDim < 620) return 0.93;
-        return 1.0;
+        const vw = w || window.innerWidth || 1024;
+        const vh = h || window.innerHeight || 768;
+        const minDim = Math.min(vw, vh);
+        const maxDim = Math.max(vw, vh);
+        if (minDim < 500 && maxDim < 880) return 0.94; // compact phone
+        if (minDim < 760 && maxDim < 1100) return 0.78; // foldable unfolded / compact tablet
+        return 0.72; // large tablet / desktop PC
       }
       renderer.setPixelRatio(getOptimalPixelRatio(window.innerWidth, window.innerHeight));
       const _maxAniso = (renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function')
         ? renderer.capabilities.getMaxAnisotropy()
         : 1;
-      const _sandAniso = Math.min(_isCoarsePtr ? 4 : 8, Math.max(1, _maxAniso));
+      const _sandAniso = Math.min(_isDesktopPC ? 16 : (_isTabletLike ? 8 : 4), Math.max(1, _maxAniso));
       let _shadowThrottleAcc = 0;
       let _prevToolVis = false;
       let _prevToolX = 9999;
@@ -4907,10 +4928,11 @@ img, video { max-width: 100%; height: auto; }
 
         // Pre-tile fine grain onto adaptive full-garden canvas (2048x1536 PC / 1536x1152 Mobile) so tex.repeat stays (1, 1).
         // Crucial in Three.js r128: MeshStandardMaterial shares map's uvTransform with normalMap.
-        const fullW = _isCoarsePtr ? 1536 : 2048;
-        const fullH = _isCoarsePtr ? 1152 : 1536;
-        const tileX = _isCoarsePtr ? 6.5 : 8.0;
-        const tileY = _isCoarsePtr ? 4.875 : 6.0;
+        const maxGpuTex = (renderer.capabilities && renderer.capabilities.maxTextureSize) ? renderer.capabilities.maxTextureSize : 2048;
+        const fullW = _isDesktopPC ? Math.min(maxGpuTex, 3072) : (_isTabletLike ? Math.min(maxGpuTex, 2048) : 1536);
+        const fullH = Math.round(fullW * 0.75);
+        const tileX = _isDesktopPC ? 11.0 : (_isTabletLike ? 8.5 : 6.5);
+        const tileY = tileX * 0.75;
         const fullC = document.createElement('canvas');
         fullC.width = fullW;
         fullC.height = fullH;
@@ -5594,70 +5616,76 @@ img, video { max-width: 100%; height: auto; }
         }
         if (state.tool === 'place') return;
 
+        const ts = state.toolScale || 1.0;
+        const bodyTs = Math.max(0.76, ts);
         if (state.tool === 'rake') {
           const n = state.tines;
           if (n === 1) {
             // Single-tine zen drawing stick ("막대")
-            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.082, 2.25, 7), toolWoodMat);
+            const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.055 * bodyTs, 0.082 * bodyTs, 2.25 * Math.max(0.84, ts), 7), toolWoodMat);
             stick.rotation.z = Math.PI / 5.2;
-            stick.position.set(-0.56, 0.90, 0);
+            stick.position.set(-0.56 * Math.max(0.84, ts), 0.90 * Math.max(0.84, ts), 0);
             stick.castShadow = true;
             toolCursor.add(stick);
-            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058, 0.24, 6), toolWoodMat);
+            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.058 * bodyTs, 0.24 * bodyTs, 6), toolWoodMat);
             tip.rotation.x = Math.PI;
-            tip.position.set(0, 0.12, 0);
+            tip.position.set(0, 0.12 * bodyTs, 0);
             tip.castShadow = true;
             toolCursor.add(tip);
             return;
           }
-          const spacing = 7.8 / (400 / 24);
-          const barLen = (n - 1) * spacing + 0.42;
+          const spacing = (7.8 * ts) / (400 / 24);
+          const barLen = (n - 1) * spacing + 0.42 * ts;
           // Crossbar
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, barLen), toolWoodMat);
-          bar.position.y = 0.33;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16 * bodyTs, 0.16 * bodyTs, barLen), toolWoodMat);
+          bar.position.y = 0.33 * bodyTs;
           bar.castShadow = true;
           toolCursor.add(bar);
           // Handle angled up
-          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.064, 2.25, 6), toolWoodMat);
+          const hScale = Math.max(0.84, ts);
+          const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.05 * bodyTs, 0.064 * bodyTs, 2.25 * hScale, 6), toolWoodMat);
           handle.rotation.z = Math.PI / 3.2;
-          handle.position.set(-1.02, 0.96, 0);
+          handle.position.set(-1.02 * hScale, 0.96 * hScale, 0);
           handle.castShadow = true;
           toolCursor.add(handle);
           // Tines
           const half = ((n - 1) * spacing) / 2;
+          const tineW = 0.064 * bodyTs;
+          const tineH = 0.36 * bodyTs;
           for (let i = 0; i < n; i++) {
-            const tine = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.36, 0.064), toolWoodMat);
-            tine.position.set(0, 0.16, i * spacing - half);
+            const tine = new THREE.Mesh(new THREE.BoxGeometry(tineW, tineH, tineW), toolWoodMat);
+            tine.position.set(0, 0.16 * bodyTs, i * spacing - half);
             tine.castShadow = true;
             toolCursor.add(tine);
           }
         } else if (state.tool === 'stylus') {
-          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.095, 2.15, 7), toolBambooMat);
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.068 * bodyTs, 0.095 * bodyTs, 2.15 * Math.max(0.84, ts), 7), toolBambooMat);
           rod.rotation.z = Math.PI / 5;
-          rod.position.set(-0.54, 0.86, 0);
+          rod.position.set(-0.54 * Math.max(0.84, ts), 0.86 * Math.max(0.84, ts), 0);
           rod.castShadow = true;
           toolCursor.add(rod);
         } else if (state.tool === 'smooth' || state.tool === 'smooth_wide') {
           const isWide = state.tool === 'smooth_wide';
-          const blade = new THREE.Mesh(new THREE.BoxGeometry(isWide ? 0.24 : 0.20, isWide ? 0.11 : 0.10, isWide ? 2.95 : 1.68), toolWoodMat);
-          blade.position.y = 0.11;
+          const blade = new THREE.Mesh(new THREE.BoxGeometry((isWide ? 0.24 : 0.20) * bodyTs, (isWide ? 0.11 : 0.10) * bodyTs, (isWide ? 2.95 : 1.68) * ts), toolWoodMat);
+          blade.position.y = 0.11 * bodyTs;
           blade.castShadow = true;
           toolCursor.add(blade);
           if (isWide) {
-            const braceL = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.85), toolWoodMat);
-            braceL.position.set(-0.18, 0.20, -0.52);
+            const braceL = new THREE.Mesh(new THREE.BoxGeometry(0.10 * bodyTs, 0.09 * bodyTs, 0.85 * ts), toolWoodMat);
+            braceL.position.set(-0.18 * bodyTs, 0.20 * bodyTs, -0.52 * ts);
             braceL.rotation.y = 0.38;
             braceL.castShadow = true;
             toolCursor.add(braceL);
-            const braceR = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.85), toolWoodMat);
-            braceR.position.set(-0.18, 0.20, 0.52);
+            const braceR = new THREE.Mesh(new THREE.BoxGeometry(0.10 * bodyTs, 0.09 * bodyTs, 0.85 * ts), toolWoodMat);
+            braceR.position.set(-0.18 * bodyTs, 0.20 * bodyTs, 0.52 * ts);
             braceR.rotation.y = -0.38;
             braceR.castShadow = true;
             toolCursor.add(braceR);
           }
-          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, isWide ? 1.85 : 1.62, 6), toolWoodMat);
+          const hScale = Math.max(0.84, ts);
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.048 * bodyTs, 0.056 * bodyTs, (isWide ? 1.85 : 1.62) * hScale, 6), toolWoodMat);
           grip.rotation.z = Math.PI / 3.4;
-          grip.position.set(isWide ? -0.78 : -0.68, isWide ? 0.70 : 0.64, 0);
+          grip.position.set((isWide ? -0.78 : -0.68) * hScale, (isWide ? 0.70 : 0.64) * hScale, 0);
           grip.castShadow = true;
           toolCursor.add(grip);
         }
@@ -9447,97 +9475,155 @@ img, video { max-width: 100%; height: auto; }
           if (rootM) rootM.receiveShadow = true;
 
         } else if (type === 'rare_frog') {
-          // 여름 5% 레어: V홈 연잎 위에서 10살 와가사 우산을 들고 있는 저폴리곤 개구리 (Frog with Umbrella)
-          const frogMat   = lpMat(0x5fa952, 0.82);
-          const frogArmM  = lpMat(0x5fa952, 0.82, { vertexColors: true });
-          const frogDark  = lpMat(0x498a3f, 0.84);
-          const bellyMat  = lpMat(0xdce8c2, 0.88);
-          const eyeWhite  = lpMat(0xf8f8f5, 0.65);
-          const pupilMat  = lpMat(0x1b1e24, 0.45);
-          const cheekMat  = lpMat(0xf2969c, 0.85);
-          const handleMat = lpMat(0x7c5a38, 0.88, { tex: 'wood' });
-          const canopyMat = lpMat(0xd94b3d, 0.78);
-          const trimMat   = lpMat(0xf6ead6, 0.82);
+          // 여름 5% 레어: 매끄럽고 둥글둥글 귀여운 연잎 우산 개구리 (Smooth Artisan Frog with Wagasa Umbrella)
+          const smoothMat = (hex, rough = 0.56, extra = {}) => new THREE.MeshStandardMaterial({
+            color: hex, roughness: rough, metalness: extra.metalness || 0.02, flatShading: false, ...extra
+          });
+          const frogMat     = smoothMat(0x63ad56, 0.50);
+          const frogArmMat  = smoothMat(0x63ad56, 0.50, { vertexColors: true });
+          const frogDark    = smoothMat(0x4a8e41, 0.56);
+          const bellyMat    = smoothMat(0xe6f0d2, 0.62);
+          const eyeWhite    = smoothMat(0xfcfcf9, 0.25);
+          const pupilMat    = smoothMat(0x191d24, 0.10, { metalness: 0.08 });
+          const sparkleMat  = new THREE.MeshBasicMaterial({ color: 0xffffff });
+          const cheekMat    = smoothMat(0xf59aa2, 0.62);
+          const smileMat    = smoothMat(0x2f5c2a, 0.55);
+          const padMat      = smoothMat(0x4e8946, 0.62);
+          const padVeinMat  = smoothMat(0x73b361, 0.58);
+          const dewMat      = smoothMat(0xdff7ff, 0.08, { metalness: 0.12, transparent: true, opacity: 0.78 });
+          const handleMat   = smoothMat(0x8a643d, 0.68);
+          const ribMat      = smoothMat(0xb39059, 0.65);
+          const canopyMat   = smoothMat(0xdc4c3e, 0.58, { side: THREE.DoubleSide });
+          const trimMat     = smoothMat(0xf8efe0, 0.64, { side: THREE.DoubleSide });
 
-          // V-notched lily pad base with radial leaf veins
-          const padGeo = new THREE.CylinderGeometry(0.46, 0.48, 0.044, 11, 1, false, 0, Math.PI * 1.88);
-          const pad = addStyledMesh(padGeo, 0x4c8244, 0.84, 0, 0.024, 0, 0, 0.35, 0, { tex: 'foliage' });
+          // 매끄러운 24각 V홈 연잎 + 방사형 잎맥 + 투명한 아침 이슬방울 2개
+          const padGeo = new THREE.CylinderGeometry(0.47, 0.49, 0.040, 24, 1, false, 0, Math.PI * 1.88);
+          const pad = addMesh(padGeo, padMat, 0, 0.022, 0, 0, 0.35, 0);
           pad.scale.set(1.06, 1, 0.96);
-          for (let vi = 0; vi < 5; vi++) {
-            const va = 0.55 + (vi / 5) * Math.PI * 1.65;
-            addStyledMesh(new THREE.BoxGeometry(0.32, 0.008, 0.014), 0x6ba65a, 0.78, Math.cos(va) * 0.20, 0.048, Math.sin(va) * 0.19, 0, -va, 0, { tex: 'foliage', cast: false, recv: true });
+          const padRim = addMesh(new THREE.TorusGeometry(0.47, 0.015, 8, 24, Math.PI * 1.88), padVeinMat, 0, 0.040, 0, -Math.PI / 2, 0, -Math.PI / 2 + 0.35);
+          padRim.scale.set(1.06, 0.96, 1);
+          for (let vi = 0; vi < 6; vi++) {
+            const va = 0.52 + (vi / 6) * Math.PI * 1.66;
+            const vein = addMesh(new THREE.CylinderGeometry(0.004, 0.008, 0.34, 6), padVeinMat, Math.cos(va) * 0.20, 0.043, Math.sin(va) * 0.19, 0, -va, Math.PI / 2, false, true);
           }
+          // 반짝이는 이슬방울 2개
+          const dew1 = addMesh(new THREE.SphereGeometry(0.026, 12, 10), dewMat, -0.29, 0.056, -0.14, 0, 0, 0, false, false);
+          dew1.scale.set(1.15, 0.72, 1.0);
+          const dew2 = addMesh(new THREE.SphereGeometry(0.017, 10, 8), dewMat, -0.24, 0.052, -0.20, 0, 0, 0, false, false);
+          dew2.scale.set(1.1, 0.75, 1.0);
 
-          // 개구리 몸통 + 연한 배
-          const body = addMesh(new THREE.DodecahedronGeometry(0.24, 1), frogMat, 0, 0.22, -0.02);
-          body.scale.set(1.05, 0.92, 1.10); applyWorldSpaceUV(body.geometry, 1.55, 1.05, 0.92, 1.10, true);
-          const belly = addMesh(new THREE.DodecahedronGeometry(0.18, 1), bellyMat, 0, 0.19, 0.08);
-          belly.scale.set(0.92, 0.86, 0.72);
+          // 통통하고 부드러운 배불뚝이 몸통 + 크림색 배
+          const body = addMesh(new THREE.SphereGeometry(0.235, 20, 16), frogMat, 0, 0.215, -0.015);
+          body.scale.set(1.08, 0.92, 1.06);
+          const belly = addMesh(new THREE.SphereGeometry(0.185, 18, 14), bellyMat, 0, 0.185, 0.075);
+          belly.scale.set(0.95, 0.86, 0.78);
 
-          // 접힌 양쪽 뒷다리
+          // 동글동글 귀엽게 접은 양쪽 뒷다리 + 3발가락 발
           [-1, 1].forEach(side => {
-            const thigh = addMesh(new THREE.DodecahedronGeometry(0.11, 0), frogDark, side * 0.21, 0.14, -0.06, 0, side * 0.35, 0);
-            thigh.scale.set(0.95, 0.78, 1.28);
-            const foot = addMesh(new THREE.BoxGeometry(0.11, 0.035, 0.15), frogDark, side * 0.22, 0.062, 0.05, 0, side * 0.25, 0);
-            foot.castShadow = true;
+            const thigh = addMesh(new THREE.SphereGeometry(0.118, 16, 12), frogDark, side * 0.205, 0.135, -0.055, 0.12, side * 0.36, -side * 0.18);
+            thigh.scale.set(0.92, 0.78, 1.26);
+            const calf = addMesh(new THREE.SphereGeometry(0.072, 14, 10), frogDark, side * 0.225, 0.082, -0.01, 0, side * 0.22, 0);
+            calf.scale.set(0.85, 0.65, 1.25);
+            const footPad = addMesh(new THREE.SphereGeometry(0.062, 12, 10), frogDark, side * 0.225, 0.056, 0.065, 0, side * 0.25, 0);
+            footPad.scale.set(1.05, 0.38, 1.18);
+            for (let ti = -1; ti <= 1; ti++) {
+              const toe = addMesh(new THREE.SphereGeometry(0.022, 10, 8), frogMat, side * 0.225 + (ti * 0.030 + side * 0.012), 0.054, 0.132 - Math.abs(ti) * 0.012, 0, side * 0.25 + ti * 0.25, 0);
+              toe.scale.set(0.85, 0.62, 1.45);
+            }
           });
 
-          // Seamless mitered front arms (왼앞다리 연잎 지지 + 오른앞다리 우산 손잡이 파지)
-          addContinuousBranch([[-0.14, 0.22, 0.10], [-0.16, 0.14, 0.16], [-0.16, 0.06, 0.20]], [0.042, 0.035, 0.028], frogArmM, { segs: 5, shadeBot: 0.88, shadeTop: 1.04 });
-          addContinuousBranch([[ 0.15, 0.24, 0.10], [ 0.19, 0.30, 0.12], [ 0.22, 0.36, 0.14]], [0.042, 0.035, 0.028], frogArmM, { segs: 5, shadeBot: 0.88, shadeTop: 1.04 });
-          addMesh(new THREE.BoxGeometry(0.068, 0.022, 0.072), frogDark, -0.16, 0.052, 0.21, 0, -0.25, 0);
+          // 부드럽게 이어지는 앞다리 (왼손 연잎 짚기 + 오른손 우산 손잡이 꼭 잡기)
+          addContinuousBranch([[-0.145, 0.225, 0.095], [-0.170, 0.142, 0.160], [-0.168, 0.062, 0.205]], [0.044, 0.036, 0.030], frogArmMat, { segs: 10, shadeBot: 0.92, shadeTop: 1.02 });
+          addContinuousBranch([[ 0.148, 0.240, 0.095], [ 0.192, 0.300, 0.125], [ 0.222, 0.355, 0.145]], [0.044, 0.036, 0.030], frogArmMat, { segs: 10, shadeBot: 0.92, shadeTop: 1.02 });
+          // 왼손 귀여운 둥근 손바닥 + 발가락
+          const handL = addMesh(new THREE.SphereGeometry(0.040, 12, 10), frogMat, -0.168, 0.054, 0.215);
+          handL.scale.set(1.15, 0.52, 1.10);
+          for (let fi = -1; fi <= 1; fi++) {
+            const f = addMesh(new THREE.SphereGeometry(0.016, 8, 8), frogMat, -0.168 + fi * 0.024, 0.052, 0.246 - Math.abs(fi) * 0.008);
+            f.scale.set(0.9, 0.65, 1.25);
+          }
+          // 오른손 우산 손잡이를 감싸 쥔 둥근 주먹
+          const handR = addMesh(new THREE.SphereGeometry(0.038, 12, 10), frogMat, 0.222, 0.356, 0.145);
+          handR.scale.set(1.05, 0.95, 1.05);
 
-          // 귀여운 개구리 머리 + 볼록한 눈 + 발그레한 볼
-          const head = addMesh(new THREE.DodecahedronGeometry(0.19, 1), frogMat, 0, 0.40, 0.04);
-          head.scale.set(1.16, 0.82, 1.02);
+          // 동글동글 귀여운 머리 + 반짝이는 큰 눈 + 복숭아빛 볼터치 + 살짝 웃는 입
+          const head = addMesh(new THREE.SphereGeometry(0.195, 22, 16), frogMat, 0, 0.390, 0.040, -0.06, 0, 0);
+          head.scale.set(1.20, 0.80, 1.04);
+          // 둥근 주둥이 볼륨
+          const snout = addMesh(new THREE.SphereGeometry(0.130, 16, 12), frogMat, 0, 0.365, 0.135);
+          snout.scale.set(1.18, 0.68, 0.78);
+          // 미소 짓는 입꼬리
+          const smile = addMesh(new THREE.TorusGeometry(0.088, 0.0075, 8, 18, Math.PI * 0.62), smileMat, 0, 0.372, 0.162, 0.12, 0, Math.PI * 1.19, false, false);
+          smile.scale.set(1.08, 0.78, 0.75);
+
           [-1, 1].forEach(side => {
-            addMesh(new THREE.DodecahedronGeometry(0.068, 0), frogMat,  side * 0.11, 0.52, 0.09);
-            addMesh(new THREE.DodecahedronGeometry(0.052, 0), eyeWhite, side * 0.115, 0.525, 0.125);
-            addMesh(new THREE.DodecahedronGeometry(0.026, 0), pupilMat, side * 0.118, 0.528, 0.162);
-            const cheek = addMesh(new THREE.DodecahedronGeometry(0.036, 0), cheekMat, side * 0.155, 0.38, 0.15);
-            cheek.scale.set(1.1, 0.65, 0.5);
+            // 볼록한 눈두덩
+            const dome = addMesh(new THREE.SphereGeometry(0.072, 16, 14), frogMat, side * 0.115, 0.505, 0.088);
+            dome.scale.set(1.02, 0.96, 1.00);
+            // 맑은 흰자 + 큰 초롱초롱 검은 눈동자 + 2단 하이라이트 반짝이
+            addMesh(new THREE.SphereGeometry(0.056, 14, 12), eyeWhite, side * 0.118, 0.508, 0.118, 0, 0, 0, false, false);
+            addMesh(new THREE.SphereGeometry(0.038, 14, 12), pupilMat, side * 0.120, 0.510, 0.146, 0, 0, 0, false, false);
+            addMesh(new THREE.SphereGeometry(0.013, 8, 8), sparkleMat, side * 0.106, 0.528, 0.175, 0, 0, 0, false, false);
+            addMesh(new THREE.SphereGeometry(0.006, 8, 8), sparkleMat, side * 0.132, 0.498, 0.176, 0, 0, 0, false, false);
+            // 부드러운 복숭아빛 볼터치
+            const cheek = addMesh(new THREE.SphereGeometry(0.042, 12, 10), cheekMat, side * 0.168, 0.372, 0.148, 0, side * 0.35, 0, false, false);
+            cheek.scale.set(1.15, 0.65, 0.42);
           });
 
-          // 우산 그룹 (10갈래 대나무 우산살 + 중앙 러너 허브가 보이는 전통 와가사 우산)
+          // 우산 그룹 (부드러운 곡면 18살 와가사 우산 + 굽은 대나무 손잡이)
           const umbPivot = new THREE.Group();
-          umbPivot.position.set(0.22, 0.35, 0.14);
+          umbPivot.position.set(0.222, 0.355, 0.145);
           umbPivot.rotation.set(-0.08, 0.0, 0.16);
           group.add(umbPivot);
 
-          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.72, 6), handleMat);
+          const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.72, 12), handleMat);
           shaft.position.set(0, 0.28, 0);
           shaft.castShadow = true;
           umbPivot.add(shaft);
+          // 손잡이 아래 둥근 매듭
+          const gripKnob = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), handleMat);
+          gripKnob.position.set(0, -0.085, 0);
+          umbPivot.add(gripKnob);
 
-          // Central bamboo runner hub + 10 radial umbrella ribs underneath canopy
-          const ribMat = lpMat(0xa88652, 0.76, { tex: 'wood' });
-          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.034, 0.036, 6), ribMat);
+          // 중앙 대나무 허브 + 16가닥 얇은 원형 우산살
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.036, 12), ribMat);
           hub.position.set(0, 0.565, 0);
           umbPivot.add(hub);
-          for (let ri = 0; ri < 10; ri++) {
-            const ra = (ri / 10) * Math.PI * 2;
-            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.415, 0.010, 0.010), ribMat);
-            rib.position.set(Math.cos(ra) * 0.225, 0.560, Math.sin(ra) * 0.225);
-            rib.rotation.set(0, -ra, -0.043);
+          for (let ri = 0; ri < 16; ri++) {
+            const ra = (ri / 16) * Math.PI * 2;
+            const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0045, 0.43, 6), ribMat);
+            rib.position.set(Math.cos(ra) * 0.22, 0.562, Math.sin(ra) * 0.22);
+            rib.rotation.set(0, -ra, Math.PI / 2 - 0.06);
             umbPivot.add(rib);
           }
 
-          const canopy = new THREE.Mesh(new THREE.ConeGeometry(0.48, 0.24, 10), canopyMat);
-          canopy.position.set(0, 0.66, 0);
+          // 부드럽게 휘어진 곡면 와가사 갓 (LatheGeometry 28분할 - 각지지 않은 우아한 곡선!)
+          const canopyPts = [
+            new THREE.Vector2(0.012, 0.785),
+            new THREE.Vector2(0.11,  0.755),
+            new THREE.Vector2(0.24,  0.695),
+            new THREE.Vector2(0.37,  0.620),
+            new THREE.Vector2(0.475, 0.548),
+            new THREE.Vector2(0.492, 0.532)
+          ];
+          const canopy = new THREE.Mesh(new THREE.LatheGeometry(canopyPts, 28), canopyMat);
           canopy.castShadow = true;
           canopy.receiveShadow = true;
           umbPivot.add(canopy);
 
-          const canopyTrim = new THREE.Mesh(new THREE.CylinderGeometry(0.475, 0.488, 0.032, 10, 1, true), trimMat);
-          canopyTrim.position.set(0, 0.545, 0);
+          const canopyTrim = new THREE.Mesh(new THREE.TorusGeometry(0.486, 0.014, 10, 28), trimMat);
+          canopyTrim.rotation.x = Math.PI / 2;
+          canopyTrim.position.set(0, 0.535, 0);
           umbPivot.add(canopyTrim);
 
-          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.09, 6), handleMat);
-          tip.position.set(0, 0.81, 0);
+          const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.026, 0.075, 12), handleMat);
+          tip.position.set(0, 0.815, 0);
           umbPivot.add(tip);
+          const tipCap = new THREE.Mesh(new THREE.SphereGeometry(0.014, 10, 8), trimMat);
+          tipCap.position.set(0, 0.852, 0);
+          umbPivot.add(tipCap);
 
           swayNodes.push({ node: umbPivot, phase: seed * 0.01, amp: 0.055, speed: 1.65 });
-
         } else if (type === 'rare_golden_maple') {
           // 가을 5% 레어: 유려한 곡선 기둥과 실제 5갈래 황금 단풍잎이 빛나는 황금 단풍나무 (Golden Maple)
           const flip = rng() < 0.5 ? 1 : -1;
@@ -10803,10 +10889,11 @@ img, video { max-width: 100%; height: auto; }
         const nx = -uy;
         const ny = ux;
 
+        const rakeRatio = Math.max(0.68, Math.min(1.0, spacing / 7.8));
         const halfSpan = ((tines - 1) * spacing) * 0.5;
-        const outerPad = tines > 1 ? (spacing * 0.84) : 6.0;
+        const outerPad = tines > 1 ? (spacing * 0.84) : (6.0 * rakeRatio);
         const halfAcross = halfSpan + outerPad;
-        const halfThick = tines > 1 ? 3.1 : 3.4;
+        const halfThick = (tines > 1 ? 3.1 : 3.4) * rakeRatio;
 
         // Oriented bounding box in sim pixels
         const extSimX = (Math.abs(ux) * halfThick + Math.abs(nx) * halfAcross) * sx + 1.5;
@@ -15766,9 +15853,8 @@ img, video { max-width: 100%; height: auto; }
         const usableW = Math.max(220, rect.width - 20);
         const gardenAspect = Math.max(0.56, Math.min(2.20, usableW / usableH));
 
-        // Adapt garden area gently on compact phone screens while preserving lush proportions on desktop
-        const minDim = Math.min(rect.width, rect.height);
-        const areaScale = minDim < 520 ? 0.86 : 1.0;
+        // Expand garden area on foldable, tablet & desktop screens while keeping rake size fine & constant
+        const areaScale = getGardenAreaScale(rect.width, rect.height);
         const targetArea = BASE_GARDEN_AREA * areaScale;
         const newW = Math.max(8, Number(Math.sqrt(targetArea * gardenAspect).toFixed(2)));
         const newD = Math.max(8, Number((targetArea / newW).toFixed(2)));
